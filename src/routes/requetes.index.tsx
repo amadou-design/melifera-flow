@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { canCreateRequest, visibleRequests } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { PhaseId } from "@/lib/melifera/types";
 import {
@@ -57,7 +58,13 @@ export const Route = createFileRoute("/requetes/")({
 const ALL = "tous";
 
 function RequestsListPage() {
-  const { requests, businessUnits, users, getUser, getBusinessUnit } = useMelifera();
+  const { requests: allRequests, businessUnits, users, currentUser, role, getUser, getBusinessUnit } =
+    useMelifera();
+  // Périmètre de lecture selon le rôle actif (voir lib/melifera/permissions).
+  const requests = useMemo(
+    () => visibleRequests(allRequests, currentUser, role),
+    [allRequests, currentUser, role],
+  );
 
   const [query, setQuery] = useState("");
   const [phase, setPhase] = useState<string>(ALL);
@@ -151,9 +158,11 @@ function RequestsListPage() {
           >
             <Download className="size-4" /> Exporter en CSV
           </Button>
-          <Button asChild>
-            <Link to="/nouvelle-requete">Nouvelle requête</Link>
-          </Button>
+          {canCreateRequest(role) ? (
+            <Button asChild>
+              <Link to="/nouvelle-requete">Nouvelle requête</Link>
+            </Button>
+          ) : null}
         </>
       }
     >

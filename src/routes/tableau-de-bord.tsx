@@ -5,6 +5,7 @@ import { AppShell } from "@/components/melifera/AppShell";
 import { RequireRole } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { visibleRequests } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { Request } from "@/lib/melifera/types";
 import {
@@ -76,7 +77,9 @@ function Metric({
 }
 
 function DashboardPage() {
-  const { requests, currentUser, getUser, getBusinessUnit } = useMelifera();
+  const { requests: allRequests, currentUser, role, getUser, getBusinessUnit } = useMelifera();
+  // Périmètre de lecture selon le rôle actif (voir lib/melifera/permissions).
+  const requests = visibleRequests(allRequests, currentUser, role);
 
   const open = requests.filter((r) => !CLOSED_STATUSES.includes(r.status));
   const late = open.filter(isOverdue);
@@ -115,10 +118,22 @@ function DashboardPage() {
       subtitle={`Bonjour ${currentUser?.name}. État consolidé des requêtes au ${formatDate(new Date().toISOString())}.`}
       actions={
         <Button asChild variant="outline">
-          <Link to="/requetes">Voir toutes les requêtes</Link>
+          <Link to="/requetes">Voir mes requêtes</Link>
         </Button>
       }
     >
+      {requests.length === 0 ? (
+        <div className="mb-6 rounded-md border border-border bg-card p-6">
+          <h2 className="text-sm font-semibold">Aucune requête à votre nom</h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Les 12 requêtes de démonstration appartiennent à des demandeurs neutres et ne vous sont
+            pas accessibles. Créez votre première requête pour la suivre ici.
+          </p>
+          <Button asChild className="mt-4">
+            <Link to="/nouvelle-requete">Créer une requête</Link>
+          </Button>
+        </div>
+      ) : null}
       <section className="grid grid-cols-1 divide-y divide-border rounded-md border border-border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5">
         <Metric label="Total ouvert" value={open.length} icon={Inbox} />
         <Metric label="En retard" value={late.length} icon={AlertTriangle} tone="danger" hint="Échéance dépassée" />
