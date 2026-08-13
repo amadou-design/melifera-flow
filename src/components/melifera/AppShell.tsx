@@ -1,0 +1,140 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  LayoutDashboard,
+  FilePlus2,
+  ListChecks,
+  Files,
+  Settings,
+  ChevronDown,
+} from "lucide-react";
+import type { ReactNode } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useMelifera } from "@/lib/melifera/store";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { to: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
+  { to: "/requetes", label: "Requêtes", icon: Files },
+  { to: "/mes-actions", label: "Mes actions", icon: ListChecks },
+  { to: "/nouvelle-requete", label: "Nouvelle requête", icon: FilePlus2 },
+  { to: "/parametres", label: "Paramètres", icon: Settings },
+] as const;
+
+export function AppShell({
+  title,
+  subtitle,
+  actions,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  const { currentUser, users, setCurrentUser } = useMelifera();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-30 border-b border-border bg-primary text-primary-foreground">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-4 px-4 py-3 lg:px-8">
+          <Link to="/tableau-de-bord" className="flex items-center gap-3">
+            <span className="flex size-9 items-center justify-center rounded-sm bg-gold text-sm font-bold text-gold-foreground">
+              M
+            </span>
+            <span className="leading-tight">
+              <span className="block text-sm font-semibold tracking-wide">MELIFERA Requêtes</span>
+              <span className="block text-[11px] text-primary-foreground/70">
+                Suivi officiel des requêtes internes
+              </span>
+            </span>
+          </Link>
+
+          <nav className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto lg:order-2 lg:mx-0 lg:w-auto lg:flex-1 lg:justify-center">
+            {NAV.map((item) => {
+              const active = pathname.startsWith(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={cn(
+                    "flex items-center gap-2 rounded-sm px-3 py-2 text-sm whitespace-nowrap transition-colors",
+                    active
+                      ? "bg-sidebar-accent font-medium text-primary-foreground"
+                      : "text-primary-foreground/75 hover:bg-sidebar-accent/60 hover:text-primary-foreground",
+                  )}
+                >
+                  <item.icon className="size-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="order-2 ml-auto lg:order-3">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="h-auto gap-2 py-1.5 text-left text-primary-foreground hover:bg-sidebar-accent hover:text-primary-foreground"
+                >
+                  <span className="leading-tight">
+                    <span className="block text-sm font-medium">
+                      {currentUser?.name ?? "Choisir un rôle"}
+                    </span>
+                    <span className="block text-[11px] text-primary-foreground/70">
+                      {currentUser?.jobTitle ?? "Mode démonstration"}
+                    </span>
+                  </span>
+                  <ChevronDown className="size-4 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuLabel>Rôle de démonstration</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {users.map((u) => (
+                  <DropdownMenuItem key={u.id} onClick={() => setCurrentUser(u)}>
+                    <span className="flex flex-col">
+                      <span className="text-sm">{u.name}</span>
+                      <span className="text-xs text-muted-foreground">{u.jobTitle}</span>
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/">Retour à l'écran de connexion</Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
+
+      <div className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-end justify-between gap-4 px-4 py-6 lg:px-8">
+          <div>
+            <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
+            {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
+          </div>
+          {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+        </div>
+      </div>
+
+      <main className="mx-auto max-w-[1400px] px-4 py-8 lg:px-8">{children}</main>
+
+      <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
+        Environnement de démonstration — données fictives. Rôles, délais et seuils à valider par
+        MELIFERA.
+      </footer>
+    </div>
+  );
+}
