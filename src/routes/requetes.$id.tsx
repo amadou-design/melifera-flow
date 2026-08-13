@@ -467,7 +467,7 @@ function RequestDetailPage() {
                 navigate({ to: "/requetes" });
               }}
             >
-              Supprimer définitivement de la liste
+              Confirmer la suppression
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
