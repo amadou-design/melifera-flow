@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Download, Search } from "lucide-react";
+import { Download, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { canCreateRequest, visibleRequests } from "@/lib/melifera/permissions";
+import { canCreateRequest, canDeleteRequest, visibleRequests } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { PhaseId } from "@/lib/melifera/types";
 import {
@@ -158,6 +158,13 @@ function RequestsListPage() {
           >
             <Download className="size-4" /> Exporter en CSV
           </Button>
+          {canDeleteRequest(role) ? (
+            <Button asChild variant="outline">
+              <Link to="/requetes/corbeille">
+                <Trash2 className="size-4" /> Corbeille
+              </Link>
+            </Button>
+          ) : null}
           {canCreateRequest(role) ? (
             <Button asChild>
               <Link to="/nouvelle-requete">Nouvelle requête</Link>

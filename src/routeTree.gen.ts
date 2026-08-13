@@ -16,6 +16,7 @@ import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as TableauDeBordRouteImport } from './routes/tableau-de-bord'
 import { Route as RequetesIndexRouteImport } from './routes/requetes.index'
 import { Route as RequetesIdRouteImport } from './routes/requetes.$id'
+import { Route as RequetesCorbeilleRouteImport } from './routes/requetes.corbeille'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +53,11 @@ const RequetesIdRoute = RequetesIdRouteImport.update({
   path: '/requetes/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RequetesCorbeilleRoute = RequetesCorbeilleRouteImport.update({
+  id: '/requetes/corbeille',
+  path: '/requetes/corbeille',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/parametres': typeof ParametresRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/requetes/$id': typeof RequetesIdRoute
+  '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/requetes/': typeof RequetesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/parametres': typeof ParametresRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/requetes/$id': typeof RequetesIdRoute
+  '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/requetes': typeof RequetesIndexRoute
 }
 export interface FileRoutesById {
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/parametres': typeof ParametresRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/requetes/$id': typeof RequetesIdRoute
+  '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/requetes/': typeof RequetesIndexRoute
 }
 export interface FileRouteTypes {
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/tableau-de-bord'
     | '/requetes/$id'
+    | '/requetes/corbeille'
     | '/requetes/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/tableau-de-bord'
     | '/requetes/$id'
+    | '/requetes/corbeille'
     | '/requetes'
   id:
     | '__root__'
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/parametres'
     | '/tableau-de-bord'
     | '/requetes/$id'
+    | '/requetes/corbeille'
     | '/requetes/'
   fileRoutesById: FileRoutesById
 }
@@ -118,6 +130,7 @@ export interface RootRouteChildren {
   ParametresRoute: typeof ParametresRoute
   TableauDeBordRoute: typeof TableauDeBordRoute
   RequetesIdRoute: typeof RequetesIdRoute
+  RequetesCorbeilleRoute: typeof RequetesCorbeilleRoute
   RequetesIndexRoute: typeof RequetesIndexRoute
 }
 
@@ -172,6 +185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RequetesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/requetes/corbeille': {
+      id: '/requetes/corbeille'
+      path: '/requetes/corbeille'
+      fullPath: '/requetes/corbeille'
+      preLoaderRoute: typeof RequetesCorbeilleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParametresRoute: ParametresRoute,
   TableauDeBordRoute: TableauDeBordRoute,
   RequetesIdRoute: RequetesIdRoute,
+  RequetesCorbeilleRoute: RequetesCorbeilleRoute,
   RequetesIndexRoute: RequetesIndexRoute,
 }
 export const routeTree = rootRouteImport
