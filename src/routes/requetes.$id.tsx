@@ -452,6 +452,8 @@ function OpinionBlock({
   );
 }
 
+const NO_OWNER = "__none__";
+
 function ActionDialog({
   kind,
   onClose,
@@ -466,7 +468,7 @@ function ActionDialog({
   onSubmit: (payload: { motif?: string; ownerId?: string; toStatus?: StatusId }) => void;
 }) {
   const [motif, setMotif] = useState("");
-  const [ownerId, setOwnerId] = useState<string>(users[0]?.id ?? "");
+  const [ownerId, setOwnerId] = useState<string>(NO_OWNER);
   const [toStatus, setToStatus] = useState<StatusId | "">(nextStatuses[0] ?? "");
 
   const requiresMotif = kind === "complement" || kind === "rejeter" || kind === "ajourner";
@@ -518,6 +520,7 @@ function ActionDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={NO_OWNER}>Non affecté</SelectItem>
                 {users.map((u) => (
                   <SelectItem key={u.id} value={u.id}>
                     {u.name} — {u.jobTitle}

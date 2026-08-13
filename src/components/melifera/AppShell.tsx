@@ -20,7 +20,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMelifera } from "@/lib/melifera/store";
+import type { RoleId } from "@/lib/melifera/types";
 import { cn } from "@/lib/utils";
+
+const ROLE_LABEL: Record<RoleId, string> = {
+  admin: "Administrateur",
+  demandeur: "Responsable de BU",
+  validateur: "Validateur",
+};
 
 const NAV = [
   { to: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
@@ -41,7 +48,7 @@ export function AppShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const { currentUser, users, setCurrentUser } = useMelifera();
+  const { currentUser, users, setCurrentUser, role, setActiveRole } = useMelifera();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -115,20 +122,36 @@ export function AppShell({
                     {currentUser?.name ?? "Choisir un rôle"}
                   </span>
                   <span className="block text-[11px] text-sidebar-foreground/70">
-                    {currentUser?.jobTitle ?? "Mode démonstration"}
+                    {role ? ROLE_LABEL[role] : "Mode démonstration"}
                   </span>
                 </span>
                 <ChevronDown className="size-4 opacity-70" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" side="top" className="w-72">
-              <DropdownMenuLabel>Rôle de démonstration</DropdownMenuLabel>
+              {currentUser && currentUser.roles.length > 1 ? (
+                <>
+                  <DropdownMenuLabel>Rôle actif</DropdownMenuLabel>
+                  {currentUser.roles.map((r) => (
+                    <DropdownMenuItem key={r} onClick={() => setActiveRole(r)}>
+                      <span className="text-sm">
+                        {ROLE_LABEL[r]}
+                        {role === r ? " ✓" : ""}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
+              <DropdownMenuLabel>Changer de profil</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {users.map((u) => (
                 <DropdownMenuItem key={u.id} onClick={() => setCurrentUser(u)}>
                   <span className="flex flex-col">
                     <span className="text-sm">{u.name}</span>
-                    <span className="text-xs text-muted-foreground">{u.jobTitle}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {u.roles.map((r) => ROLE_LABEL[r]).join(" · ")}
+                    </span>
                   </span>
                 </DropdownMenuItem>
               ))}
@@ -166,8 +189,8 @@ export function AppShell({
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 lg:px-8">{children}</main>
 
         <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
-          Environnement de démonstration — données fictives. Rôles, délais et seuils à valider par
-          MELIFERA.
+          Environnement de démonstration — requêtes fictives, profils d'organisation configurés.
+          Rôles, délais et seuils à valider par MELIFERA.
         </footer>
       </div>
     </div>

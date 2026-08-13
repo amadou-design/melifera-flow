@@ -4,6 +4,7 @@ import { AppShell } from "@/components/melifera/AppShell";
 import { RequireUser } from "@/components/melifera/Guard";
 import { PhaseTag } from "@/components/melifera/StatusBadge";
 import { useMelifera } from "@/lib/melifera/store";
+import type { RoleId } from "@/lib/melifera/types";
 import { SERVICES, STATUSES } from "@/lib/melifera/workflow";
 
 export const Route = createFileRoute("/parametres")({
@@ -29,11 +30,11 @@ export const Route = createFileRoute("/parametres")({
   ),
 });
 
-const ROLE_LABEL = {
+const ROLE_LABEL: Record<RoleId, string> = {
   admin: "Administrateur",
-  demandeur: "Demandeur / Responsable de BU",
-  validateur: "Validateur / Service instructeur",
-} as const;
+  demandeur: "Responsable de BU",
+  validateur: "Validateur",
+};
 
 function SettingsPage() {
   const { businessUnits, users, getBusinessUnit } = useMelifera();
@@ -65,7 +66,7 @@ function SettingsPage() {
           </table>
         </Panel>
 
-        <Panel title="Utilisateurs et rôles">
+        <Panel title="Personnes, rôles et rattachements">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">
@@ -78,12 +79,14 @@ function SettingsPage() {
               {users.map((u) => (
                 <tr key={u.id}>
                   <td className="px-5 py-3">{u.name}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{ROLE_LABEL[u.role]}</td>
                   <td className="px-5 py-3 text-muted-foreground">
-                    {u.service
-                      ? SERVICES[u.service]
-                      : u.businessUnitId
-                        ? getBusinessUnit(u.businessUnitId)?.name
+                    {u.roles.map((r) => ROLE_LABEL[r]).join(" · ")}
+                  </td>
+                  <td className="px-5 py-3 text-muted-foreground">
+                    {u.businessUnitId
+                      ? (getBusinessUnit(u.businessUnitId)?.name ?? "BU à associer")
+                      : u.roles.includes("demandeur")
+                        ? "BU à associer"
                         : "Direction"}
                   </td>
                 </tr>

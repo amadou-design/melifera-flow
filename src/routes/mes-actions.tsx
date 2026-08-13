@@ -5,6 +5,7 @@ import { RequireUser } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { useMelifera } from "@/lib/melifera/store";
+import type { RoleId, ServiceId } from "@/lib/melifera/types";
 import {
   CLOSED_STATUSES,
   SERVICES,
@@ -14,6 +15,14 @@ import {
   isBlocked,
   isOverdue,
 } from "@/lib/melifera/workflow";
+
+const SERVICE_IDS: ServiceId[] = ["technique", "finance", "achats", "juridique"];
+
+const ROLE_LABEL: Record<RoleId, string> = {
+  admin: "Administrateur",
+  demandeur: "Responsable de BU",
+  validateur: "Validateur",
+};
 
 export const Route = createFileRoute("/mes-actions")({
   head: () => ({
@@ -39,16 +48,18 @@ export const Route = createFileRoute("/mes-actions")({
 });
 
 function MyActionsPage() {
-  const { requests, currentUser, getBusinessUnit } = useMelifera();
+  const { requests, currentUser, role, getBusinessUnit } = useMelifera();
   if (!currentUser) return null;
 
   const open = requests.filter((r) => !CLOSED_STATUSES.includes(r.status));
   const assigned = open.filter((r) => r.ownerId === currentUser.id);
+  // Les validateurs confirmés interviennent sur l'ensemble des avis de service.
+  const services = currentUser.service ? [currentUser.service] : SERVICE_IDS;
   const pendingOpinion =
-    currentUser.service !== undefined
+    role === "validateur"
       ? open.filter(
           (r) =>
-            r.opinions.some((o) => o.service === currentUser.service && o.value === "en_attente") &&
+            r.opinions.some((o) => services.includes(o.service) && o.value === "en_attente") &&
             r.ownerId !== currentUser.id,
         )
       : [];
@@ -59,7 +70,7 @@ function MyActionsPage() {
   return (
     <AppShell
       title="Mes actions"
-      subtitle={`${currentUser.name} — ${currentUser.jobTitle}. ${assigned.length} dossier(s) sous votre responsabilité.`}
+      subtitle={`${currentUser.name} — ${role ? ROLE_LABEL[role] : currentUser.jobTitle}. ${assigned.length} dossier(s) sous votre responsabilité.`}
       actions={
         <Button asChild variant="outline">
           <Link to="/requetes">Toutes les requêtes</Link>
@@ -73,10 +84,14 @@ function MyActionsPage() {
         getBuCode={(id) => getBusinessUnit(id)?.code ?? ""}
       />
 
-      {currentUser.service ? (
+      {role === "validateur" ? (
         <div className="mt-8">
           <Section
-            title={`Avis ${SERVICES[currentUser.service]} attendus`}
+            title={
+              currentUser.service
+                ? `Avis ${SERVICES[currentUser.service]} attendus`
+                : "Avis et validations attendus"
+            }
             empty="Aucun avis en attente de votre service."
             items={[...pendingOpinion].sort(sortByDue)}
             getBuCode={(id) => getBusinessUnit(id)?.code ?? ""}
