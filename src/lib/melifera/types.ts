@@ -147,6 +147,9 @@ export interface Request {
   decision?: string | undefined;
   decisionMotif?: string | undefined;
   blocked?: boolean | undefined;
+  /** Suppression logique : la requête est conservée mais masquée partout. */
+  deletedAt?: string | undefined;
+  deletedBy?: string | undefined;
   documents: RequestDocument[];
   opinions: ServiceOpinion[];
   audit: AuditEntry[];

@@ -1,12 +1,23 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Paperclip } from "lucide-react";
+import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
+import { ArrowLeft, Paperclip, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/melifera/AppShell";
 import { AccessDenied, RequireUser } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   canAdminister,
+  canDeleteRequest,
   canEditOpinions,
   canViewRequest,
   homePathForRole,
@@ -88,11 +100,15 @@ function RequestDetailPage() {
     changeStatus,
     assignOwner,
     setOpinion,
+    deleteRequest,
     role,
     currentUser,
   } = useMelifera();
+  const navigate = useNavigate();
   const request = getRequest(id);
   const [action, setAction] = useState<ActionKind | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
 
   if (!request) {
     return (
@@ -118,6 +134,7 @@ function RequestDetailPage() {
   const owner = getUser(request.ownerId);
   const isAdmin = canAdminister(role);
   const canEdit = canEditOpinions(role);
+  const canDelete = canDeleteRequest(role);
   // Le Responsable de BU peut renvoyer son propre dossier après complément.
   const canResubmit =
     role === "demandeur" &&
@@ -387,6 +404,74 @@ function RequestDetailPage() {
           </ol>
         </aside>
       </div>
+
+      {canDelete ? (
+        <section className="mt-6 rounded-md border border-destructive/40 bg-destructive/5 p-5">
+          <h2 className="text-sm font-semibold tracking-wide text-destructive uppercase">
+            Zone dangereuse
+          </h2>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              La suppression retire la requête des tableaux de bord, des listes et de « Mes
+              actions ». Il s'agit d'une suppression logique : le dossier et son journal d'audit
+              restent consultables dans la Corbeille administrateur et peuvent être restaurés.
+            </p>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setDeleteConfirm("");
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 className="size-4" /> Supprimer la requête
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer la requête {request.reference} ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La requête « {request.subject} » sera retirée du tableau de bord, de la liste des
+              requêtes et de « Mes actions ». Le journal d'audit est conservé et un administrateur
+              pourra la restaurer depuis la Corbeille.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="confirm-ref">
+              Saisissez la référence exacte « {request.reference} » pour confirmer
+            </Label>
+            <Input
+              id="confirm-ref"
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              placeholder={request.reference}
+              autoComplete="off"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteConfirm.trim() !== request.reference}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const ok = deleteRequest(request.id);
+                if (!ok) {
+                  toast.error("Suppression refusée : action réservée à l'Administrateur.");
+                  return;
+                }
+                setDeleteOpen(false);
+                toast.success(`Requête ${request.reference} supprimée (corbeille).`);
+                navigate({ to: "/requetes" });
+              }}
+            >
+              Confirmer la suppression
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ActionDialog
         kind={action}
