@@ -2,7 +2,7 @@
 // Requêtes fictives de démonstration ; référentiel utilisateurs nominatif confirmé.
 // Cette source sera remplacée par PostgreSQL / Supabase.
 
-import type { AppUser, BusinessUnit, Request, StatusId } from "./types";
+import type { AppUser, BusinessUnit, Request } from "./types";
 import { STATUS_MAP } from "./workflow";
 
 export const BUSINESS_UNITS: BusinessUnit[] = [
