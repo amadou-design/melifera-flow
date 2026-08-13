@@ -488,7 +488,7 @@ function ActionDialog({
       return;
     }
     if (kind === "affecter") {
-      onSubmit({ ownerId });
+      onSubmit(ownerId === NO_OWNER ? {} : { ownerId });
       return;
     }
     if (kind === "avancer" || kind === "approuver_conditions" || kind === "approuver") {
