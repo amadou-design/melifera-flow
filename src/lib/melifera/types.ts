@@ -1,0 +1,152 @@
+// Types métier MELIFERA Requêtes.
+// Cette couche est volontairement indépendante de la source de données
+// afin de pouvoir brancher PostgreSQL / Supabase ultérieurement.
+
+export type RoleId = "admin" | "demandeur" | "validateur";
+
+export interface Role {
+  id: RoleId;
+  label: string;
+  description: string;
+}
+
+export type PhaseId = 1 | 2 | 3 | 4 | 5;
+
+export type StatusId =
+  // Phase 1
+  | "brouillon"
+  | "soumise"
+  | "a_verifier"
+  | "complements_demandes"
+  | "recevable"
+  | "etude_technique"
+  | "validation_budgetaire"
+  | "autorisee"
+  | "rejetee_ajournee"
+  // Phase 2
+  | "dossier_consultation"
+  | "consultation_lancee"
+  | "offres_recues"
+  // Phase 3
+  | "offres_evaluation"
+  | "attribution_a_approuver"
+  | "attribuee"
+  | "contrat_preparation"
+  | "contrat_signe"
+  | "avance_traitement"
+  // Phase 4
+  | "en_execution"
+  | "action_corrective"
+  | "etape_validee"
+  | "paiement_traitement"
+  // Phase 5
+  | "reception_provisoire"
+  | "periode_garantie"
+  | "reserves_a_lever"
+  | "reception_definitive"
+  | "cloturee";
+
+export type StatusTone = "neutre" | "encours" | "attention" | "succes" | "critique";
+
+export interface StatusDefinition {
+  id: StatusId;
+  label: string;
+  phase: PhaseId;
+  tone: StatusTone;
+  /** Prochaine action type par défaut, proposée à l'administrateur. */
+  defaultNextAction: string;
+  /** Délai cible en jours — à valider par MELIFERA. */
+  targetDays: number;
+  /** Rôle métier normalement responsable — à valider par MELIFERA. */
+  defaultOwnerService: ServiceId | "demandeur" | "administration";
+  /** Statuts atteignables par validation explicite. */
+  next: StatusId[];
+}
+
+export type ServiceId = "technique" | "finance" | "achats" | "juridique";
+
+export type Urgency = "normale" | "elevee" | "critique";
+
+export interface BusinessUnit {
+  id: string;
+  code: string;
+  name: string;
+  responsible: string;
+}
+
+export interface AppUser {
+  id: string;
+  name: string;
+  role: RoleId;
+  jobTitle: string;
+  businessUnitId?: string;
+  service?: ServiceId;
+}
+
+export interface RequestDocument {
+  id: string;
+  name: string;
+  type: string;
+  date: string;
+  author: string;
+}
+
+export type OpinionValue = "favorable" | "favorable_reserves" | "defavorable" | "en_attente";
+
+export interface ServiceOpinion {
+  service: ServiceId;
+  value: OpinionValue;
+  comment: string;
+  author?: string;
+  date?: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  date: string;
+  author: string;
+  action: string;
+  fromStatus?: StatusId;
+  toStatus?: StatusId;
+  motif?: string;
+}
+
+export interface Request {
+  id: string;
+  reference: string;
+  createdAt: string;
+  requester: string;
+  businessUnitId: string;
+  department: string;
+  project: string;
+  category: string;
+  urgency: Urgency;
+  subject: string;
+  context: string;
+  objective: string;
+  expectedResults: string;
+  beneficiaries: string;
+  specifications: string;
+  quantity: string;
+  location: string;
+  desiredDeadline: string;
+  amountHT: number | null;
+  vatRate: number | null;
+  amountTTC: number | null;
+  currency: string;
+  budgetAvailable: boolean | null;
+  budgetLine: string;
+  fundingSource: string;
+  risks: string;
+  status: StatusId;
+  statusSince: string;
+  ownerId: string | null;
+  nextAction: string;
+  dueDate: string | null;
+  decision?: string;
+  decisionMotif?: string;
+  blocked?: boolean;
+  documents: RequestDocument[];
+  opinions: ServiceOpinion[];
+  audit: AuditEntry[];
+}
