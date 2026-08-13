@@ -1,0 +1,261 @@
+/**
+ * Magasin d'état applicatif (démonstration).
+ *
+ * Toute mutation passe par ce module : lors du branchement d'une base
+ * PostgreSQL / Supabase, il suffira de remplacer les fonctions ci-dessous par
+ * des appels serveur, sans toucher aux écrans.
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { BUSINESS_UNITS, DEMO_REQUESTS, USERS } from "./demo-data";
+import type {
+  AppUser,
+  AuditEntry,
+  BusinessUnit,
+  OpinionValue,
+  Request,
+  RoleId,
+  ServiceId,
+  StatusId,
+} from "./types";
+import { STATUS_MAP } from "./workflow";
+
+interface StoreValue {
+  requests: Request[];
+  users: AppUser[];
+  businessUnits: BusinessUnit[];
+  currentUser: AppUser | null;
+  setCurrentUser: (user: AppUser | null) => void;
+  role: RoleId | null;
+  getRequest: (id: string) => Request | undefined;
+  getUser: (id: string | null) => AppUser | undefined;
+  getBusinessUnit: (id: string) => BusinessUnit | undefined;
+  changeStatus: (
+    id: string,
+    toStatus: StatusId,
+    options?: { motif?: string; nextAction?: string; ownerId?: string | null; label?: string },
+  ) => void;
+  assignOwner: (id: string, ownerId: string | null) => void;
+  setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => void;
+  createRequest: (draft: Partial<Request>) => Request;
+}
+
+const StoreContext = createContext<StoreValue | null>(null);
+
+let idSeq = 1000;
+const uid = (prefix: string) => `${prefix}-${++idSeq}-${Math.random().toString(36).slice(2, 7)}`;
+
+export function MeliferaProvider({ children }: { children: ReactNode }) {
+  const [requests, setRequests] = useState<Request[]>(DEMO_REQUESTS);
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+
+  const getRequest = useCallback((id: string) => requests.find((r) => r.id === id), [requests]);
+  const getUser = useCallback(
+    (id: string | null) => (id ? USERS.find((u) => u.id === id) : undefined),
+    [],
+  );
+  const getBusinessUnit = useCallback(
+    (id: string) => BUSINESS_UNITS.find((b) => b.id === id),
+    [],
+  );
+
+  const appendAudit = (request: Request, entry: Omit<AuditEntry, "id" | "date">): AuditEntry[] => [
+    ...request.audit,
+    { id: uid("au"), date: new Date().toISOString(), ...entry },
+  ];
+
+  const changeStatus = useCallback<StoreValue["changeStatus"]>(
+    (id, toStatus, options = {}) => {
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      setRequests((prev) =>
+        prev.map((r) => {
+          if (r.id !== id) return r;
+          const def = STATUS_MAP[toStatus];
+          const due = def.targetDays
+            ? new Date(Date.now() + def.targetDays * 86_400_000).toISOString()
+            : null;
+          const nextOwner =
+            options.ownerId !== undefined ? options.ownerId : resolveOwner(toStatus, r);
+          return {
+            ...r,
+            status: toStatus,
+            statusSince: new Date().toISOString(),
+            ownerId: nextOwner,
+            nextAction: options.nextAction || def.defaultNextAction,
+            dueDate: due,
+            blocked: false,
+            ...(options.motif ? { decisionMotif: options.motif } : {}),
+            audit: appendAudit(r, {
+              author,
+              action: options.label ?? `Passage au statut « ${def.label} »`,
+              fromStatus: r.status,
+              toStatus,
+              ...(options.motif ? { motif: options.motif } : {}),
+            }),
+          };
+        }),
+      );
+    },
+    [currentUser],
+  );
+
+  const assignOwner = useCallback<StoreValue["assignOwner"]>(
+    (id, ownerId) => {
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const owner = USERS.find((u) => u.id === ownerId);
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                ownerId,
+                audit: appendAudit(r, {
+                  author,
+                  action: owner
+                    ? `Affectation du dossier à ${owner.name}`
+                    : "Retrait du responsable du dossier",
+                }),
+              }
+            : r,
+        ),
+      );
+    },
+    [currentUser],
+  );
+
+  const setOpinion = useCallback<StoreValue["setOpinion"]>(
+    (id, service, value, comment) => {
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                opinions: r.opinions.map((o) =>
+                  o.service === service
+                    ? { ...o, value, comment, author, date: new Date().toISOString() }
+                    : o,
+                ),
+                audit: appendAudit(r, {
+                  author,
+                  action: `Avis ${service} enregistré`,
+                  ...(comment ? { motif: comment } : {}),
+                }),
+              }
+            : r,
+        ),
+      );
+    },
+    [currentUser],
+  );
+
+  const createRequest = useCallback<StoreValue["createRequest"]>(
+    (draft) => {
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const nowIso = new Date().toISOString();
+      const number = 12 + requests.filter((r) => r.reference.startsWith("REQ-2026")).length - 11;
+      const request: Request = {
+        id: uid("r"),
+        reference: `REQ-2026-${String(12 + number).padStart(3, "0")}`,
+        createdAt: nowIso,
+        requester: author,
+        businessUnitId: BUSINESS_UNITS[0]!.id,
+        department: "",
+        project: "",
+        category: "Achat de biens",
+        urgency: "normale",
+        subject: "",
+        context: "",
+        objective: "",
+        expectedResults: "",
+        beneficiaries: "",
+        specifications: "",
+        quantity: "",
+        location: "",
+        desiredDeadline: "",
+        amountHT: null,
+        vatRate: 18,
+        amountTTC: null,
+        currency: "XOF",
+        budgetAvailable: null,
+        budgetLine: "",
+        fundingSource: "",
+        risks: "",
+        status: "soumise",
+        statusSince: nowIso,
+        ownerId: null,
+        nextAction: STATUS_MAP["soumise"].defaultNextAction,
+        dueDate: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+        documents: [],
+        opinions: (["technique", "finance", "achats", "juridique"] as ServiceId[]).map((s) => ({
+          service: s,
+          value: "en_attente" as OpinionValue,
+          comment: "",
+        })),
+        audit: [
+          { id: uid("au"), date: nowIso, author, action: "Création de la requête", toStatus: "brouillon" },
+          { id: uid("au"), date: nowIso, author, action: "Soumission de la requête", toStatus: "soumise", fromStatus: "brouillon" },
+        ],
+        ...draft,
+      } as Request;
+      setRequests((prev) => [request, ...prev]);
+      return request;
+    },
+    [currentUser, requests],
+  );
+
+  const value = useMemo<StoreValue>(
+    () => ({
+      requests,
+      users: USERS,
+      businessUnits: BUSINESS_UNITS,
+      currentUser,
+      setCurrentUser,
+      role: currentUser?.role ?? null,
+      getRequest,
+      getUser,
+      getBusinessUnit,
+      changeStatus,
+      assignOwner,
+      setOpinion,
+      createRequest,
+    }),
+    [
+      requests,
+      currentUser,
+      getRequest,
+      getUser,
+      getBusinessUnit,
+      changeStatus,
+      assignOwner,
+      setOpinion,
+      createRequest,
+    ],
+  );
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+function resolveOwner(status: StatusId, request: Request): string | null {
+  const service = STATUS_MAP[status].defaultOwnerService;
+  if (service === "demandeur") {
+    return USERS.find((u) => u.name === request.requester)?.id ?? null;
+  }
+  if (service === "administration") {
+    return USERS.find((u) => u.role === "admin")?.id ?? null;
+  }
+  return USERS.find((u) => u.service === service)?.id ?? null;
+}
+
+export function useMelifera(): StoreValue {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error("useMelifera doit être utilisé dans <MeliferaProvider>");
+  return ctx;
+}
