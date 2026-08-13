@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/melifera/AppShell";
-import { RequireUser } from "@/components/melifera/Guard";
+import { RequireRole } from "@/components/melifera/Guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,9 +38,9 @@ export const Route = createFileRoute("/nouvelle-requete")({
     ],
   }),
   component: () => (
-    <RequireUser>
+    <RequireRole path="/nouvelle-requete">
       <NewRequestPage />
-    </RequireUser>
+    </RequireRole>
   ),
 });
 

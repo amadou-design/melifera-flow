@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/melifera/AppShell";
-import { RequireUser } from "@/components/melifera/Guard";
+import { RequireRole } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,9 +48,9 @@ export const Route = createFileRoute("/requetes/")({
     ],
   }),
   component: () => (
-    <RequireUser>
+    <RequireRole path="/requetes">
       <RequestsListPage />
-    </RequireUser>
+    </RequireRole>
   ),
 });
 

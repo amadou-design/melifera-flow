@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, CircleSlash, FolderCheck, Inbox, UserX } from "lucide-react";
 
 import { AppShell } from "@/components/melifera/AppShell";
-import { RequireUser } from "@/components/melifera/Guard";
+import { RequireRole } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { useMelifera } from "@/lib/melifera/store";
@@ -36,9 +36,9 @@ export const Route = createFileRoute("/tableau-de-bord")({
     ],
   }),
   component: () => (
-    <RequireUser>
+    <RequireRole path="/tableau-de-bord">
       <DashboardPage />
-    </RequireUser>
+    </RequireRole>
   ),
 });
 

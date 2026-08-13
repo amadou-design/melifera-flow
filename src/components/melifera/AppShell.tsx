@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   FilePlus2,
@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { canAccessPath, homePathForRole, type AppPath } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { RoleId } from "@/lib/melifera/types";
 import { cn } from "@/lib/utils";
@@ -29,13 +30,13 @@ const ROLE_LABEL: Record<RoleId, string> = {
   validateur: "Validateur",
 };
 
-const NAV = [
+const NAV: { to: AppPath; label: string; icon: typeof Files }[] = [
   { to: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
   { to: "/requetes", label: "Requêtes", icon: Files },
   { to: "/mes-actions", label: "Mes actions", icon: ListChecks },
   { to: "/nouvelle-requete", label: "Nouvelle requête", icon: FilePlus2 },
   { to: "/parametres", label: "Paramètres", icon: Settings },
-] as const;
+];
 
 export function AppShell({
   title,
@@ -50,6 +51,14 @@ export function AppShell({
 }) {
   const { currentUser, users, setCurrentUser, role, setActiveRole } = useMelifera();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const nav = NAV.filter((item) => canAccessPath(role, item.to));
+
+  // Le changement de rôle actif renvoie systématiquement vers une page autorisée.
+  const switchRole = (next: RoleId) => {
+    setActiveRole(next);
+    navigate({ to: homePathForRole(next) });
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Referme la navigation latérale mobile à chaque changement de page.
@@ -75,7 +84,7 @@ export function AppShell({
         )}
       >
         <Link
-          to="/tableau-de-bord"
+          to={homePathForRole(role)}
           className="flex items-center gap-3 border-b border-sidebar-border px-5 py-4"
         >
           <span className="flex size-9 items-center justify-center rounded-sm bg-gold text-sm font-bold text-gold-foreground">
@@ -90,7 +99,7 @@ export function AppShell({
         </Link>
 
         <nav className="flex-1 space-y-1 px-3 py-4">
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const active = pathname.startsWith(item.to);
             return (
               <Link
@@ -133,7 +142,7 @@ export function AppShell({
                 <>
                   <DropdownMenuLabel>Rôle actif</DropdownMenuLabel>
                   {currentUser.roles.map((r) => (
-                    <DropdownMenuItem key={r} onClick={() => setActiveRole(r)}>
+                    <DropdownMenuItem key={r} onClick={() => switchRole(r)}>
                       <span className="text-sm">
                         {ROLE_LABEL[r]}
                         {role === r ? " ✓" : ""}
