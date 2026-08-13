@@ -33,8 +33,10 @@ interface StoreValue {
   users: AppUser[];
   businessUnits: BusinessUnit[];
   currentUser: AppUser | null;
-  setCurrentUser: (user: AppUser | null) => void;
+  setCurrentUser: (user: AppUser | null, role?: RoleId) => void;
+  /** Rôle actif de la personne connectée (une personne peut en cumuler plusieurs). */
   role: RoleId | null;
+  setActiveRole: (role: RoleId) => void;
   getRequest: (id: string) => Request | undefined;
   getUser: (id: string | null) => AppUser | undefined;
   getBusinessUnit: (id: string) => BusinessUnit | undefined;
@@ -54,6 +56,7 @@ interface StoreValue {
 }
 
 const SESSION_KEY = "melifera.demo.user";
+const SESSION_ROLE_KEY = "melifera.demo.role";
 
 const StoreContext = createContext<StoreValue | null>(null);
 
@@ -63,6 +66,7 @@ const uid = (prefix: string) => `${prefix}-${++idSeq}-${Math.random().toString(3
 export function MeliferaProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<Request[]>(DEMO_REQUESTS);
   const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
+  const [activeRole, setActiveRoleState] = useState<RoleId | null>(null);
 
   // Session de démonstration persistée localement (remplacée plus tard par une
   // authentification réelle).
@@ -70,15 +74,29 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") return;
     const stored = window.localStorage.getItem(SESSION_KEY);
     const user = stored ? USERS.find((u) => u.id === stored) : undefined;
-    if (user) setCurrentUserState(user);
+    if (!user) return;
+    setCurrentUserState(user);
+    const storedRole = window.localStorage.getItem(SESSION_ROLE_KEY) as RoleId | null;
+    setActiveRoleState(
+      storedRole && user.roles.includes(storedRole) ? storedRole : (user.roles[0] ?? null),
+    );
   }, []);
 
-  const setCurrentUser = useCallback((user: AppUser | null) => {
+  const setCurrentUser = useCallback((user: AppUser | null, role?: RoleId) => {
     setCurrentUserState(user);
+    const nextRole = user ? (role && user.roles.includes(role) ? role : (user.roles[0] ?? null)) : null;
+    setActiveRoleState(nextRole);
     if (typeof window !== "undefined") {
       if (user) window.localStorage.setItem(SESSION_KEY, user.id);
       else window.localStorage.removeItem(SESSION_KEY);
+      if (nextRole) window.localStorage.setItem(SESSION_ROLE_KEY, nextRole);
+      else window.localStorage.removeItem(SESSION_ROLE_KEY);
     }
+  }, []);
+
+  const setActiveRole = useCallback((role: RoleId) => {
+    setActiveRoleState(role);
+    if (typeof window !== "undefined") window.localStorage.setItem(SESSION_ROLE_KEY, role);
   }, []);
 
   const getRequest = useCallback((id: string) => requests.find((r) => r.id === id), [requests]);
@@ -243,7 +261,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       businessUnits: BUSINESS_UNITS,
       currentUser,
       setCurrentUser,
-      role: currentUser?.role ?? null,
+      role: activeRole,
+      setActiveRole,
       getRequest,
       getUser,
       getBusinessUnit,
@@ -255,6 +274,9 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     [
       requests,
       currentUser,
+      activeRole,
+      setActiveRole,
+      setCurrentUser,
       getRequest,
       getUser,
       getBusinessUnit,
@@ -274,9 +296,10 @@ function resolveOwner(status: StatusId, request: Request): string | null {
     return USERS.find((u) => u.name === request.requester)?.id ?? null;
   }
   if (service === "administration") {
-    return USERS.find((u) => u.role === "admin")?.id ?? null;
+    return USERS.find((u) => u.roles.includes("admin"))?.id ?? null;
   }
-  return USERS.find((u) => u.service === service)?.id ?? null;
+  // Les avis de service sont instruits par les validateurs confirmés.
+  return USERS.find((u) => u.roles.includes("validateur"))?.id ?? null;
 }
 
 export function useMelifera(): StoreValue {
