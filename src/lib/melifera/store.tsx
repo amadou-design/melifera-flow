@@ -9,6 +9,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -52,6 +53,8 @@ interface StoreValue {
   createRequest: (draft: Partial<Request>) => Request;
 }
 
+const SESSION_KEY = "melifera.demo.user";
+
 const StoreContext = createContext<StoreValue | null>(null);
 
 let idSeq = 1000;
@@ -59,7 +62,24 @@ const uid = (prefix: string) => `${prefix}-${++idSeq}-${Math.random().toString(3
 
 export function MeliferaProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<Request[]>(DEMO_REQUESTS);
-  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
+
+  // Session de démonstration persistée localement (remplacée plus tard par une
+  // authentification réelle).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const stored = window.localStorage.getItem(SESSION_KEY);
+    const user = stored ? USERS.find((u) => u.id === stored) : undefined;
+    if (user) setCurrentUserState(user);
+  }, []);
+
+  const setCurrentUser = useCallback((user: AppUser | null) => {
+    setCurrentUserState(user);
+    if (typeof window !== "undefined") {
+      if (user) window.localStorage.setItem(SESSION_KEY, user.id);
+      else window.localStorage.removeItem(SESSION_KEY);
+    }
+  }, []);
 
   const getRequest = useCallback((id: string) => requests.find((r) => r.id === id), [requests]);
   const getUser = useCallback(
