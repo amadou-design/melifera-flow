@@ -10,33 +10,115 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as MesActionsRouteImport } from './routes/mes-actions'
+import { Route as NouvelleRequeteRouteImport } from './routes/nouvelle-requete'
+import { Route as ParametresRouteImport } from './routes/parametres'
+import { Route as TableauDeBordRouteImport } from './routes/tableau-de-bord'
+import { Route as RequetesIndexRouteImport } from './routes/requetes.index'
+import { Route as RequetesIdRouteImport } from './routes/requetes.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MesActionsRoute = MesActionsRouteImport.update({
+  id: '/mes-actions',
+  path: '/mes-actions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NouvelleRequeteRoute = NouvelleRequeteRouteImport.update({
+  id: '/nouvelle-requete',
+  path: '/nouvelle-requete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParametresRoute = ParametresRouteImport.update({
+  id: '/parametres',
+  path: '/parametres',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TableauDeBordRoute = TableauDeBordRouteImport.update({
+  id: '/tableau-de-bord',
+  path: '/tableau-de-bord',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequetesIndexRoute = RequetesIndexRouteImport.update({
+  id: '/requetes/',
+  path: '/requetes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequetesIdRoute = RequetesIdRouteImport.update({
+  id: '/requetes/$id',
+  path: '/requetes/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/mes-actions': typeof MesActionsRoute
+  '/nouvelle-requete': typeof NouvelleRequeteRoute
+  '/parametres': typeof ParametresRoute
+  '/tableau-de-bord': typeof TableauDeBordRoute
+  '/requetes/$id': typeof RequetesIdRoute
+  '/requetes/': typeof RequetesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/mes-actions': typeof MesActionsRoute
+  '/nouvelle-requete': typeof NouvelleRequeteRoute
+  '/parametres': typeof ParametresRoute
+  '/tableau-de-bord': typeof TableauDeBordRoute
+  '/requetes/$id': typeof RequetesIdRoute
+  '/requetes': typeof RequetesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/mes-actions': typeof MesActionsRoute
+  '/nouvelle-requete': typeof NouvelleRequeteRoute
+  '/parametres': typeof ParametresRoute
+  '/tableau-de-bord': typeof TableauDeBordRoute
+  '/requetes/$id': typeof RequetesIdRoute
+  '/requetes/': typeof RequetesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/mes-actions'
+    | '/nouvelle-requete'
+    | '/parametres'
+    | '/tableau-de-bord'
+    | '/requetes/$id'
+    | '/requetes/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/mes-actions'
+    | '/nouvelle-requete'
+    | '/parametres'
+    | '/tableau-de-bord'
+    | '/requetes/$id'
+    | '/requetes'
+  id:
+    | '__root__'
+    | '/'
+    | '/mes-actions'
+    | '/nouvelle-requete'
+    | '/parametres'
+    | '/tableau-de-bord'
+    | '/requetes/$id'
+    | '/requetes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  MesActionsRoute: typeof MesActionsRoute
+  NouvelleRequeteRoute: typeof NouvelleRequeteRoute
+  ParametresRoute: typeof ParametresRoute
+  TableauDeBordRoute: typeof TableauDeBordRoute
+  RequetesIdRoute: typeof RequetesIdRoute
+  RequetesIndexRoute: typeof RequetesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +130,59 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mes-actions': {
+      id: '/mes-actions'
+      path: '/mes-actions'
+      fullPath: '/mes-actions'
+      preLoaderRoute: typeof MesActionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nouvelle-requete': {
+      id: '/nouvelle-requete'
+      path: '/nouvelle-requete'
+      fullPath: '/nouvelle-requete'
+      preLoaderRoute: typeof NouvelleRequeteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parametres': {
+      id: '/parametres'
+      path: '/parametres'
+      fullPath: '/parametres'
+      preLoaderRoute: typeof ParametresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tableau-de-bord': {
+      id: '/tableau-de-bord'
+      path: '/tableau-de-bord'
+      fullPath: '/tableau-de-bord'
+      preLoaderRoute: typeof TableauDeBordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/requetes/': {
+      id: '/requetes/'
+      path: '/requetes'
+      fullPath: '/requetes/'
+      preLoaderRoute: typeof RequetesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/requetes/$id': {
+      id: '/requetes/$id'
+      path: '/requetes/$id'
+      fullPath: '/requetes/$id'
+      preLoaderRoute: typeof RequetesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  MesActionsRoute: MesActionsRoute,
+  NouvelleRequeteRoute: NouvelleRequeteRoute,
+  ParametresRoute: ParametresRoute,
+  TableauDeBordRoute: TableauDeBordRoute,
+  RequetesIdRoute: RequetesIdRoute,
+  RequetesIndexRoute: RequetesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
