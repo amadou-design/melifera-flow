@@ -1,0 +1,573 @@
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { ArrowLeft, Paperclip } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { AppShell } from "@/components/melifera/AppShell";
+import { RequireUser } from "@/components/melifera/Guard";
+import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { useMelifera } from "@/lib/melifera/store";
+import type { OpinionValue, ServiceId, StatusId } from "@/lib/melifera/types";
+import {
+  OPINION_LABELS,
+  PHASES,
+  SERVICES,
+  STATUS_MAP,
+  ageInStatus,
+  formatAmount,
+  formatDate,
+  formatDateTime,
+  isBlocked,
+  isOverdue,
+} from "@/lib/melifera/workflow";
+
+export const Route = createFileRoute("/requetes/$id")({
+  head: () => ({
+    meta: [
+      { title: "Fiche requête — MELIFERA Requêtes" },
+      {
+        name: "description",
+        content:
+          "Détail d'une requête MELIFERA : frise des étapes, action en cours, avis des services, documents et journal d'audit.",
+      },
+      { property: "og:title", content: "Fiche requête — MELIFERA Requêtes" },
+      {
+        property: "og:description",
+        content: "Statut, responsable, prochaine action et historique complet d'une requête.",
+      },
+    ],
+  }),
+  component: () => (
+    <RequireUser>
+      <RequestDetailPage />
+    </RequireUser>
+  ),
+});
+
+type ActionKind =
+  | "complement"
+  | "affecter"
+  | "approuver"
+  | "approuver_conditions"
+  | "ajourner"
+  | "rejeter"
+  | "avancer";
+
+function RequestDetailPage() {
+  const { id } = useParams({ from: "/requetes/$id" });
+  const { getRequest, getUser, getBusinessUnit, users, changeStatus, assignOwner, setOpinion, role } =
+    useMelifera();
+  const request = getRequest(id);
+  const [action, setAction] = useState<ActionKind | null>(null);
+
+  if (!request) {
+    return (
+      <AppShell title="Requête introuvable">
+        <p className="text-sm text-muted-foreground">
+          Cette requête n'existe pas ou a été supprimée.
+        </p>
+        <Button asChild className="mt-4">
+          <Link to="/requetes">Retour à la liste</Link>
+        </Button>
+      </AppShell>
+    );
+  }
+
+  const def = STATUS_MAP[request.status];
+  const bu = getBusinessUnit(request.businessUnitId);
+  const owner = getUser(request.ownerId);
+  const isAdmin = role === "admin";
+
+  return (
+    <AppShell
+      title={request.reference}
+      subtitle={request.subject}
+      actions={
+        <Button asChild variant="outline">
+          <Link to="/requetes">
+            <ArrowLeft className="size-4" /> Retour à la liste
+          </Link>
+        </Button>
+      }
+    >
+      <section className="rounded-md border border-border bg-card">
+        <div className="grid gap-6 px-5 py-5 lg:grid-cols-4">
+          <Field label="Business Unit" value={`${bu?.code} — ${bu?.name}`} />
+          <Field label="Demandeur" value={request.requester} />
+          <Field
+            label="Montant TTC"
+            value={
+              request.amountTTC === null
+                ? "Donnée manquante"
+                : formatAmount(request.amountTTC, request.currency)
+            }
+          />
+          <div>
+            <p className="text-xs tracking-wide text-muted-foreground uppercase">Statut</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <StatusBadge status={request.status} />
+              <PhaseTag phase={def.phase} />
+              <UrgencyTag urgency={request.urgency} />
+              {isOverdue(request) ? <AlertTag label="En retard" /> : null}
+              {isBlocked(request) ? <AlertTag label="Bloqué" tone="warn" /> : null}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border bg-secondary/50 px-5 py-4">
+          <div>
+            <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+              À faire maintenant
+            </p>
+            <p className="mt-1 text-sm font-medium">{request.nextAction}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Responsable : {owner?.name ?? "à désigner"} · Entrée dans le statut le{" "}
+              {formatDate(request.statusSince)} ({ageInStatus(request)} j) · Échéance{" "}
+              <span className={isOverdue(request) ? "font-semibold text-destructive" : ""}>
+                {formatDate(request.dueDate)}
+              </span>
+            </p>
+          </div>
+          {isAdmin ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setAction("affecter")}>
+                Affecter
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setAction("complement")}>
+                Demander un complément
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setAction("approuver_conditions")}>
+                Approuver sous conditions
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setAction("ajourner")}>
+                Ajourner
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => setAction("rejeter")}>
+                Rejeter
+              </Button>
+              <Button size="sm" onClick={() => setAction("avancer")} disabled={def.next.length === 0}>
+                Passer à l'étape suivante
+              </Button>
+            </div>
+          ) : (
+            <p className="max-w-sm text-xs text-muted-foreground">
+              Les actions d'administration sont réservées au rôle Administrateur dans cette
+              démonstration.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <Tabs defaultValue="synthese">
+          <TabsList>
+            <TabsTrigger value="synthese">Synthèse</TabsTrigger>
+            <TabsTrigger value="instruction">Instruction</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
+            <TabsTrigger value="historique">Historique</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="synthese">
+            <div className="grid gap-6 rounded-md border border-border bg-card p-5 sm:grid-cols-2">
+              <Field label="Date de création" value={formatDate(request.createdAt)} />
+              <Field label="Catégorie" value={request.category} />
+              <Field label="Département bénéficiaire" value={request.department || "—"} />
+              <Field label="Projet de rattachement" value={request.project || "—"} />
+              <Field label="Lieu" value={request.location || "—"} />
+              <Field label="Délai souhaité" value={formatDate(request.desiredDeadline)} />
+              <Field label="Quantité" value={request.quantity || "—"} className="sm:col-span-2" />
+              <Field label="Contexte" value={request.context || "—"} className="sm:col-span-2" />
+              <Field label="Objectif" value={request.objective || "—"} className="sm:col-span-2" />
+              <Field
+                label="Résultats attendus"
+                value={request.expectedResults || "—"}
+                className="sm:col-span-2"
+              />
+              <Field label="Bénéficiaires" value={request.beneficiaries || "—"} />
+              <Field label="Spécifications" value={request.specifications || "—"} />
+              <Field
+                label="Montant HT"
+                value={request.amountHT === null ? "Donnée manquante" : formatAmount(request.amountHT, request.currency)}
+              />
+              <Field label="TVA" value={request.vatRate === null ? "Donnée manquante" : `${request.vatRate} %`} />
+              <Field label="Ligne budgétaire" value={request.budgetLine || "Non renseignée"} />
+              <Field
+                label="Budget disponible"
+                value={
+                  request.budgetAvailable === null
+                    ? "Non confirmé"
+                    : request.budgetAvailable
+                      ? "Oui"
+                      : "Non"
+                }
+              />
+              <Field label="Source de financement" value={request.fundingSource || "—"} />
+              <Field label="Risques" value={request.risks || "—"} />
+              {request.decision ? (
+                <Field
+                  label="Décision"
+                  value={`${request.decision}${request.decisionMotif ? ` — ${request.decisionMotif}` : ""}`}
+                  className="sm:col-span-2"
+                />
+              ) : null}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="instruction">
+            <div className="divide-y divide-border rounded-md border border-border bg-card">
+              {request.opinions.map((o) => (
+                <OpinionBlock
+                  key={o.service}
+                  service={o.service}
+                  value={o.value}
+                  comment={o.comment}
+                  author={o.author}
+                  date={o.date}
+                  onSave={(v, c) => {
+                    setOpinion(request.id, o.service, v, c);
+                    toast.success(`Avis ${SERVICES[o.service]} enregistré`);
+                  }}
+                />
+              ))}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="documents">
+            <div className="rounded-md border border-border bg-card">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-secondary/60 text-left text-xs tracking-wide text-muted-foreground uppercase">
+                    <th className="px-4 py-3 font-medium">Nom</th>
+                    <th className="px-4 py-3 font-medium">Type</th>
+                    <th className="px-4 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 font-medium">Auteur</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {request.documents.map((d) => (
+                    <tr key={d.id}>
+                      <td className="flex items-center gap-2 px-4 py-3">
+                        <Paperclip className="size-4 text-muted-foreground" />
+                        {d.name}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{d.type}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{formatDate(d.date)}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{d.author}</td>
+                    </tr>
+                  ))}
+                  {request.documents.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                        Aucune pièce jointe pour l'instant.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="historique">
+            <div className="rounded-md border border-border bg-card">
+              <p className="border-b border-border px-5 py-3 text-xs text-muted-foreground">
+                Journal d'audit immuable — chaque changement est horodaté et attribué.
+              </p>
+              <ul className="divide-y divide-border">
+                {[...request.audit].reverse().map((a) => (
+                  <li key={a.id} className="px-5 py-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-x-3">
+                      <span className="text-xs text-muted-foreground">{formatDateTime(a.date)}</span>
+                      <span className="font-medium">{a.action}</span>
+                      <span className="text-xs text-muted-foreground">par {a.author}</span>
+                    </div>
+                    {a.motif ? (
+                      <p className="mt-1 text-xs text-muted-foreground">Motif : {a.motif}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <aside className="rounded-md border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold tracking-wide uppercase">Frise des étapes</h2>
+          <ol className="mt-4 space-y-0">
+            {request.audit
+              .filter((a) => a.toStatus)
+              .map((a, i, arr) => (
+                <li key={a.id} className="relative pb-5 pl-6 last:pb-0">
+                  <span
+                    className={`absolute top-1 left-0 size-3 rounded-full border-2 ${
+                      i === arr.length - 1
+                        ? "border-gold bg-gold"
+                        : "border-primary bg-card"
+                    }`}
+                  />
+                  {i < arr.length - 1 ? (
+                    <span className="absolute top-4 left-[5px] h-full w-px bg-border" />
+                  ) : null}
+                  <p className="text-sm font-medium">
+                    {a.toStatus ? STATUS_MAP[a.toStatus].label : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDateTime(a.date)} · {a.author}
+                  </p>
+                  {a.toStatus ? (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {PHASES[STATUS_MAP[a.toStatus].phase].label}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+          </ol>
+        </aside>
+      </div>
+
+      <ActionDialog
+        kind={action}
+        onClose={() => setAction(null)}
+        nextStatuses={def.next}
+        users={users.map((u) => ({ id: u.id, name: u.name, jobTitle: u.jobTitle }))}
+        onSubmit={(payload) => {
+          if (action === "affecter") {
+            assignOwner(request.id, payload.ownerId ?? null);
+            toast.success("Responsable mis à jour");
+          } else if (action === "complement") {
+            changeStatus(request.id, "complements_demandes", {
+              motif: payload.motif,
+              label: "Compléments demandés",
+            });
+            toast.success("Demande de complément enregistrée");
+          } else if (action === "rejeter" || action === "ajourner") {
+            changeStatus(request.id, "rejetee_ajournee", {
+              motif: payload.motif,
+              label: action === "rejeter" ? "Requête rejetée" : "Requête ajournée",
+            });
+            toast.success(action === "rejeter" ? "Requête rejetée" : "Requête ajournée");
+          } else if (payload.toStatus) {
+            changeStatus(request.id, payload.toStatus, {
+              ...(payload.motif ? { motif: payload.motif } : {}),
+              ...(action === "approuver_conditions"
+                ? { label: "Approbation sous conditions" }
+                : {}),
+            });
+            toast.success(`Statut mis à jour : ${STATUS_MAP[payload.toStatus].label}`);
+          }
+          setAction(null);
+        }}
+      />
+    </AppShell>
+  );
+}
+
+function Field({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+  value: string;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <p className="text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
+      <p className="mt-1 text-sm text-foreground">{value}</p>
+    </div>
+  );
+}
+
+function OpinionBlock({
+  service,
+  value,
+  comment,
+  author,
+  date,
+  onSave,
+}: {
+  service: ServiceId;
+  value: OpinionValue;
+  comment: string;
+  author?: string | undefined;
+  date?: string | undefined;
+  onSave: (value: OpinionValue, comment: string) => void;
+}) {
+  const [v, setV] = useState<OpinionValue>(value);
+  const [c, setC] = useState(comment);
+
+  return (
+    <div className="p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{SERVICES[service]}</h3>
+        <span className="text-xs text-muted-foreground">
+          {author ? `${author} · ${formatDate(date)}` : "Avis non rendu"}
+        </span>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-[220px_1fr]">
+        <Select value={v} onValueChange={(x) => setV(x as OpinionValue)}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(OPINION_LABELS).map(([k, l]) => (
+              <SelectItem key={k} value={k}>
+                {l}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Textarea
+          value={c}
+          onChange={(e) => setC(e.target.value)}
+          rows={2}
+          placeholder="Commentaire de l'avis"
+        />
+      </div>
+      <div className="mt-3 flex justify-end">
+        <Button size="sm" variant="outline" onClick={() => onSave(v, c)}>
+          Enregistrer l'avis
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ActionDialog({
+  kind,
+  onClose,
+  nextStatuses,
+  users,
+  onSubmit,
+}: {
+  kind: ActionKind | null;
+  onClose: () => void;
+  nextStatuses: StatusId[];
+  users: { id: string; name: string; jobTitle: string }[];
+  onSubmit: (payload: { motif?: string; ownerId?: string; toStatus?: StatusId }) => void;
+}) {
+  const [motif, setMotif] = useState("");
+  const [ownerId, setOwnerId] = useState<string>(users[0]?.id ?? "");
+  const [toStatus, setToStatus] = useState<StatusId | "">(nextStatuses[0] ?? "");
+
+  const requiresMotif = kind === "complement" || kind === "rejeter" || kind === "ajourner";
+  const titles: Record<ActionKind, string> = {
+    complement: "Demander un complément",
+    affecter: "Affecter un responsable",
+    approuver: "Approuver",
+    approuver_conditions: "Approuver sous conditions",
+    ajourner: "Ajourner la requête",
+    rejeter: "Rejeter la requête",
+    avancer: "Passer à l'étape suivante",
+  };
+
+  const submit = () => {
+    if (requiresMotif && motif.trim().length < 5) {
+      toast.error("Un motif est obligatoire pour cette action.");
+      return;
+    }
+    if (kind === "affecter") {
+      onSubmit({ ownerId });
+      return;
+    }
+    if (kind === "avancer" || kind === "approuver_conditions" || kind === "approuver") {
+      if (!toStatus) {
+        toast.error("Sélectionnez le statut cible.");
+        return;
+      }
+      onSubmit({ toStatus: toStatus as StatusId, ...(motif ? { motif } : {}) });
+      return;
+    }
+    onSubmit({ motif });
+  };
+
+  return (
+    <Dialog open={kind !== null} onOpenChange={(o) => (!o ? onClose() : null)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{kind ? titles[kind] : ""}</DialogTitle>
+          <DialogDescription>
+            Chaque action ajoute une entrée datée au journal d'audit.
+          </DialogDescription>
+        </DialogHeader>
+
+        {kind === "affecter" ? (
+          <div>
+            <Label>Responsable</Label>
+            <Select value={ownerId} onValueChange={setOwnerId}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {users.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name} — {u.jobTitle}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+
+        {kind === "avancer" || kind === "approuver_conditions" || kind === "approuver" ? (
+          <div>
+            <Label>Statut cible (validation explicite)</Label>
+            <Select value={toStatus} onValueChange={(v) => setToStatus(v as StatusId)}>
+              <SelectTrigger className="mt-1.5">
+                <SelectValue placeholder="Sélectionner" />
+              </SelectTrigger>
+              <SelectContent>
+                {nextStatuses.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {STATUS_MAP[s].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+
+        {kind !== "affecter" ? (
+          <div>
+            <Label>
+              Motif {requiresMotif ? <span className="text-destructive">(obligatoire)</span> : "(facultatif)"}
+            </Label>
+            <Textarea
+              className="mt-1.5"
+              rows={3}
+              value={motif}
+              onChange={(e) => setMotif(e.target.value)}
+              placeholder="Justification de la décision"
+            />
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button onClick={submit}>Confirmer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

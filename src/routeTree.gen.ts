@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TableauDeBordRouteImport } from './routes/tableau-de-bord'
+import { Route as RequetesIndexRouteImport } from './routes/requetes.index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const TableauDeBordRoute = TableauDeBordRouteImport.update({
   path: '/tableau-de-bord',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RequetesIndexRoute = RequetesIndexRouteImport.update({
+  id: '/requetes/',
+  path: '/requetes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
+  '/requetes/': typeof RequetesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
+  '/requetes': typeof RequetesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
+  '/requetes/': typeof RequetesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/tableau-de-bord'
+  fullPaths: '/' | '/tableau-de-bord' | '/requetes/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/tableau-de-bord'
-  id: '__root__' | '/' | '/tableau-de-bord'
+  to: '/' | '/tableau-de-bord' | '/requetes'
+  id: '__root__' | '/' | '/tableau-de-bord' | '/requetes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TableauDeBordRoute: typeof TableauDeBordRoute
+  RequetesIndexRoute: typeof RequetesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TableauDeBordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/requetes/': {
+      id: '/requetes/'
+      path: '/requetes'
+      fullPath: '/requetes/'
+      preLoaderRoute: typeof RequetesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TableauDeBordRoute: TableauDeBordRoute,
+  RequetesIndexRoute: RequetesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
