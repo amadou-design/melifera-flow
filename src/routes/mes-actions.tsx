@@ -4,6 +4,7 @@ import { AppShell } from "@/components/melifera/AppShell";
 import { RequireRole } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { canEditOpinions, visibleRequests } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { RoleId, ServiceId } from "@/lib/melifera/types";
 import {
@@ -48,15 +49,16 @@ export const Route = createFileRoute("/mes-actions")({
 });
 
 function MyActionsPage() {
-  const { requests, currentUser, role, getBusinessUnit } = useMelifera();
+  const { requests: allRequests, currentUser, role, getBusinessUnit } = useMelifera();
   if (!currentUser) return null;
 
+  const requests = visibleRequests(allRequests, currentUser, role);
   const open = requests.filter((r) => !CLOSED_STATUSES.includes(r.status));
   const assigned = open.filter((r) => r.ownerId === currentUser.id);
   // Les validateurs confirmés interviennent sur l'ensemble des avis de service.
   const services = currentUser.service ? [currentUser.service] : SERVICE_IDS;
   const pendingOpinion =
-    role === "validateur"
+    canEditOpinions(role)
       ? open.filter(
           (r) =>
             r.opinions.some((o) => services.includes(o.service) && o.value === "en_attente") &&
@@ -84,7 +86,7 @@ function MyActionsPage() {
         getBuCode={(id) => getBusinessUnit(id)?.code ?? ""}
       />
 
-      {role === "validateur" ? (
+      {canEditOpinions(role) ? (
         <div className="mt-8">
           <Section
             title={
