@@ -124,16 +124,20 @@ function DashboardPage() {
     >
       {requests.length === 0 ? (
         <div className="mb-6 rounded-md border border-border bg-card p-6">
-          <h2 className="text-sm font-semibold">Aucune requête à votre nom</h2>
+          <h2 className="text-sm font-semibold">Aucune requête enregistrée</h2>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Les 12 requêtes de démonstration appartiennent à des demandeurs neutres et ne vous sont
-            pas accessibles. Créez votre première requête pour la suivre ici.
+            {role === "demandeur"
+              ? "Aucune requête à votre nom pour le moment. Créez votre première requête pour la suivre ici."
+              : "Aucune requête n'a encore été soumise. Les indicateurs se rempliront dès la première soumission d'un Responsable de BU."}
           </p>
-          <Button asChild className="mt-4">
-            <Link to="/nouvelle-requete">Créer une requête</Link>
-          </Button>
+          {role === "demandeur" ? (
+            <Button asChild className="mt-4">
+              <Link to="/nouvelle-requete">Créer une requête</Link>
+            </Button>
+          ) : null}
         </div>
       ) : null}
+
       <section className="grid grid-cols-1 divide-y divide-border rounded-md border border-border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5">
         <Metric label="Total ouvert" value={open.length} icon={Inbox} />
         <Metric label="En retard" value={late.length} icon={AlertTriangle} tone="danger" hint="Échéance dépassée" />
