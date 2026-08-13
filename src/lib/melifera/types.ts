@@ -77,7 +77,8 @@ export interface BusinessUnit {
 export interface AppUser {
   id: string;
   name: string;
-  role: RoleId;
+  /** Une personne peut cumuler plusieurs rôles (ex. Administrateur + Validateur). */
+  roles: RoleId[];
   jobTitle: string;
   businessUnitId?: string | undefined;
   service?: ServiceId | undefined;
