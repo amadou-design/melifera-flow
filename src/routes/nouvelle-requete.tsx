@@ -95,6 +95,10 @@ function NewRequestPage() {
   };
 
   const submit = () => {
+    if (!form.businessUnitId) {
+      toast.error("Sélectionnez la Business Unit de rattachement.");
+      return;
+    }
     const created = createRequest({
       businessUnitId: form.businessUnitId,
       department: form.department,
@@ -126,6 +130,10 @@ function NewRequestPage() {
         author: currentUser?.name ?? "Démonstration",
       })),
     });
+    if (!created) {
+      toast.error("Création refusée : seul un Responsable de BU peut soumettre une requête.");
+      return;
+    }
     toast.success(`Requête ${created.reference} soumise`);
     navigate({ to: "/requetes/$id", params: { id: created.id } });
   };

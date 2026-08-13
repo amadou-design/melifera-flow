@@ -16,7 +16,7 @@ import {
 } from "react";
 
 import { BUSINESS_UNITS, DEMO_REQUESTS, USERS } from "./demo-data";
-import { canAssignOwner, canEditOpinions } from "./permissions";
+import { canAssignOwner, canCreateRequest, canEditOpinions } from "./permissions";
 import type {
   AppUser,
   AuditEntry,
@@ -53,7 +53,8 @@ interface StoreValue {
   ) => boolean;
   assignOwner: (id: string, ownerId: string | null) => boolean;
   setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => boolean;
-  createRequest: (draft: Partial<Request>) => Request;
+  /** Retourne null si le rôle actif n'est pas autorisé ou si la BU est absente. */
+  createRequest: (draft: Partial<Request>) => Request | null;
 }
 
 const SESSION_KEY = "melifera.demo.user";
@@ -219,6 +220,10 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
   const createRequest = useCallback<StoreValue["createRequest"]>(
     (draft) => {
+      // Contrôle serveur-équivalent : seul le Responsable de BU crée une requête.
+      if (!canCreateRequest(activeRole)) return null;
+      // Aucune valeur par défaut silencieuse : le rattachement BU est obligatoire.
+      if (!draft.businessUnitId) return null;
       const author = currentUser?.name ?? "Utilisateur de démonstration";
       const nowIso = new Date().toISOString();
       const number = 12 + requests.filter((r) => r.reference.startsWith("REQ-2026")).length - 11;
@@ -227,7 +232,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         reference: `REQ-2026-${String(12 + number).padStart(3, "0")}`,
         createdAt: nowIso,
         requester: author,
-        businessUnitId: BUSINESS_UNITS[0]!.id,
+        businessUnitId: draft.businessUnitId,
         department: "",
         project: "",
         category: "Achat de biens",
@@ -269,7 +274,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       setRequests((prev) => [request, ...prev]);
       return request;
     },
-    [currentUser, requests],
+    [currentUser, requests, activeRole],
   );
 
   const value = useMemo<StoreValue>(

@@ -118,6 +118,11 @@ function RequestDetailPage() {
   const owner = getUser(request.ownerId);
   const isAdmin = canAdminister(role);
   const canEdit = canEditOpinions(role);
+  // Le Responsable de BU peut renvoyer son propre dossier après complément.
+  const canResubmit =
+    role === "demandeur" &&
+    request.requester === currentUser?.name &&
+    request.status === "complements_demandes";
 
   return (
     <AppShell
@@ -190,6 +195,20 @@ function RequestDetailPage() {
                 Passer à l'étape suivante
               </Button>
             </div>
+          ) : canResubmit ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                const ok = changeStatus(request.id, "a_verifier", {
+                  label: "Compléments fournis par le demandeur",
+                  nextAction: "Vérifier les compléments transmis",
+                });
+                if (ok) toast.success("Dossier renvoyé après complément.");
+                else toast.error("Action refusée pour votre rôle.");
+              }}
+            >
+              Renvoyer après complément
+            </Button>
           ) : (
             <p className="max-w-sm text-xs text-muted-foreground">
               Les actions d'administration sont réservées au rôle Administrateur dans cette
