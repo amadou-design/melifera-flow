@@ -79,8 +79,8 @@ export interface AppUser {
   name: string;
   role: RoleId;
   jobTitle: string;
-  businessUnitId?: string;
-  service?: ServiceId;
+  businessUnitId?: string | undefined;
+  service?: ServiceId | undefined;
 }
 
 export interface RequestDocument {
@@ -97,8 +97,8 @@ export interface ServiceOpinion {
   service: ServiceId;
   value: OpinionValue;
   comment: string;
-  author?: string;
-  date?: string;
+  author?: string | undefined;
+  date?: string | undefined;
 }
 
 export interface AuditEntry {
@@ -106,9 +106,9 @@ export interface AuditEntry {
   date: string;
   author: string;
   action: string;
-  fromStatus?: StatusId;
-  toStatus?: StatusId;
-  motif?: string;
+  fromStatus?: StatusId | undefined;
+  toStatus?: StatusId | undefined;
+  motif?: string | undefined;
 }
 
 export interface Request {
@@ -143,9 +143,9 @@ export interface Request {
   ownerId: string | null;
   nextAction: string;
   dueDate: string | null;
-  decision?: string;
-  decisionMotif?: string;
-  blocked?: boolean;
+  decision?: string | undefined;
+  decisionMotif?: string | undefined;
+  blocked?: boolean | undefined;
   documents: RequestDocument[];
   opinions: ServiceOpinion[];
   audit: AuditEntry[];
