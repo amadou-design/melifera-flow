@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ShieldCheck, UserRound, ClipboardCheck } from "lucide-react";
+import { ShieldCheck, UserRound, ClipboardCheck, ArrowLeft } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useMelifera } from "@/lib/melifera/store";
@@ -25,7 +26,10 @@ export const Route = createFileRoute("/")({
   component: LoginPage,
 });
 
-const ROLE_INFO: Record<RoleId, { label: string; icon: typeof ShieldCheck; description: string }> = {
+export const ROLE_INFO: Record<
+  RoleId,
+  { label: string; icon: typeof ShieldCheck; description: string }
+> = {
   admin: {
     label: "Administrateur",
     icon: ShieldCheck,
@@ -33,24 +37,30 @@ const ROLE_INFO: Record<RoleId, { label: string; icon: typeof ShieldCheck; descr
       "Voit toutes les requêtes, attribue les responsables, fait avancer ou corrige les statuts.",
   },
   demandeur: {
-    label: "Demandeur / Responsable de BU",
+    label: "Responsable de BU",
     icon: UserRound,
     description: "Crée une requête, joint des pièces et répond aux demandes de complément.",
   },
   validateur: {
-    label: "Validateur / Service instructeur",
+    label: "Validateur",
     icon: ClipboardCheck,
-    description: "Donne un avis technique, financier, achats ou juridique selon l'étape.",
+    description: "Enregistre une validation ou une décision, et motive tout refus ou ajournement.",
   },
 };
 
 function LoginPage() {
   const { users, setCurrentUser } = useMelifera();
   const navigate = useNavigate();
+  const [pending, setPending] = useState<AppUser | null>(null);
 
-  const connect = (user: AppUser) => {
-    setCurrentUser(user);
-    navigate({ to: user.role === "validateur" ? "/mes-actions" : "/tableau-de-bord" });
+  const connect = (user: AppUser, role: RoleId) => {
+    setCurrentUser(user, role);
+    navigate({ to: role === "validateur" ? "/mes-actions" : "/tableau-de-bord" });
+  };
+
+  const choose = (user: AppUser) => {
+    if (user.roles.length > 1) setPending(user);
+    else connect(user, user.roles[0]!);
   };
 
   return (
@@ -74,46 +84,67 @@ function LoginPage() {
         </div>
 
         <div className="rounded-md border border-border bg-card p-6 shadow-sm lg:p-8">
-          <h2 className="text-lg font-semibold">Connexion de démonstration</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sélectionnez un profil pour explorer l'application. L'authentification réelle sera
-            branchée ultérieurement.
-          </p>
+          {pending ? (
+            <>
+              <h2 className="text-lg font-semibold">Rôle actif — {pending.name}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Cette personne cumule plusieurs rôles. Choisissez le rôle avec lequel vous
+                travaillez maintenant.
+              </p>
+              <div className="mt-6 space-y-3">
+                {pending.roles.map((role) => {
+                  const info = ROLE_INFO[role];
+                  return (
+                    <Button
+                      key={role}
+                      variant="outline"
+                      className="h-auto w-full justify-start gap-3 px-4 py-3 text-left"
+                      onClick={() => connect(pending, role)}
+                    >
+                      <info.icon className="size-4 shrink-0 text-primary" />
+                      <span className="flex flex-col">
+                        <span className="text-sm font-medium">{info.label}</span>
+                        <span className="text-xs whitespace-normal text-muted-foreground">
+                          {info.description}
+                        </span>
+                      </span>
+                    </Button>
+                  );
+                })}
+              </div>
+              <Button variant="ghost" className="mt-5 px-0" onClick={() => setPending(null)}>
+                <ArrowLeft className="size-4" /> Choisir une autre personne
+              </Button>
+            </>
+          ) : (
+            <>
+              <h2 className="text-lg font-semibold">Connexion de démonstration</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Sélectionnez votre profil. L'authentification réelle sera branchée ultérieurement.
+              </p>
 
-          <div className="mt-6 space-y-6">
-            {(Object.keys(ROLE_INFO) as RoleId[]).map((role) => {
-              const info = ROLE_INFO[role];
-              return (
-                <div key={role}>
-                  <div className="flex items-center gap-2">
-                    <info.icon className="size-4 text-primary" />
-                    <h3 className="text-sm font-semibold">{info.label}</h3>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">{info.description}</p>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {users
-                      .filter((u) => u.role === role)
-                      .map((u) => (
-                        <Button
-                          key={u.id}
-                          variant="outline"
-                          className="h-auto justify-start px-3 py-2 text-left"
-                          onClick={() => connect(u)}
-                        >
-                          <span className="flex flex-col">
-                            <span className="text-sm font-medium">{u.name}</span>
-                            <span className="text-xs text-muted-foreground">{u.jobTitle}</span>
-                          </span>
-                        </Button>
-                      ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+              <div className="mt-6 grid gap-2 sm:grid-cols-2">
+                {users.map((u) => (
+                  <Button
+                    key={u.id}
+                    variant="outline"
+                    className="h-auto justify-start px-3 py-3 text-left"
+                    onClick={() => choose(u)}
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-sm font-medium">{u.name}</span>
+                      <span className="text-xs whitespace-normal text-muted-foreground">
+                        {u.roles.map((r) => ROLE_INFO[r].label).join(" · ")}
+                      </span>
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
 
           <p className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
-            Données de démonstration fictives — aucune personne réelle.
+            Environnement de démonstration — requêtes fictives, profils d'organisation configurés.
           </p>
         </div>
       </div>
