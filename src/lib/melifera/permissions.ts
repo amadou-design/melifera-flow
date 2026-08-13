@@ -13,7 +13,8 @@ export type AppPath =
   | "/requetes"
   | "/mes-actions"
   | "/nouvelle-requete"
-  | "/parametres";
+  | "/parametres"
+  | "/requetes/corbeille";
 
 const ROUTE_ROLES: Record<AppPath, RoleId[]> = {
   "/tableau-de-bord": ["admin", "demandeur"],
@@ -21,6 +22,7 @@ const ROUTE_ROLES: Record<AppPath, RoleId[]> = {
   "/mes-actions": ["admin", "validateur"],
   "/nouvelle-requete": ["demandeur"],
   "/parametres": ["admin"],
+  "/requetes/corbeille": ["admin"],
 };
 
 export function canAccessPath(role: RoleId | null, path: AppPath): boolean {
@@ -39,6 +41,8 @@ export const canEditOpinions = (role: RoleId | null) =>
   role === "admin" || role === "validateur";
 export const canAssignOwner = (role: RoleId | null) => role === "admin";
 export const canCreateRequest = (role: RoleId | null) => role === "demandeur";
+/** Suppression logique et restauration : Administrateur uniquement. */
+export const canDeleteRequest = (role: RoleId | null) => role === "admin";
 
 /** Une requête comporte-t-elle au moins un avis non rendu ? */
 export const hasPendingOpinion = (request: Request) =>
@@ -51,12 +55,21 @@ export function visibleRequests(
   role: RoleId | null,
 ): Request[] {
   if (!user || !role) return [];
+  // Les requêtes supprimées (soft delete) sont exclues de toutes les vues
+  // courantes ; seules la Corbeille administrateur les affiche.
+  requests = requests.filter((r) => !r.deletedAt);
   if (role === "admin") return requests;
   if (role === "validateur") {
     return requests.filter((r) => r.ownerId === user.id || hasPendingOpinion(r));
   }
   // Responsable de BU : uniquement les requêtes qu'il a lui-même créées.
   return requests.filter((r) => r.requester === user.name);
+}
+
+/** Requêtes supprimées, réservées à la Corbeille administrateur. */
+export function deletedRequests(requests: Request[], role: RoleId | null): Request[] {
+  if (!canDeleteRequest(role)) return [];
+  return requests.filter((r) => r.deletedAt);
 }
 
 export function canViewRequest(

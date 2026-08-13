@@ -16,7 +16,12 @@ import {
 } from "react";
 
 import { BUSINESS_UNITS, DEMO_REQUESTS, USERS } from "./demo-data";
-import { canAssignOwner, canCreateRequest, canEditOpinions } from "./permissions";
+import {
+  canAssignOwner,
+  canCreateRequest,
+  canDeleteRequest,
+  canEditOpinions,
+} from "./permissions";
 import type {
   AppUser,
   AuditEntry,
@@ -55,6 +60,10 @@ interface StoreValue {
   setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => boolean;
   /** Retourne null si le rôle actif n'est pas autorisé ou si la BU est absente. */
   createRequest: (draft: Partial<Request>) => Request | null;
+  /** Suppression logique (Administrateur uniquement). */
+  deleteRequest: (id: string, motif?: string) => boolean;
+  /** Restauration depuis la Corbeille (Administrateur uniquement). */
+  restoreRequest: (id: string) => boolean;
 }
 
 const SESSION_KEY = "melifera.demo.user";
@@ -277,6 +286,60 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     [currentUser, requests, activeRole],
   );
 
+  const deleteRequest = useCallback<StoreValue["deleteRequest"]>(
+    (id, motif) => {
+      // Contrôle serveur-équivalent : seul l'Administrateur supprime.
+      if (!canDeleteRequest(activeRole)) return false;
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const target = requests.find((r) => r.id === id);
+      if (!target || target.deletedAt) return false;
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                deletedAt: new Date().toISOString(),
+                deletedBy: author,
+                audit: appendAudit(r, {
+                  author,
+                  action: "Suppression de la requête (mise à la corbeille)",
+                  ...(motif ? { motif } : {}),
+                }),
+              }
+            : r,
+        ),
+      );
+      return true;
+    },
+    [currentUser, activeRole, requests],
+  );
+
+  const restoreRequest = useCallback<StoreValue["restoreRequest"]>(
+    (id) => {
+      if (!canDeleteRequest(activeRole)) return false;
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const target = requests.find((r) => r.id === id);
+      if (!target || !target.deletedAt) return false;
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                deletedAt: undefined,
+                deletedBy: undefined,
+                audit: appendAudit(r, {
+                  author,
+                  action: "Restauration de la requête depuis la corbeille",
+                }),
+              }
+            : r,
+        ),
+      );
+      return true;
+    },
+    [currentUser, activeRole, requests],
+  );
+
   const value = useMemo<StoreValue>(
     () => ({
       requests,
@@ -293,6 +356,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       assignOwner,
       setOpinion,
       createRequest,
+      deleteRequest,
+      restoreRequest,
     }),
     [
       requests,
@@ -307,6 +372,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       assignOwner,
       setOpinion,
       createRequest,
+      deleteRequest,
+      restoreRequest,
     ],
   );
 
