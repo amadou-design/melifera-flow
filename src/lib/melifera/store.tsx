@@ -16,6 +16,7 @@ import {
 } from "react";
 
 import { BUSINESS_UNITS, DEMO_REQUESTS, USERS } from "./demo-data";
+import { canAssignOwner, canEditOpinions } from "./permissions";
 import type {
   AppUser,
   AuditEntry,
@@ -50,8 +51,8 @@ interface StoreValue {
       label?: string | undefined;
     },
   ) => void;
-  assignOwner: (id: string, ownerId: string | null) => void;
-  setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => void;
+  assignOwner: (id: string, ownerId: string | null) => boolean;
+  setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => boolean;
   createRequest: (draft: Partial<Request>) => Request;
 }
 
@@ -151,6 +152,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
   const assignOwner = useCallback<StoreValue["assignOwner"]>(
     (id, ownerId) => {
+      // Contrôle serveur-équivalent : seul l'Administrateur affecte un responsable.
+      if (!canAssignOwner(activeRole)) return false;
       const author = currentUser?.name ?? "Utilisateur de démonstration";
       const owner = USERS.find((u) => u.id === ownerId);
       setRequests((prev) =>
@@ -169,12 +172,15 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
             : r,
         ),
       );
+      return true;
     },
-    [currentUser],
+    [currentUser, activeRole],
   );
 
   const setOpinion = useCallback<StoreValue["setOpinion"]>(
     (id, service, value, comment) => {
+      // Contrôle serveur-équivalent : avis réservés à l'Administrateur et au Validateur.
+      if (!canEditOpinions(activeRole)) return false;
       const author = currentUser?.name ?? "Utilisateur de démonstration";
       setRequests((prev) =>
         prev.map((r) =>
@@ -195,8 +201,9 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
             : r,
         ),
       );
+      return true;
     },
-    [currentUser],
+    [currentUser, activeRole],
   );
 
   const createRequest = useCallback<StoreValue["createRequest"]>(
