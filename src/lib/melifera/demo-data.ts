@@ -1,69 +1,42 @@
 // Données de démonstration MELIFERA.
-// ATTENTION : noms fictifs, uniquement destinés à la démonstration.
+// Requêtes fictives de démonstration ; référentiel utilisateurs nominatif confirmé.
 // Cette source sera remplacée par PostgreSQL / Supabase.
 
 import type { AppUser, BusinessUnit, Request, StatusId } from "./types";
 import { STATUS_MAP } from "./workflow";
 
 export const BUSINESS_UNITS: BusinessUnit[] = [
-  { id: "bu-apic", code: "APIC", name: "Apiculture & Ruchers", responsible: "Demandeur (démo)" },
-  { id: "bu-trans", code: "TRANS", name: "Transformation & Miellerie", responsible: "Demandeur (démo)" },
-  { id: "bu-com", code: "COM", name: "Commercial & Export", responsible: "Demandeur (démo)" },
-  { id: "bu-log", code: "LOG", name: "Logistique & Achats", responsible: "Achats (démo)" },
-  { id: "bu-sg", code: "SG", name: "Support & Services Généraux", responsible: "Demandeur (démo)" },
+  { id: "bu-apic", code: "APIC", name: "Apiculture & Ruchers", responsible: "Rattachement à préciser" },
+  { id: "bu-trans", code: "TRANS", name: "Transformation & Miellerie", responsible: "Rattachement à préciser" },
+  { id: "bu-com", code: "COM", name: "Commercial & Export", responsible: "Rattachement à préciser" },
+  { id: "bu-log", code: "LOG", name: "Logistique & Achats", responsible: "Rattachement à préciser" },
+  { id: "bu-sg", code: "SG", name: "Support & Services Généraux", responsible: "Rattachement à préciser" },
 ];
 
+/**
+ * Référentiel nominatif confirmé par MELIFERA.
+ * Isseu Cissé et Omar Cissé cumulent les rôles Administrateur et Validateur.
+ * Les cinq Responsables de BU ne sont volontairement rattachés à aucune BU
+ * tant que la configuration n'est pas confirmée.
+ */
 export const USERS: AppUser[] = [
-  { id: "u-admin", name: "Administration (démo)", role: "admin", jobTitle: "Direction générale (démo)" },
   {
-    id: "u-awa",
-    name: "Demandeur (démo)",
-    role: "demandeur",
-    jobTitle: "Responsable BU Apiculture",
-    businessUnitId: "bu-apic",
+    id: "u-isseu",
+    name: "Isseu Cissé",
+    roles: ["admin", "validateur"],
+    jobTitle: "Administration et validation",
   },
   {
-    id: "u-bakary",
-    name: "Demandeur (démo)",
-    role: "demandeur",
-    jobTitle: "Responsable BU Transformation",
-    businessUnitId: "bu-trans",
+    id: "u-omar",
+    name: "Omar Cissé",
+    roles: ["admin", "validateur"],
+    jobTitle: "Administration et validation",
   },
-  {
-    id: "u-clara",
-    name: "Demandeur (démo)",
-    role: "demandeur",
-    jobTitle: "Responsable BU Commercial",
-    businessUnitId: "bu-com",
-  },
-  {
-    id: "u-tech",
-    name: "Service technique (démo)",
-    role: "validateur",
-    jobTitle: "Service technique",
-    service: "technique",
-  },
-  {
-    id: "u-fin",
-    name: "Finance (démo)",
-    role: "validateur",
-    jobTitle: "Contrôle de gestion",
-    service: "finance",
-  },
-  {
-    id: "u-achats",
-    name: "Achats (démo)",
-    role: "validateur",
-    jobTitle: "Service achats",
-    service: "achats",
-  },
-  {
-    id: "u-jur",
-    name: "Juridique (démo)",
-    role: "validateur",
-    jobTitle: "Service juridique",
-    service: "juridique",
-  },
+  { id: "u-maodo", name: "Maodo Wandianga", roles: ["demandeur"], jobTitle: "Responsable de BU" },
+  { id: "u-gora", name: "Gora Faye", roles: ["demandeur"], jobTitle: "Responsable de BU" },
+  { id: "u-bertrand", name: "Bertrand", roles: ["demandeur"], jobTitle: "Responsable de BU" },
+  { id: "u-amoul", name: "Amoul Goudiaby", roles: ["demandeur"], jobTitle: "Responsable de BU" },
+  { id: "u-simon", name: "Simon Dioh", roles: ["demandeur"], jobTitle: "Responsable de BU" },
 ];
 
 const now = Date.now();
