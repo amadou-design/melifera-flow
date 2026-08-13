@@ -60,7 +60,8 @@ function NewRequestPage() {
   const [files, setFiles] = useState<string[]>([]);
 
   const [form, setForm] = useState({
-    businessUnitId: currentUser?.businessUnitId ?? businessUnits[0]!.id,
+    // Aucun rattachement BU présélectionné : le choix doit être explicite.
+    businessUnitId: currentUser?.businessUnitId ?? "",
     department: "",
     project: "",
     category: CATEGORIES[1] as string,
@@ -160,12 +161,18 @@ function NewRequestPage() {
         {step === 0 ? (
           <div className="grid gap-5 md:grid-cols-2">
             <FieldText label="Objet de la requête" value={form.subject} onChange={(v) => set("subject", v)} className="md:col-span-2" />
-            <FieldSelect
-              label="Business Unit"
-              value={form.businessUnitId}
-              onChange={(v) => set("businessUnitId", v)}
-              options={businessUnits.map((b) => ({ value: b.id, label: `${b.code} — ${b.name}` }))}
-            />
+            <div>
+              <FieldSelect
+                label="Business Unit"
+                value={form.businessUnitId}
+                onChange={(v) => set("businessUnitId", v)}
+                placeholder="Choisir une Business Unit"
+                options={businessUnits.map((b) => ({ value: b.id, label: `${b.code} — ${b.name}` }))}
+              />
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Rattachement à confirmer par MELIFERA — sélectionnez explicitement la BU concernée.
+              </p>
+            </div>
             <FieldText label="Département bénéficiaire" value={form.department} onChange={(v) => set("department", v)} />
             <FieldText label="Projet de rattachement" value={form.project} onChange={(v) => set("project", v)} />
             <FieldSelect
