@@ -40,7 +40,12 @@ interface StoreValue {
   changeStatus: (
     id: string,
     toStatus: StatusId,
-    options?: { motif?: string; nextAction?: string; ownerId?: string | null; label?: string },
+    options?: {
+      motif?: string | undefined;
+      nextAction?: string | undefined;
+      ownerId?: string | null | undefined;
+      label?: string | undefined;
+    },
   ) => void;
   assignOwner: (id: string, ownerId: string | null) => void;
   setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => void;

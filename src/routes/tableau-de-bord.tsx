@@ -51,9 +51,9 @@ function Metric({
 }: {
   label: string;
   value: number | string;
-  hint?: string;
+  hint?: string | undefined;
   icon: typeof Inbox;
-  tone?: "default" | "danger" | "warn" | "success";
+  tone?: "default" | "danger" | "warn" | "success" | undefined;
 }) {
   const toneCls =
     tone === "danger"
