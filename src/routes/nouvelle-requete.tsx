@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/melifera/AppShell";
-import { RequireUser } from "@/components/melifera/Guard";
+import { RequireRole } from "@/components/melifera/Guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,9 +38,9 @@ export const Route = createFileRoute("/nouvelle-requete")({
     ],
   }),
   component: () => (
-    <RequireUser>
+    <RequireRole path="/nouvelle-requete">
       <NewRequestPage />
-    </RequireUser>
+    </RequireRole>
   ),
 });
 
@@ -60,7 +60,8 @@ function NewRequestPage() {
   const [files, setFiles] = useState<string[]>([]);
 
   const [form, setForm] = useState({
-    businessUnitId: currentUser?.businessUnitId ?? businessUnits[0]!.id,
+    // Aucun rattachement BU présélectionné : le choix doit être explicite.
+    businessUnitId: currentUser?.businessUnitId ?? "",
     department: "",
     project: "",
     category: CATEGORIES[1] as string,
@@ -160,12 +161,18 @@ function NewRequestPage() {
         {step === 0 ? (
           <div className="grid gap-5 md:grid-cols-2">
             <FieldText label="Objet de la requête" value={form.subject} onChange={(v) => set("subject", v)} className="md:col-span-2" />
-            <FieldSelect
-              label="Business Unit"
-              value={form.businessUnitId}
-              onChange={(v) => set("businessUnitId", v)}
-              options={businessUnits.map((b) => ({ value: b.id, label: `${b.code} — ${b.name}` }))}
-            />
+            <div>
+              <FieldSelect
+                label="Business Unit"
+                value={form.businessUnitId}
+                onChange={(v) => set("businessUnitId", v)}
+                placeholder="Choisir une Business Unit"
+                options={businessUnits.map((b) => ({ value: b.id, label: `${b.code} — ${b.name}` }))}
+              />
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Rattachement à confirmer par MELIFERA — sélectionnez explicitement la BU concernée.
+              </p>
+            </div>
             <FieldText label="Département bénéficiaire" value={form.department} onChange={(v) => set("department", v)} />
             <FieldText label="Projet de rattachement" value={form.project} onChange={(v) => set("project", v)} />
             <FieldSelect
@@ -341,18 +348,20 @@ function FieldSelect({
   value,
   onChange,
   options,
+  placeholder,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
+  placeholder?: string;
 }) {
   return (
     <div>
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="mt-1.5">
-          <SelectValue />
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
           {options.map((o) => (

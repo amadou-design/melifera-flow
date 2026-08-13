@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/melifera/AppShell";
-import { RequireUser } from "@/components/melifera/Guard";
+import { AccessDenied, RequireUser } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +25,12 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  canAdminister,
+  canEditOpinions,
+  canViewRequest,
+  homePathForRole,
+} from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { OpinionValue, ServiceId, StatusId } from "@/lib/melifera/types";
 import {
@@ -74,8 +80,17 @@ type ActionKind =
 
 function RequestDetailPage() {
   const { id } = useParams({ from: "/requetes/$id" });
-  const { getRequest, getUser, getBusinessUnit, users, changeStatus, assignOwner, setOpinion, role } =
-    useMelifera();
+  const {
+    getRequest,
+    getUser,
+    getBusinessUnit,
+    users,
+    changeStatus,
+    assignOwner,
+    setOpinion,
+    role,
+    currentUser,
+  } = useMelifera();
   const request = getRequest(id);
   const [action, setAction] = useState<ActionKind | null>(null);
 
@@ -92,10 +107,17 @@ function RequestDetailPage() {
     );
   }
 
+  // Garde d'accès à la fiche : un rôle non habilité ne peut pas ouvrir le dossier,
+  // même par URL directe.
+  if (!canViewRequest(request, currentUser, role)) {
+    return <AccessDenied targetLabel="cette requête" fallback={homePathForRole(role)} />;
+  }
+
   const def = STATUS_MAP[request.status];
   const bu = getBusinessUnit(request.businessUnitId);
   const owner = getUser(request.ownerId);
-  const isAdmin = role === "admin";
+  const isAdmin = canAdminister(role);
+  const canEdit = canEditOpinions(role);
 
   return (
     <AppShell
@@ -242,9 +264,13 @@ function RequestDetailPage() {
                   comment={o.comment}
                   author={o.author}
                   date={o.date}
+                  readOnly={!canEdit}
                   onSave={(v, c) => {
-                    setOpinion(request.id, o.service, v, c);
-                    toast.success(`Avis ${SERVICES[o.service]} enregistré`);
+                    // Double protection : l'appel est refusé côté magasin d'état si le
+                    // rôle actif n'est ni Administrateur ni Validateur.
+                    const ok = setOpinion(request.id, o.service, v, c);
+                    if (ok) toast.success(`Avis ${SERVICES[o.service]} enregistré`);
+                    else toast.error("Votre rôle actif ne permet pas d'enregistrer un avis.");
                   }}
                 />
               ))}
@@ -350,8 +376,10 @@ function RequestDetailPage() {
         users={users.map((u) => ({ id: u.id, name: u.name, jobTitle: u.jobTitle }))}
         onSubmit={(payload) => {
           if (action === "affecter") {
-            assignOwner(request.id, payload.ownerId ?? null);
-            toast.success("Responsable mis à jour");
+            const ok = assignOwner(request.id, payload.ownerId ?? null);
+            toast[ok ? "success" : "error"](
+              ok ? "Responsable mis à jour" : "Action réservée à l'Administrateur.",
+            );
           } else if (action === "complement") {
             changeStatus(request.id, "complements_demandes", {
               motif: payload.motif,
@@ -403,6 +431,7 @@ function OpinionBlock({
   comment,
   author,
   date,
+  readOnly,
   onSave,
 }: {
   service: ServiceId;
@@ -410,6 +439,7 @@ function OpinionBlock({
   comment: string;
   author?: string | undefined;
   date?: string | undefined;
+  readOnly: boolean;
   onSave: (value: OpinionValue, comment: string) => void;
 }) {
   const [v, setV] = useState<OpinionValue>(value);
@@ -423,6 +453,17 @@ function OpinionBlock({
           {author ? `${author} · ${formatDate(date)}` : "Avis non rendu"}
         </span>
       </div>
+      {readOnly ? (
+        <div className="mt-3 space-y-1">
+          <p className="text-sm font-medium">{OPINION_LABELS[value]}</p>
+          <p className="text-sm text-muted-foreground">{comment || "Aucun commentaire."}</p>
+          <p className="text-xs text-muted-foreground">
+            Consultation seule : l'édition des avis est réservée aux rôles Administrateur et
+            Validateur.
+          </p>
+        </div>
+      ) : (
+      <>
       <div className="mt-3 grid gap-3 sm:grid-cols-[220px_1fr]">
         <Select value={v} onValueChange={(x) => setV(x as OpinionValue)}>
           <SelectTrigger>
@@ -448,6 +489,8 @@ function OpinionBlock({
           Enregistrer l'avis
         </Button>
       </div>
+      </>
+      )}
     </div>
   );
 }

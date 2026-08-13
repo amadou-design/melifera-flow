@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AppShell } from "@/components/melifera/AppShell";
-import { RequireUser } from "@/components/melifera/Guard";
+import { RequireRole } from "@/components/melifera/Guard";
 import { PhaseTag } from "@/components/melifera/StatusBadge";
 import { useMelifera } from "@/lib/melifera/store";
 import type { RoleId } from "@/lib/melifera/types";
@@ -24,9 +24,9 @@ export const Route = createFileRoute("/parametres")({
     ],
   }),
   component: () => (
-    <RequireUser>
+    <RequireRole path="/parametres">
       <SettingsPage />
-    </RequireUser>
+    </RequireRole>
   ),
 });
 
