@@ -26,7 +26,6 @@ import {
 } from "./permissions";
 import {
   PARCOURS_LABELS,
-  TYPE_URGENCE_LABELS,
   VALIDATION_POSTERIORI_LABELS,
   computeDateLimiteValidation,
 } from "./procurement";
