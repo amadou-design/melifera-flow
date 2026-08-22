@@ -14,7 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      requests: {
+        Row: {
+          business_unit_id: string
+          created_at: string
+          data: Json
+          deleted_at: string | null
+          deleted_by: string | null
+          id: string
+          owner_id: string | null
+          reference: string
+          requester_id: string | null
+          requester_name: string
+          status: string
+          updated_at: string
+          validated_at: string | null
+          validated_by: string | null
+          validation_administrative: string
+        }
+        Insert: {
+          business_unit_id: string
+          created_at?: string
+          data?: Json
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          owner_id?: string | null
+          reference: string
+          requester_id?: string | null
+          requester_name: string
+          status?: string
+          updated_at?: string
+          validated_at?: string | null
+          validated_by?: string | null
+          validation_administrative?: string
+        }
+        Update: {
+          business_unit_id?: string
+          created_at?: string
+          data?: Json
+          deleted_at?: string | null
+          deleted_by?: string | null
+          id?: string
+          owner_id?: string | null
+          reference?: string
+          requester_id?: string | null
+          requester_name?: string
+          status?: string
+          updated_at?: string
+          validated_at?: string | null
+          validated_by?: string | null
+          validation_administrative?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
