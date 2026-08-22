@@ -335,9 +335,25 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       if (!canCreateRequest(activeRole)) return null;
       // Aucune valeur par défaut silencieuse : le rattachement BU est obligatoire.
       if (!draft.businessUnitId) return null;
+      // Classification de l'achat obligatoire, sans routage automatique par montant.
+      if (!draft.natureAchat || !draft.familleAchat || !draft.parcoursAchat) return null;
+      // Une procédure d'urgence exige type, justification et date d'achat.
+      if (
+        draft.parcoursAchat === "urgence" &&
+        (!draft.typeUrgence || !draft.justificationUrgence?.trim() || !draft.dateAchatUrgent)
+      ) {
+        return null;
+      }
       const author = currentUser?.name ?? "Utilisateur de démonstration";
       const nowIso = new Date().toISOString();
       const number = 12 + requests.filter((r) => r.reference.startsWith("REQ-2026")).length - 11;
+      const urgenceFields =
+        draft.parcoursAchat === "urgence" && draft.dateAchatUrgent
+          ? {
+              validationPosterioriStatut: "a_valider" as ValidationPosterioriStatut,
+              dateLimiteValidation: computeDateLimiteValidation(draft.dateAchatUrgent),
+            }
+          : {};
       const request: Request = {
         id: uid("r"),
         reference: `REQ-2026-${String(12 + number).padStart(3, "0")}`,
@@ -365,6 +381,15 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         budgetLine: "",
         fundingSource: "",
         risks: "",
+        natureAchat: draft.natureAchat,
+        familleAchat: draft.familleAchat,
+        parcoursAchat: draft.parcoursAchat,
+        // Le parcours déclaré reste « à confirmer » tant qu'un Administrateur
+        // ne l'a pas validé (aucun seuil financier n'est encore défini).
+        parcoursConfirmeParAdmin: false,
+        justificationParcours: "",
+        fournisseursConsultes: [],
+        nombreFournisseurs: null,
         status: "soumise",
         statusSince: nowIso,
         ownerId: null,
@@ -381,9 +406,12 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
           { id: uid("au"), date: nowIso, author, action: "Soumission de la requête", toStatus: "soumise", fromStatus: "brouillon" },
         ],
         ...draft,
+        ...urgenceFields,
+        parcoursConfirmeParAdmin: false,
       } as Request;
       setRequests((prev) => [request, ...prev]);
       return request;
+
     },
     [currentUser, requests, activeRole],
   );
