@@ -327,13 +327,14 @@ function RequestDetailPage() {
                   author={o.author}
                   date={o.date}
                   readOnly={!canEdit}
-                  onSave={(v, c) => {
+                  onSave={async (v, c) => {
                     // Double protection : l'appel est refusé côté magasin d'état si le
                     // rôle actif n'est ni Administrateur ni Validateur.
-                    const ok = setOpinion(request.id, o.service, v, c);
-                    if (ok) toast.success(`Avis ${SERVICES[o.service]} enregistré`);
-                    else toast.error("Votre rôle actif ne permet pas d'enregistrer un avis.");
+                    const res = await setOpinion(request.id, o.service, v, c);
+                    if (res.ok) toast.success(`Avis ${SERVICES[o.service]} enregistré`);
+                    else toast.error(res.error ?? "Enregistrement refusé.");
                   }}
+
                 />
               ))}
             </div>
