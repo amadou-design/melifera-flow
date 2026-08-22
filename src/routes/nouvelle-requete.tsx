@@ -17,7 +17,21 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useMelifera } from "@/lib/melifera/store";
-import type { Urgency } from "@/lib/melifera/types";
+import {
+  AVERTISSEMENT_SEUILS,
+  FAMILLE_LABELS,
+  NATURE_LABELS,
+  PARCOURS,
+  PARCOURS_LABELS,
+  TYPE_URGENCE_LABELS,
+} from "@/lib/melifera/procurement";
+import type {
+  FamilleAchat,
+  NatureAchat,
+  ParcoursAchat,
+  TypeUrgence,
+  Urgency,
+} from "@/lib/melifera/types";
 import { CATEGORIES, URGENCY_LABELS, formatAmount } from "@/lib/melifera/workflow";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +60,7 @@ export const Route = createFileRoute("/nouvelle-requete")({
 
 const STEPS = [
   "Identification",
+  "Classification de l'achat",
   "Besoin et justification",
   "Spécifications",
   "Budget et financement",
@@ -81,22 +96,54 @@ function NewRequestPage() {
     fundingSource: "",
     budgetAvailable: "inconnu",
     risks: "",
+    // Classification de l'achat (aucun routage automatique par montant).
+    natureAchat: "" as "" | NatureAchat,
+    familleAchat: "" as "" | FamilleAchat,
+    parcoursAchat: "" as "" | ParcoursAchat,
+    fournisseur1: "",
+    fournisseur2: "",
+    fournisseur3: "",
+    typeUrgence: "" as "" | TypeUrgence,
+    justificationUrgence: "",
+    dateAchatUrgent: "",
   });
+
+
 
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const ht = form.amountHT ? Number(form.amountHT) : null;
   const ttc = ht !== null ? Math.round(ht * (1 + Number(form.vatRate || 0) / 100)) : null;
 
+  const fournisseurs = [form.fournisseur1, form.fournisseur2, form.fournisseur3]
+    .map((f) => f.trim())
+    .filter(Boolean);
+
+  const classificationComplete = () => {
+    if (!form.natureAchat || !form.familleAchat || !form.parcoursAchat) return false;
+    if (form.parcoursAchat === "urgence") {
+      return Boolean(
+        form.typeUrgence && form.justificationUrgence.trim().length > 3 && form.dateAchatUrgent,
+      );
+    }
+    return true;
+  };
+
   const canContinue = () => {
+    if (step === 1) return classificationComplete();
     if (step === 0) return form.subject.trim().length > 3 && form.businessUnitId;
-    if (step === 1) return form.context.trim().length > 3 && form.objective.trim().length > 3;
+    if (step === 2) return form.context.trim().length > 3 && form.objective.trim().length > 3;
     return true;
   };
 
   const submit = () => {
     if (!form.businessUnitId) {
       toast.error("Sélectionnez la Business Unit de rattachement.");
+      return;
+    }
+    if (!classificationComplete()) {
+      toast.error("Complétez l'étape « Classification de l'achat ».");
+      setStep(1);
       return;
     }
     const created = createRequest({
@@ -122,6 +169,19 @@ function NewRequestPage() {
       budgetAvailable:
         form.budgetAvailable === "inconnu" ? null : form.budgetAvailable === "oui",
       risks: form.risks,
+      natureAchat: form.natureAchat as NatureAchat,
+      familleAchat: form.familleAchat as FamilleAchat,
+      parcoursAchat: form.parcoursAchat as ParcoursAchat,
+      fournisseursConsultes: form.parcoursAchat === "consultation_acceleree" ? fournisseurs : [],
+      nombreFournisseurs:
+        form.parcoursAchat === "consultation_acceleree" ? fournisseurs.length : null,
+      ...(form.parcoursAchat === "urgence"
+        ? {
+            typeUrgence: form.typeUrgence as TypeUrgence,
+            justificationUrgence: form.justificationUrgence,
+            dateAchatUrgent: form.dateAchatUrgent,
+          }
+        : {}),
       documents: files.map((name, i) => ({
         id: `nd-${i}`,
         name,
@@ -200,6 +260,116 @@ function NewRequestPage() {
 
         {step === 1 ? (
           <div className="grid gap-5">
+            <div className="rounded-sm border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+              {AVERTISSEMENT_SEUILS} Le parcours déclaré ici est confirmé ou corrigé ensuite par un
+              Administrateur.
+            </div>
+            <div className="grid gap-5 md:grid-cols-2">
+              <FieldSelect
+                label="Nature de l'achat"
+                value={form.natureAchat}
+                onChange={(v) => set("natureAchat", v)}
+                placeholder="Choisir la nature"
+                options={Object.entries(NATURE_LABELS).map(([value, label]) => ({ value, label }))}
+              />
+              <FieldSelect
+                label="Famille d'achat"
+                value={form.familleAchat}
+                onChange={(v) => set("familleAchat", v)}
+                placeholder="Choisir la famille"
+                options={Object.entries(FAMILLE_LABELS).map(([value, label]) => ({ value, label }))}
+              />
+            </div>
+
+            <div>
+              <Label className="text-xs text-muted-foreground">Parcours d'achat</Label>
+              <div className="mt-2 grid gap-3 md:grid-cols-2">
+                {PARCOURS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => set("parcoursAchat", p.id)}
+                    className={cn(
+                      "rounded-sm border px-4 py-3 text-left transition-colors",
+                      form.parcoursAchat === p.id
+                        ? "border-primary bg-primary/5"
+                        : "border-border bg-card hover:border-primary/40",
+                    )}
+                  >
+                    <p className="text-sm font-semibold">{p.label}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{p.usage}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Délai cible : {p.delaiCible} · Seuil : {p.seuil}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {form.parcoursAchat === "consultation_acceleree" ? (
+              <div className="rounded-sm border border-border p-4">
+                <p className="text-sm font-semibold">Fournisseurs consultés</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Cible documentaire : 2 à 3 fournisseurs · délai cible 4 à 8 jours.
+                </p>
+                <div className="mt-3 grid gap-4 md:grid-cols-3">
+                  <FieldText label="Fournisseur 1" value={form.fournisseur1} onChange={(v) => set("fournisseur1", v)} />
+                  <FieldText label="Fournisseur 2" value={form.fournisseur2} onChange={(v) => set("fournisseur2", v)} />
+                  <FieldText label="Fournisseur 3" value={form.fournisseur3} onChange={(v) => set("fournisseur3", v)} />
+                </div>
+                {fournisseurs.length < 2 ? (
+                  <p className="mt-3 text-xs font-medium text-destructive">
+                    Moins de 2 fournisseurs renseignés : la cible documentaire de 2 à 3 fournisseurs
+                    n'est pas atteinte.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {form.parcoursAchat === "urgence" ? (
+              <div className="rounded-sm border border-destructive/40 bg-destructive/5 p-4">
+                <p className="text-sm font-semibold text-destructive">
+                  Procédure d'urgence / gré à gré exceptionnel
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Réservée aux ruptures de chaîne du froid, pannes de biodigesteur, urgences
+                  sanitaires ou vétérinaires et motifs exceptionnels documentés. Validation a
+                  posteriori sous 72 h (alerte renforcée dès 24 h).
+                </p>
+                <div className="mt-3 grid gap-4 md:grid-cols-2">
+                  <FieldSelect
+                    label="Type d'urgence"
+                    value={form.typeUrgence}
+                    onChange={(v) => set("typeUrgence", v)}
+                    placeholder="Choisir le type"
+                    options={Object.entries(TYPE_URGENCE_LABELS).map(([value, label]) => ({ value, label }))}
+                  />
+                  <FieldText
+                    label="Date de l'achat urgent"
+                    type="date"
+                    value={form.dateAchatUrgent.slice(0, 10)}
+                    onChange={(v) => set("dateAchatUrgent", v ? new Date(v).toISOString() : "")}
+                  />
+                  <FieldArea
+                    label="Justification de l'urgence"
+                    value={form.justificationUrgence}
+                    onChange={(v) => set("justificationUrgence", v)}
+                    className="md:col-span-2"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {form.parcoursAchat === "processus_complet" ? (
+              <div className="rounded-sm border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+                Structure générale existante conservée ; détail des 18 étapes à confirmer.
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {step === 2 ? (
+          <div className="grid gap-5">
             <FieldArea label="Contexte" value={form.context} onChange={(v) => set("context", v)} />
             <FieldArea label="Objectif" value={form.objective} onChange={(v) => set("objective", v)} />
             <FieldArea label="Résultats attendus" value={form.expectedResults} onChange={(v) => set("expectedResults", v)} />
@@ -207,7 +377,7 @@ function NewRequestPage() {
           </div>
         ) : null}
 
-        {step === 2 ? (
+        {step === 3 ? (
           <div className="grid gap-5 md:grid-cols-2">
             <FieldArea label="Spécifications / caractéristiques" value={form.specifications} onChange={(v) => set("specifications", v)} className="md:col-span-2" />
             <FieldText label="Quantité" value={form.quantity} onChange={(v) => set("quantity", v)} />
@@ -217,7 +387,7 @@ function NewRequestPage() {
           </div>
         ) : null}
 
-        {step === 3 ? (
+        {step === 4 ? (
           <div className="grid gap-5 md:grid-cols-2">
             <FieldText label="Montant HT" value={form.amountHT} onChange={(v) => set("amountHT", v.replace(/\D/g, ""))} />
             <FieldText label="Taux de TVA (%)" value={form.vatRate} onChange={(v) => set("vatRate", v.replace(/\D/g, ""))} />
@@ -239,7 +409,7 @@ function NewRequestPage() {
           </div>
         ) : null}
 
-        {step === 4 ? (
+        {step === 5 ? (
           <div>
             <p className="text-sm text-muted-foreground">
               Les pièces PDF sont des justificatifs attachés à la requête. Dans cette
@@ -270,11 +440,22 @@ function NewRequestPage() {
           </div>
         ) : null}
 
-        {step === 5 ? (
+        {step === 6 ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Recap label="Objet" value={form.subject || "—"} className="sm:col-span-2" />
             <Recap label="Business Unit" value={businessUnits.find((b) => b.id === form.businessUnitId)?.name ?? "—"} />
             <Recap label="Catégorie" value={form.category} />
+            <Recap label="Nature de l'achat" value={form.natureAchat ? NATURE_LABELS[form.natureAchat] : "—"} />
+            <Recap label="Famille d'achat" value={form.familleAchat ? FAMILLE_LABELS[form.familleAchat] : "—"} />
+            <Recap
+              label="Parcours d'achat"
+              value={
+                form.parcoursAchat
+                  ? `${PARCOURS_LABELS[form.parcoursAchat]} — à confirmer par un Administrateur`
+                  : "—"
+              }
+              className="sm:col-span-2"
+            />
             <Recap label="Urgence" value={URGENCY_LABELS[form.urgency]} />
             <Recap label="Montant TTC" value={ttc === null ? "Donnée manquante" : formatAmount(ttc)} />
             <Recap label="Ligne budgétaire" value={form.budgetLine || "Non renseignée"} />
