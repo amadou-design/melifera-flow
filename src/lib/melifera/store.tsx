@@ -72,6 +72,24 @@ interface StoreValue {
   ) => boolean;
   assignOwner: (id: string, ownerId: string | null) => boolean;
   setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => boolean;
+  /** Confirmation / correction du parcours d'achat (Administrateur uniquement). */
+  setPurchaseRoute: (
+    id: string,
+    input: {
+      natureAchat: NatureAchat;
+      familleAchat: FamilleAchat;
+      parcoursAchat: ParcoursAchat;
+      justificationParcours: string;
+      confirme: boolean;
+    },
+  ) => boolean;
+  /** Validation a posteriori d'un achat d'urgence (Validateur ou Administrateur). */
+  setUrgenceValidation: (
+    id: string,
+    statut: Exclude<ValidationPosterioriStatut, "a_valider">,
+    motif: string,
+  ) => boolean;
+
   /** Retourne null si le rôle actif n'est pas autorisé ou si la BU est absente. */
   createRequest: (draft: Partial<Request>) => Request | null;
   /** Suppression logique (Administrateur uniquement). */
