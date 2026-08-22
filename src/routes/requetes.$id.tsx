@@ -38,13 +38,35 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   canAdminister,
+  canConfirmParcours,
   canDeleteRequest,
   canEditOpinions,
+  canValidateUrgence,
   canViewRequest,
   homePathForRole,
 } from "@/lib/melifera/permissions";
+import {
+  FAMILLE_LABELS,
+  NATURE_LABELS,
+  PARCOURS,
+  PARCOURS_LABELS,
+  PARCOURS_MAP,
+  TYPE_URGENCE_LABELS,
+  VALIDATION_POSTERIORI_LABELS,
+  formatCompteARebours,
+  isUrgenceAlerteRenforcee,
+  isUrgenceAValider,
+  nombreFournisseursEffectif,
+} from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
-import type { OpinionValue, ServiceId, StatusId } from "@/lib/melifera/types";
+import type {
+  FamilleAchat,
+  NatureAchat,
+  OpinionValue,
+  ParcoursAchat,
+  ServiceId,
+  StatusId,
+} from "@/lib/melifera/types";
 import {
   OPINION_LABELS,
   PHASES,
@@ -100,6 +122,8 @@ function RequestDetailPage() {
     changeStatus,
     assignOwner,
     setOpinion,
+    setPurchaseRoute,
+    setUrgenceValidation,
     deleteRequest,
     role,
     currentUser,
@@ -109,6 +133,9 @@ function RequestDetailPage() {
   const [action, setAction] = useState<ActionKind | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [parcoursOpen, setParcoursOpen] = useState(false);
+  const [urgenceDecision, setUrgenceDecision] = useState<"validee" | "refusee" | null>(null);
+  const [urgenceMotif, setUrgenceMotif] = useState("");
 
   if (!request) {
     return (
@@ -135,6 +162,8 @@ function RequestDetailPage() {
   const isAdmin = canAdminister(role);
   const canEdit = canEditOpinions(role);
   const canDelete = canDeleteRequest(role);
+  const canRoute = canConfirmParcours(role);
+  const canValidateUrgency = canValidateUrgence(role);
   // Le Responsable de BU peut renvoyer son propre dossier après complément.
   const canResubmit =
     role === "demandeur" &&
@@ -153,6 +182,81 @@ function RequestDetailPage() {
         </Button>
       }
     >
+      {request.parcoursAchat === "urgence" ? (
+        <section
+          className={`mb-6 rounded-md border p-5 ${
+            isUrgenceAlerteRenforcee(request)
+              ? "border-destructive bg-destructive/10"
+              : "border-warning bg-warning/10"
+          }`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p
+                className={`text-sm font-semibold ${
+                  isUrgenceAlerteRenforcee(request) ? "text-destructive" : "text-warning-foreground"
+                }`}
+              >
+                Procédure d'urgence / gré à gré exceptionnel — ce n'est pas un achat normal
+              </p>
+              <p className="mt-1 text-sm">
+                {request.typeUrgence ? TYPE_URGENCE_LABELS[request.typeUrgence] : "Type d'urgence à renseigner"}
+                {request.dateAchatUrgent ? ` · Achat du ${formatDate(request.dateAchatUrgent)}` : ""}
+              </p>
+              {request.justificationUrgence ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Justification : {request.justificationUrgence}
+                </p>
+              ) : null}
+              <p className="mt-2 text-sm font-semibold">
+                Validation a posteriori :{" "}
+                {VALIDATION_POSTERIORI_LABELS[request.validationPosterioriStatut ?? "a_valider"]}
+                {isUrgenceAValider(request)
+                  ? ` · ${formatCompteARebours(request.dateLimiteValidation)}`
+                  : ""}
+              </p>
+              {request.validationPosterioriPar ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Décision de {request.validationPosterioriPar} le{" "}
+                  {formatDateTime(request.validationPosterioriLe ?? "")}
+                  {request.validationPosterioriMotif
+                    ? ` — motif : ${request.validationPosterioriMotif}`
+                    : ""}
+                </p>
+              ) : null}
+              <p className="mt-1 text-xs text-muted-foreground">
+                Validation MELIFERA à confirmer — la fonction de Direction Générale n'est pas encore
+                attribuée dans l'application. Décision prise par un Validateur (Isseu Cissé ou Omar
+                Cissé).
+              </p>
+            </div>
+            {canValidateUrgency && isUrgenceAValider(request) ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setUrgenceMotif("");
+                    setUrgenceDecision("validee");
+                  }}
+                >
+                  Valider a posteriori
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => {
+                    setUrgenceMotif("");
+                    setUrgenceDecision("refusee");
+                  }}
+                >
+                  Refuser
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
       <section className="rounded-md border border-border bg-card">
         <div className="grid gap-6 px-5 py-5 lg:grid-cols-4">
           <Field label="Business Unit" value={`${bu?.code} — ${bu?.name}`} />
@@ -232,6 +336,66 @@ function RequestDetailPage() {
               démonstration.
             </p>
           )}
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-md border border-border bg-card">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <h2 className="text-sm font-semibold tracking-wide uppercase">Parcours achat</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className={`rounded-sm px-2.5 py-1 text-xs font-medium ${
+                request.parcoursConfirmeParAdmin
+                  ? "bg-success/10 text-success"
+                  : "bg-warning/20 text-warning-foreground"
+              }`}
+            >
+              {request.parcoursConfirmeParAdmin ? "Parcours confirmé" : "Parcours à confirmer"}
+            </span>
+            {canRoute ? (
+              <Button size="sm" variant="outline" onClick={() => setParcoursOpen(true)}>
+                Confirmer / corriger le parcours d'achat
+              </Button>
+            ) : null}
+          </div>
+        </header>
+        <div className="grid gap-6 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Nature de l'achat" value={NATURE_LABELS[request.natureAchat]} />
+          <Field label="Famille d'achat" value={FAMILLE_LABELS[request.familleAchat]} />
+          <Field label="Parcours" value={PARCOURS_LABELS[request.parcoursAchat]} />
+          <Field label="Délai cible" value={PARCOURS_MAP[request.parcoursAchat].delaiCible} />
+          {request.parcoursAchat === "consultation_acceleree" ? (
+            <Field
+              label="Fournisseurs consultés"
+              value={
+                request.fournisseursConsultes.length
+                  ? `${request.fournisseursConsultes.join(", ")} (${nombreFournisseursEffectif(request)} / cible 2 à 3)`
+                  : "Aucun fournisseur renseigné (cible 2 à 3)"
+              }
+              className="sm:col-span-2"
+            />
+          ) : null}
+          {request.parcoursAchat === "urgence" ? (
+            <Field
+              label="Validation a posteriori"
+              value={VALIDATION_POSTERIORI_LABELS[request.validationPosterioriStatut ?? "a_valider"]}
+            />
+          ) : null}
+          <Field
+            label="Justification du parcours"
+            value={request.justificationParcours || "À renseigner par l'Administrateur"}
+            className="sm:col-span-2"
+          />
+          {request.parcoursConfirmePar ? (
+            <Field
+              label="Confirmé par"
+              value={`${request.parcoursConfirmePar} · ${formatDateTime(request.parcoursConfirmeLe ?? "")}`}
+              className="sm:col-span-2"
+            />
+          ) : null}
+          <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+            Seuils de délégation financière non validés : aucun routage automatique par montant.
+          </p>
         </div>
       </section>
 
@@ -508,6 +672,78 @@ function RequestDetailPage() {
           setAction(null);
         }}
       />
+
+      <ParcoursDialog
+        open={parcoursOpen}
+        onOpenChange={setParcoursOpen}
+        initial={{
+          natureAchat: request.natureAchat,
+          familleAchat: request.familleAchat,
+          parcoursAchat: request.parcoursAchat,
+          justificationParcours: request.justificationParcours,
+        }}
+        onSubmit={(input, confirme) => {
+          const ok = setPurchaseRoute(request.id, { ...input, confirme });
+          if (!ok) {
+            toast.error("Action réservée à l'Administrateur, justification requise.");
+            return;
+          }
+          setParcoursOpen(false);
+          toast.success(confirme ? "Parcours d'achat confirmé." : "Parcours d'achat corrigé.");
+        }}
+      />
+
+      <Dialog
+        open={urgenceDecision !== null}
+        onOpenChange={(o) => {
+          if (!o) setUrgenceDecision(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {urgenceDecision === "refusee"
+                ? "Refuser l'achat d'urgence"
+                : "Valider a posteriori l'achat d'urgence"}
+            </DialogTitle>
+            <DialogDescription>
+              La décision est tracée dans le journal d'audit avec auteur, date et motif.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Motif de la décision</Label>
+            <Textarea
+              value={urgenceMotif}
+              onChange={(e) => setUrgenceMotif(e.target.value)}
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUrgenceDecision(null)}>
+              Annuler
+            </Button>
+            <Button
+              disabled={urgenceMotif.trim().length < 5}
+              onClick={() => {
+                if (!urgenceDecision) return;
+                const ok = setUrgenceValidation(request.id, urgenceDecision, urgenceMotif);
+                if (!ok) {
+                  toast.error("Action réservée aux Validateurs et Administrateurs.");
+                  return;
+                }
+                setUrgenceDecision(null);
+                toast.success(
+                  urgenceDecision === "validee"
+                    ? "Achat d'urgence validé a posteriori."
+                    : "Achat d'urgence refusé.",
+                );
+              }}
+            >
+              Enregistrer la décision
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
@@ -716,6 +952,126 @@ function ActionDialog({
             Annuler
           </Button>
           <Button onClick={submit}>Confirmer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ParcoursDialog({
+  open,
+  onOpenChange,
+  initial,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  initial: {
+    natureAchat: NatureAchat;
+    familleAchat: FamilleAchat;
+    parcoursAchat: ParcoursAchat;
+    justificationParcours: string;
+  };
+  onSubmit: (input: typeof initial, confirme: boolean) => void;
+}) {
+  const [form, setForm] = useState(initial);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (o) setForm(initial);
+        onOpenChange(o);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Confirmer / corriger le parcours d'achat</DialogTitle>
+          <DialogDescription>
+            Aucun routage automatique par montant : les seuils de délégation financière ne sont pas
+            encore validés. La modification est tracée dans le journal d'audit.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <Label className="text-xs text-muted-foreground">Nature de l'achat</Label>
+            <Select
+              value={form.natureAchat}
+              onValueChange={(v) => setForm((f) => ({ ...f, natureAchat: v as NatureAchat }))}
+            >
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(NATURE_LABELS).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Famille d'achat</Label>
+            <Select
+              value={form.familleAchat}
+              onValueChange={(v) => setForm((f) => ({ ...f, familleAchat: v as FamilleAchat }))}
+            >
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(FAMILLE_LABELS).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Parcours d'achat</Label>
+            <Select
+              value={form.parcoursAchat}
+              onValueChange={(v) => setForm((f) => ({ ...f, parcoursAchat: v as ParcoursAchat }))}
+            >
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PARCOURS.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {PARCOURS_MAP[form.parcoursAchat].usage} · Délai cible :{" "}
+              {PARCOURS_MAP[form.parcoursAchat].delaiCible} · Seuil :{" "}
+              {PARCOURS_MAP[form.parcoursAchat].seuil}
+            </p>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Justification du parcours</Label>
+            <Textarea
+              className="mt-1.5"
+              rows={3}
+              value={form.justificationParcours}
+              onChange={(e) => setForm((f) => ({ ...f, justificationParcours: e.target.value }))}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onSubmit(form, false)}>
+            Enregistrer sans confirmer
+          </Button>
+          <Button
+            disabled={form.justificationParcours.trim().length < 5}
+            onClick={() => onSubmit(form, true)}
+          >
+            Confirmer le parcours
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
