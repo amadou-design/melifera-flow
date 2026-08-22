@@ -135,6 +135,7 @@ function RequestDetailPage() {
   const isAdmin = canAdminister(role);
   const canEdit = canEditOpinions(role);
   const canDelete = canDeleteRequest(role);
+  const pendingValidation = request.validationAdministrative === "en_attente";
   // Le Responsable de BU peut renvoyer son propre dossier après complément.
   const canResubmit =
     role === "demandeur" &&
@@ -153,7 +154,20 @@ function RequestDetailPage() {
         </Button>
       }
     >
+      {pendingValidation ? (
+        <div className="mb-4 rounded-md border border-[#C49A4A]/50 bg-[#C49A4A]/10 px-4 py-3 text-sm">
+          <span className="font-semibold text-primary">Validation administrative en attente</span>{" "}
+          — ce dossier figure dans la file commune « À valider » de tous les administrateurs.
+        </div>
+      ) : request.validatedBy ? (
+        <div className="mb-4 rounded-md border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+          Décision administrative enregistrée par {request.validatedBy}
+          {request.validatedAt ? ` le ${formatDate(request.validatedAt)}` : ""}.
+        </div>
+      ) : null}
+
       <section className="rounded-md border border-border bg-card">
+
         <div className="grid gap-6 px-5 py-5 lg:grid-cols-4">
           <Field label="Business Unit" value={`${bu?.code} — ${bu?.name}`} />
           <Field label="Demandeur" value={request.requester} />
