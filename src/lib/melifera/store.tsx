@@ -1,9 +1,10 @@
 /**
- * Magasin d'état applicatif (démonstration).
+ * Magasin d'état applicatif.
  *
- * Toute mutation passe par ce module : lors du branchement d'une base
- * PostgreSQL / Supabase, il suffira de remplacer les fonctions ci-dessous par
- * des appels serveur, sans toucher aux écrans.
+ * La source de vérité des requêtes est la base partagée Lovable Cloud
+ * (`requests`). Ce module ne conserve en mémoire qu'un reflet de la base,
+ * rafraîchi en temps réel. Le stockage local ne sert qu'au profil et au rôle
+ * de test.
  */
 import {
   createContext,
@@ -11,17 +12,28 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
-import { BUSINESS_UNITS, DEMO_REQUESTS, USERS } from "./demo-data";
+import { supabase } from "@/integrations/supabase/client";
+
+import { BUSINESS_UNITS, USERS } from "./demo-data";
 import {
   canAssignOwner,
   canCreateRequest,
   canDeleteRequest,
   canEditOpinions,
+  canValidateAdministrative,
 } from "./permissions";
+import {
+  ConcurrentDecisionError,
+  fetchRequests,
+  insertRequest,
+  nextReference,
+  updateRequest,
+} from "./requests-repo";
 import type {
   AppUser,
   AuditEntry,
@@ -34,8 +46,16 @@ import type {
 } from "./types";
 import { STATUS_MAP } from "./workflow";
 
+export type MutationResult = { ok: boolean; error?: string };
+
 interface StoreValue {
   requests: Request[];
+  /** Chargement initial de la base partagée. */
+  loading: boolean;
+  /** Message d'erreur de chargement, le cas échéant. */
+  error: string | null;
+  /** Rechargement manuel (bouton « Réessayer »). */
+  reload: () => Promise<void>;
   users: AppUser[];
   businessUnits: BusinessUnit[];
   currentUser: AppUser | null;
@@ -55,15 +75,26 @@ interface StoreValue {
       ownerId?: string | null | undefined;
       label?: string | undefined;
     },
-  ) => boolean;
-  assignOwner: (id: string, ownerId: string | null) => boolean;
-  setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => boolean;
+  ) => Promise<MutationResult>;
+  assignOwner: (id: string, ownerId: string | null) => Promise<MutationResult>;
+  setOpinion: (
+    id: string,
+    service: ServiceId,
+    value: OpinionValue,
+    comment: string,
+  ) => Promise<MutationResult>;
   /** Retourne null si le rôle actif n'est pas autorisé ou si la BU est absente. */
-  createRequest: (draft: Partial<Request>) => Request | null;
+  createRequest: (draft: Partial<Request>) => Promise<Request | null>;
+  /** Décision administrative depuis la file commune « À valider ». */
+  decideValidation: (
+    id: string,
+    decision: "valider" | "complement" | "rejeter",
+    motif?: string,
+  ) => Promise<MutationResult>;
   /** Suppression logique (Administrateur uniquement). */
-  deleteRequest: (id: string, motif?: string) => boolean;
+  deleteRequest: (id: string, motif?: string) => Promise<MutationResult>;
   /** Restauration depuis la Corbeille (Administrateur uniquement). */
-  restoreRequest: (id: string) => boolean;
+  restoreRequest: (id: string) => Promise<MutationResult>;
 }
 
 const SESSION_KEY = "melifera.demo.user";
@@ -74,13 +105,50 @@ const StoreContext = createContext<StoreValue | null>(null);
 let idSeq = 1000;
 const uid = (prefix: string) => `${prefix}-${++idSeq}-${Math.random().toString(36).slice(2, 7)}`;
 
+const errorMessage = (e: unknown) =>
+  e instanceof Error ? e.message : "Erreur inattendue côté base partagée.";
+
 export function MeliferaProvider({ children }: { children: ReactNode }) {
-  const [requests, setRequests] = useState<Request[]>(DEMO_REQUESTS);
+  const [requests, setRequests] = useState<Request[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
   const [activeRole, setActiveRoleState] = useState<RoleId | null>(null);
+  const mounted = useRef(true);
 
-  // Session de démonstration persistée localement (remplacée plus tard par une
-  // authentification réelle).
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await fetchRequests();
+      if (!mounted.current) return;
+      setRequests(rows);
+      setError(null);
+    } catch (e) {
+      if (!mounted.current) return;
+      setError(errorMessage(e));
+    } finally {
+      if (mounted.current) setLoading(false);
+    }
+  }, []);
+
+  // Chargement initial + abonnement temps réel : toute soumission ou décision
+  // apparaît chez les autres utilisateurs sans rechargement manuel.
+  useEffect(() => {
+    mounted.current = true;
+    void reload();
+    const channel = supabase
+      .channel("melifera-requests")
+      .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, () => {
+        void reload();
+      })
+      .subscribe();
+    return () => {
+      mounted.current = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [reload]);
+
+  // Profil et rôle de test uniquement (jamais les requêtes).
   useEffect(() => {
     if (typeof window === "undefined") return;
     const stored = window.localStorage.getItem(SESSION_KEY);
@@ -95,7 +163,11 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
   const setCurrentUser = useCallback((user: AppUser | null, role?: RoleId) => {
     setCurrentUserState(user);
-    const nextRole = user ? (role && user.roles.includes(role) ? role : (user.roles[0] ?? null)) : null;
+    const nextRole = user
+      ? role && user.roles.includes(role)
+        ? role
+        : (user.roles[0] ?? null)
+      : null;
     setActiveRoleState(nextRole);
     if (typeof window !== "undefined") {
       if (user) window.localStorage.setItem(SESSION_KEY, user.id);
@@ -115,10 +187,16 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     (id: string | null) => (id ? USERS.find((u) => u.id === id) : undefined),
     [],
   );
-  const getBusinessUnit = useCallback(
-    (id: string) => BUSINESS_UNITS.find((b) => b.id === id),
-    [],
-  );
+  const getBusinessUnit = useCallback((id: string) => BUSINESS_UNITS.find((b) => b.id === id), []);
+
+  const applyLocal = useCallback((next: Request) => {
+    setRequests((prev) => {
+      const exists = prev.some((r) => r.id === next.id);
+      return exists ? prev.map((r) => (r.id === next.id ? next : r)) : [next, ...prev];
+    });
+  }, []);
+
+  const author = currentUser?.name ?? "Utilisateur de test";
 
   const appendAudit = (request: Request, entry: Omit<AuditEntry, "id" | "date">): AuditEntry[] => [
     ...request.audit,
@@ -126,7 +204,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
   ];
 
   const changeStatus = useCallback<StoreValue["changeStatus"]>(
-    (id, toStatus, options = {}) => {
+    async (id, toStatus, options = {}) => {
       const target = requests.find((r) => r.id === id);
       // Le Responsable de BU ne peut que renvoyer son propre dossier après complément.
       const allowed =
@@ -136,11 +214,9 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
           target?.requester === currentUser?.name &&
           target?.status === "complements_demandes" &&
           toStatus === "a_verifier");
-      if (!allowed) return false;
-      const author = currentUser?.name ?? "Utilisateur de démonstration";
-      setRequests((prev) =>
-        prev.map((r) => {
-          if (r.id !== id) return r;
+      if (!allowed) return { ok: false, error: "Action refusée pour votre rôle." };
+      try {
+        const next = await updateRequest(id, (r) => {
           const def = STATUS_MAP[toStatus];
           const due = def.targetDays
             ? new Date(Date.now() + def.targetDays * 86_400_000).toISOString()
@@ -164,185 +240,278 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
               ...(options.motif ? { motif: options.motif } : {}),
             }),
           };
-        }),
-      );
-      return true;
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
     },
-    [currentUser, activeRole, requests],
+    [currentUser, activeRole, requests, author, applyLocal],
+  );
+
+  const decideValidation = useCallback<StoreValue["decideValidation"]>(
+    async (id, decision, motif) => {
+      // Contrôle : la validation administrative est réservée aux administrateurs.
+      if (!canValidateAdministrative(activeRole))
+        return { ok: false, error: "Validation administrative réservée à l'Administrateur." };
+      if (decision !== "valider" && !motif?.trim())
+        return { ok: false, error: "Un motif est obligatoire pour cette décision." };
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(
+          id,
+          (r) => {
+            const toStatus: StatusId =
+              decision === "valider"
+                ? "a_verifier"
+                : decision === "complement"
+                  ? "complements_demandes"
+                  : "rejetee_ajournee";
+            const def = STATUS_MAP[toStatus];
+            const label =
+              decision === "valider"
+                ? "Validation administrative — dossier envoyé en instruction"
+                : decision === "complement"
+                  ? "Validation administrative — complément demandé"
+                  : "Validation administrative — requête rejetée / ajournée";
+            return {
+              ...r,
+              status: toStatus,
+              statusSince: nowIso,
+              validationAdministrative:
+                decision === "valider"
+                  ? "validee"
+                  : decision === "complement"
+                    ? "complements_demandes"
+                    : "rejetee",
+              validatedBy: author,
+              validatedAt: nowIso,
+              ownerId: decision === "valider" ? resolveOwner(toStatus, r) : r.ownerId,
+              nextAction: def.defaultNextAction,
+              dueDate: def.targetDays
+                ? new Date(Date.now() + def.targetDays * 86_400_000).toISOString()
+                : null,
+              blocked: false,
+              ...(motif ? { decisionMotif: motif } : {}),
+              audit: appendAudit(r, {
+                author,
+                action: label,
+                fromStatus: r.status,
+                toStatus,
+                ...(motif ? { motif } : {}),
+              }),
+            };
+          },
+          { validationAdministrative: "en_attente" },
+        );
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        if (e instanceof ConcurrentDecisionError) {
+          void reload();
+          return {
+            ok: false,
+            error: "Ce dossier a déjà été traité par un autre administrateur.",
+          };
+        }
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal, reload],
   );
 
   const assignOwner = useCallback<StoreValue["assignOwner"]>(
-    (id, ownerId) => {
-      // Contrôle serveur-équivalent : seul l'Administrateur affecte un responsable.
-      if (!canAssignOwner(activeRole)) return false;
-      const author = currentUser?.name ?? "Utilisateur de démonstration";
+    async (id, ownerId) => {
+      if (!canAssignOwner(activeRole))
+        return { ok: false, error: "Action réservée à l'Administrateur." };
       const owner = USERS.find((u) => u.id === ownerId);
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                ownerId,
-                audit: appendAudit(r, {
-                  author,
-                  action: owner
-                    ? `Affectation du dossier à ${owner.name}`
-                    : "Retrait du responsable du dossier",
-                }),
-              }
-            : r,
-        ),
-      );
-      return true;
+      try {
+        const next = await updateRequest(id, (r) => ({
+          ...r,
+          ownerId,
+          audit: appendAudit(r, {
+            author,
+            action: owner
+              ? `Affectation du dossier à ${owner.name}`
+              : "Retrait du responsable du dossier",
+          }),
+        }));
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
     },
-    [currentUser, activeRole],
+    [activeRole, author, applyLocal],
   );
 
   const setOpinion = useCallback<StoreValue["setOpinion"]>(
-    (id, service, value, comment) => {
-      // Contrôle serveur-équivalent : avis réservés à l'Administrateur et au Validateur.
-      if (!canEditOpinions(activeRole)) return false;
-      const author = currentUser?.name ?? "Utilisateur de démonstration";
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                opinions: r.opinions.map((o) =>
-                  o.service === service
-                    ? { ...o, value, comment, author, date: new Date().toISOString() }
-                    : o,
-                ),
-                audit: appendAudit(r, {
-                  author,
-                  action: `Avis ${service} enregistré`,
-                  ...(comment ? { motif: comment } : {}),
-                }),
-              }
-            : r,
-        ),
-      );
-      return true;
+    async (id, service, value, comment) => {
+      if (!canEditOpinions(activeRole))
+        return { ok: false, error: "Votre rôle actif ne permet pas d'enregistrer un avis." };
+      try {
+        const next = await updateRequest(id, (r) => ({
+          ...r,
+          opinions: r.opinions.map((o) =>
+            o.service === service
+              ? { ...o, value, comment, author, date: new Date().toISOString() }
+              : o,
+          ),
+          audit: appendAudit(r, {
+            author,
+            action: `Avis ${service} enregistré`,
+            ...(comment ? { motif: comment } : {}),
+          }),
+        }));
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
     },
-    [currentUser, activeRole],
+    [activeRole, author, applyLocal],
   );
 
   const createRequest = useCallback<StoreValue["createRequest"]>(
-    (draft) => {
-      // Contrôle serveur-équivalent : seul le Responsable de BU crée une requête.
+    async (draft) => {
+      // Contrôle : seul le Responsable de BU crée une requête.
       if (!canCreateRequest(activeRole)) return null;
       // Aucune valeur par défaut silencieuse : le rattachement BU est obligatoire.
       if (!draft.businessUnitId) return null;
-      const author = currentUser?.name ?? "Utilisateur de démonstration";
       const nowIso = new Date().toISOString();
-      const number = 12 + requests.filter((r) => r.reference.startsWith("REQ-2026")).length - 11;
-      const request: Request = {
-        id: uid("r"),
-        reference: `REQ-2026-${String(12 + number).padStart(3, "0")}`,
-        createdAt: nowIso,
-        requester: author,
-        businessUnitId: draft.businessUnitId,
-        department: "",
-        project: "",
-        category: "Achat de biens",
-        urgency: "normale",
-        subject: "",
-        context: "",
-        objective: "",
-        expectedResults: "",
-        beneficiaries: "",
-        specifications: "",
-        quantity: "",
-        location: "",
-        desiredDeadline: "",
-        amountHT: null,
-        vatRate: 18,
-        amountTTC: null,
-        currency: "XOF",
-        budgetAvailable: null,
-        budgetLine: "",
-        fundingSource: "",
-        risks: "",
-        status: "soumise",
-        statusSince: nowIso,
-        ownerId: null,
-        nextAction: STATUS_MAP["soumise"].defaultNextAction,
-        dueDate: new Date(Date.now() + 2 * 86_400_000).toISOString(),
-        documents: [],
-        opinions: (["technique", "finance", "achats", "juridique"] as ServiceId[]).map((s) => ({
-          service: s,
-          value: "en_attente" as OpinionValue,
-          comment: "",
-        })),
-        audit: [
-          { id: uid("au"), date: nowIso, author, action: "Création de la requête", toStatus: "brouillon" },
-          { id: uid("au"), date: nowIso, author, action: "Soumission de la requête", toStatus: "soumise", fromStatus: "brouillon" },
-        ],
-        ...draft,
-      } as Request;
-      setRequests((prev) => [request, ...prev]);
-      return request;
+      try {
+        const reference = await nextReference();
+        const request: Request = {
+          id: uid("r"),
+          reference,
+          createdAt: nowIso,
+          requesterId: currentUser?.id ?? null,
+          requester: author,
+          businessUnitId: draft.businessUnitId,
+          department: "",
+          project: "",
+          category: "Achat de biens",
+          urgency: "normale",
+          subject: "",
+          context: "",
+          objective: "",
+          expectedResults: "",
+          beneficiaries: "",
+          specifications: "",
+          quantity: "",
+          location: "",
+          desiredDeadline: "",
+          amountHT: null,
+          vatRate: 18,
+          amountTTC: null,
+          currency: "XOF",
+          budgetAvailable: null,
+          budgetLine: "",
+          fundingSource: "",
+          risks: "",
+          status: "soumise",
+          statusSince: nowIso,
+          ownerId: null,
+          nextAction: "Validation administrative",
+          dueDate: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+          validationAdministrative: "en_attente",
+          validatedBy: null,
+          validatedAt: null,
+          documents: [],
+          opinions: (["technique", "finance", "achats", "juridique"] as ServiceId[]).map((s) => ({
+            service: s,
+            value: "en_attente" as OpinionValue,
+            comment: "",
+          })),
+          audit: [
+            {
+              id: uid("au"),
+              date: nowIso,
+              author,
+              action: "Création de la requête",
+              toStatus: "brouillon",
+            },
+            {
+              id: uid("au"),
+              date: nowIso,
+              author,
+              action: "Soumission de la requête — en attente de validation administrative",
+              toStatus: "soumise",
+              fromStatus: "brouillon",
+            },
+          ],
+          ...draft,
+        } as Request;
+        const created = await insertRequest(request);
+        applyLocal(created);
+        return created;
+      } catch {
+        return null;
+      }
     },
-    [currentUser, requests, activeRole],
+    [currentUser, activeRole, author, applyLocal],
   );
 
   const deleteRequest = useCallback<StoreValue["deleteRequest"]>(
-    (id, motif) => {
-      // Contrôle serveur-équivalent : seul l'Administrateur supprime.
-      if (!canDeleteRequest(activeRole)) return false;
-      const author = currentUser?.name ?? "Utilisateur de démonstration";
-      const target = requests.find((r) => r.id === id);
-      if (!target || target.deletedAt) return false;
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                deletedAt: new Date().toISOString(),
-                deletedBy: author,
-                audit: appendAudit(r, {
-                  author,
-                  action: "Suppression de la requête (mise à la corbeille)",
-                  ...(motif ? { motif } : {}),
-                }),
-              }
-            : r,
-        ),
-      );
-      return true;
+    async (id, motif) => {
+      if (!canDeleteRequest(activeRole))
+        return { ok: false, error: "Suppression réservée à l'Administrateur." };
+      try {
+        const next = await updateRequest(id, (r) => {
+          if (r.deletedAt) throw new Error("Requête déjà supprimée.");
+          return {
+            ...r,
+            deletedAt: new Date().toISOString(),
+            deletedBy: author,
+            audit: appendAudit(r, {
+              author,
+              action: "Suppression de la requête (mise à la corbeille)",
+              ...(motif ? { motif } : {}),
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
     },
-    [currentUser, activeRole, requests],
+    [activeRole, author, applyLocal],
   );
 
   const restoreRequest = useCallback<StoreValue["restoreRequest"]>(
-    (id) => {
-      if (!canDeleteRequest(activeRole)) return false;
-      const author = currentUser?.name ?? "Utilisateur de démonstration";
-      const target = requests.find((r) => r.id === id);
-      if (!target || !target.deletedAt) return false;
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                deletedAt: undefined,
-                deletedBy: undefined,
-                audit: appendAudit(r, {
-                  author,
-                  action: "Restauration de la requête depuis la corbeille",
-                }),
-              }
-            : r,
-        ),
-      );
-      return true;
+    async (id) => {
+      if (!canDeleteRequest(activeRole))
+        return { ok: false, error: "Restauration réservée à l'Administrateur." };
+      try {
+        const next = await updateRequest(id, (r) => {
+          if (!r.deletedAt) throw new Error("Requête déjà restaurée.");
+          return {
+            ...r,
+            deletedAt: undefined,
+            deletedBy: undefined,
+            audit: appendAudit(r, {
+              author,
+              action: "Restauration de la requête depuis la corbeille",
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
     },
-    [currentUser, activeRole, requests],
+    [activeRole, author, applyLocal],
   );
 
   const value = useMemo<StoreValue>(
     () => ({
       requests,
+      loading,
+      error,
+      reload,
       users: USERS,
       businessUnits: BUSINESS_UNITS,
       currentUser,
@@ -356,11 +525,15 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       assignOwner,
       setOpinion,
       createRequest,
+      decideValidation,
       deleteRequest,
       restoreRequest,
     }),
     [
       requests,
+      loading,
+      error,
+      reload,
       currentUser,
       activeRole,
       setActiveRole,
@@ -372,6 +545,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       assignOwner,
       setOpinion,
       createRequest,
+      decideValidation,
       deleteRequest,
       restoreRequest,
     ],

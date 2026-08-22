@@ -5,7 +5,11 @@ import { AppShell } from "@/components/melifera/AppShell";
 import { RequireRole } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { visibleRequests } from "@/lib/melifera/permissions";
+import {
+  canAdminister,
+  pendingValidationRequests,
+  visibleRequests,
+} from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { Request } from "@/lib/melifera/types";
 import {
@@ -77,7 +81,17 @@ function Metric({
 }
 
 function DashboardPage() {
-  const { requests: allRequests, currentUser, role, getUser, getBusinessUnit } = useMelifera();
+  const {
+    requests: allRequests,
+    currentUser,
+    role,
+    getUser,
+    getBusinessUnit,
+    loading,
+    error,
+    reload,
+  } = useMelifera();
+  const pendingValidation = canAdminister(role) ? pendingValidationRequests(allRequests) : [];
   // Périmètre de lecture selon le rôle actif (voir lib/melifera/permissions).
   const requests = visibleRequests(allRequests, currentUser, role);
 
@@ -122,7 +136,34 @@ function DashboardPage() {
         </Button>
       }
     >
-      {requests.length === 0 ? (
+      {loading ? (
+        <p className="mb-6 text-sm text-muted-foreground">Chargement des données partagées…</p>
+      ) : null}
+      {error ? (
+        <div className="mb-6 rounded-md border border-destructive/40 bg-destructive/5 p-5">
+          <p className="text-sm font-medium text-destructive">
+            Impossible de charger les requêtes partagées.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+          <Button className="mt-3" variant="outline" size="sm" onClick={() => void reload()}>
+            Réessayer
+          </Button>
+        </div>
+      ) : null}
+
+      {pendingValidation.length > 0 ? (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-md border border-[#C49A4A]/50 bg-[#C49A4A]/10 px-4 py-3 text-sm">
+          <span>
+            <strong>{pendingValidation.length}</strong> requête(s) en attente de validation
+            administrative dans la file commune.
+          </span>
+          <Link to="/validations" className="font-medium text-primary underline underline-offset-4">
+            Ouvrir « À valider »
+          </Link>
+        </div>
+      ) : null}
+
+      {!loading && requests.length === 0 ? (
         <div className="mb-6 rounded-md border border-border bg-card p-6">
           <h2 className="text-sm font-semibold">Aucune requête enregistrée</h2>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

@@ -112,13 +112,26 @@ export interface AuditEntry {
   motif?: string | undefined;
 }
 
+/**
+ * État de la validation administrative (file commune des administrateurs).
+ * Une requête sort de la file dès la première décision finalisée.
+ */
+export type ValidationAdministrative =
+  | "en_attente"
+  | "validee"
+  | "complements_demandes"
+  | "rejetee";
+
 export interface Request {
   id: string;
   reference: string;
   createdAt: string;
+  /** Identifiant du profil demandeur (mode test : profil sélectionné). */
+  requesterId: string | null;
   requester: string;
   businessUnitId: string;
   department: string;
+
   project: string;
   category: string;
   urgency: Urgency;
@@ -144,6 +157,11 @@ export interface Request {
   ownerId: string | null;
   nextAction: string;
   dueDate: string | null;
+  /** File commune de validation administrative. */
+  validationAdministrative: ValidationAdministrative;
+  validatedBy?: string | null | undefined;
+  validatedAt?: string | null | undefined;
+
   decision?: string | undefined;
   decisionMotif?: string | undefined;
   blocked?: boolean | undefined;

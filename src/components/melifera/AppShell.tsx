@@ -4,6 +4,7 @@ import {
   FilePlus2,
   ListChecks,
   Files,
+  Inbox,
   Settings,
   ChevronDown,
   Menu,
@@ -19,7 +20,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { canAccessPath, homePathForRole, type AppPath } from "@/lib/melifera/permissions";
+import {
+  canAccessPath,
+  homePathForRole,
+  pendingValidationRequests,
+  type AppPath,
+} from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { RoleId } from "@/lib/melifera/types";
 import { cn } from "@/lib/utils";
@@ -32,6 +38,7 @@ const ROLE_LABEL: Record<RoleId, string> = {
 
 const NAV: { to: AppPath; label: string; icon: typeof Files }[] = [
   { to: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
+  { to: "/validations", label: "À valider", icon: Inbox },
   { to: "/requetes", label: "Requêtes", icon: Files },
   { to: "/mes-actions", label: "Mes actions", icon: ListChecks },
   { to: "/nouvelle-requete", label: "Nouvelle requête", icon: FilePlus2 },
@@ -49,7 +56,9 @@ export function AppShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const { currentUser, users, setCurrentUser, role, setActiveRole } = useMelifera();
+  const { currentUser, users, setCurrentUser, role, setActiveRole, requests } = useMelifera();
+  // Compteur de la file commune : identique pour tous les administrateurs.
+  const pendingCount = pendingValidationRequests(requests).length;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const nav = NAV.filter((item) => canAccessPath(role, item.to));
@@ -113,7 +122,12 @@ export function AppShell({
                 )}
               >
                 <item.icon className="size-4" />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.to === "/validations" && pendingCount > 0 ? (
+                  <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-semibold text-gold-foreground">
+                    {pendingCount}
+                  </span>
+                ) : null}
               </Link>
             );
           })}
@@ -198,6 +212,7 @@ export function AppShell({
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 lg:px-8">{children}</main>
 
         <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
+          Mode test — profils non sécurisés (le contrôle d'accès réel reste à mettre en place).
           Environnement de démonstration — requêtes fictives, profils d'organisation configurés.
           Rôles, délais et seuils à valider par MELIFERA.
         </footer>

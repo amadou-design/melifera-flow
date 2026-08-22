@@ -101,6 +101,8 @@ function RequestDetailPage() {
     assignOwner,
     setOpinion,
     deleteRequest,
+    decideValidation,
+
     role,
     currentUser,
   } = useMelifera();
@@ -135,6 +137,7 @@ function RequestDetailPage() {
   const isAdmin = canAdminister(role);
   const canEdit = canEditOpinions(role);
   const canDelete = canDeleteRequest(role);
+  const pendingValidation = request.validationAdministrative === "en_attente";
   // Le Responsable de BU peut renvoyer son propre dossier après complément.
   const canResubmit =
     role === "demandeur" &&
@@ -153,7 +156,20 @@ function RequestDetailPage() {
         </Button>
       }
     >
+      {pendingValidation ? (
+        <div className="mb-4 rounded-md border border-[#C49A4A]/50 bg-[#C49A4A]/10 px-4 py-3 text-sm">
+          <span className="font-semibold text-primary">Validation administrative en attente</span>{" "}
+          — ce dossier figure dans la file commune « À valider » de tous les administrateurs.
+        </div>
+      ) : request.validatedBy ? (
+        <div className="mb-4 rounded-md border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
+          Décision administrative enregistrée par {request.validatedBy}
+          {request.validatedAt ? ` le ${formatDate(request.validatedAt)}` : ""}.
+        </div>
+      ) : null}
+
       <section className="rounded-md border border-border bg-card">
+
         <div className="grid gap-6 px-5 py-5 lg:grid-cols-4">
           <Field label="Business Unit" value={`${bu?.code} — ${bu?.name}`} />
           <Field label="Demandeur" value={request.requester} />
@@ -193,6 +209,18 @@ function RequestDetailPage() {
           </div>
           {isAdmin ? (
             <div className="flex flex-wrap gap-2">
+              {pendingValidation ? (
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    const res = await decideValidation(request.id, "valider");
+                    if (res.ok) toast.success("Requête validée pour instruction.");
+                    else toast.error(res.error ?? "Action refusée.");
+                  }}
+                >
+                  Valider pour instruction
+                </Button>
+              ) : null}
               <Button size="sm" variant="outline" onClick={() => setAction("affecter")}>
                 Affecter
               </Button>
@@ -215,23 +243,23 @@ function RequestDetailPage() {
           ) : canResubmit ? (
             <Button
               size="sm"
-              onClick={() => {
-                const ok = changeStatus(request.id, "a_verifier", {
+              onClick={async () => {
+                const res = await changeStatus(request.id, "a_verifier", {
                   label: "Compléments fournis par le demandeur",
                   nextAction: "Vérifier les compléments transmis",
                 });
-                if (ok) toast.success("Dossier renvoyé après complément.");
-                else toast.error("Action refusée pour votre rôle.");
+                if (res.ok) toast.success("Dossier renvoyé après complément.");
+                else toast.error(res.error ?? "Action refusée pour votre rôle.");
               }}
             >
               Renvoyer après complément
             </Button>
           ) : (
             <p className="max-w-sm text-xs text-muted-foreground">
-              Les actions d'administration sont réservées au rôle Administrateur dans cette
-              démonstration.
+              Les actions d'administration sont réservées au rôle Administrateur.
             </p>
           )}
+
         </div>
       </section>
 
@@ -301,13 +329,14 @@ function RequestDetailPage() {
                   author={o.author}
                   date={o.date}
                   readOnly={!canEdit}
-                  onSave={(v, c) => {
+                  onSave={async (v, c) => {
                     // Double protection : l'appel est refusé côté magasin d'état si le
                     // rôle actif n'est ni Administrateur ni Validateur.
-                    const ok = setOpinion(request.id, o.service, v, c);
-                    if (ok) toast.success(`Avis ${SERVICES[o.service]} enregistré`);
-                    else toast.error("Votre rôle actif ne permet pas d'enregistrer un avis.");
+                    const res = await setOpinion(request.id, o.service, v, c);
+                    if (res.ok) toast.success(`Avis ${SERVICES[o.service]} enregistré`);
+                    else toast.error(res.error ?? "Enregistrement refusé.");
                   }}
+
                 />
               ))}
             </div>
@@ -456,10 +485,10 @@ function RequestDetailPage() {
             <AlertDialogAction
               disabled={deleteConfirm.trim() !== request.reference}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                const ok = deleteRequest(request.id);
-                if (!ok) {
-                  toast.error("Suppression refusée : action réservée à l'Administrateur.");
+              onClick={async () => {
+                const res = await deleteRequest(request.id);
+                if (!res.ok) {
+                  toast.error(res.error ?? "Suppression refusée.");
                   return;
                 }
                 setDeleteOpen(false);
@@ -478,35 +507,44 @@ function RequestDetailPage() {
         onClose={() => setAction(null)}
         nextStatuses={def.next}
         users={users.map((u) => ({ id: u.id, name: u.name, jobTitle: u.jobTitle }))}
-        onSubmit={(payload) => {
+        onSubmit={async (payload) => {
+          const notify = (res: { ok: boolean; error?: string }, message: string) =>
+            res.ok ? toast.success(message) : toast.error(res.error ?? "Action refusée.");
           if (action === "affecter") {
-            const ok = assignOwner(request.id, payload.ownerId ?? null);
-            toast[ok ? "success" : "error"](
-              ok ? "Responsable mis à jour" : "Action réservée à l'Administrateur.",
+            notify(
+              await assignOwner(request.id, payload.ownerId ?? null),
+              "Responsable mis à jour",
             );
           } else if (action === "complement") {
-            changeStatus(request.id, "complements_demandes", {
-              motif: payload.motif,
-              label: "Compléments demandés",
-            });
-            toast.success("Demande de complément enregistrée");
+            // Tant que la validation administrative est en attente, la décision
+            // passe par la file commune (gestion de la concurrence).
+            const res = pendingValidation
+              ? await decideValidation(request.id, "complement", payload.motif)
+              : await changeStatus(request.id, "complements_demandes", {
+                  motif: payload.motif,
+                  label: "Compléments demandés",
+                });
+            notify(res, "Demande de complément enregistrée");
           } else if (action === "rejeter" || action === "ajourner") {
-            changeStatus(request.id, "rejetee_ajournee", {
-              motif: payload.motif,
-              label: action === "rejeter" ? "Requête rejetée" : "Requête ajournée",
-            });
-            toast.success(action === "rejeter" ? "Requête rejetée" : "Requête ajournée");
+            const res = pendingValidation
+              ? await decideValidation(request.id, "rejeter", payload.motif)
+              : await changeStatus(request.id, "rejetee_ajournee", {
+                  motif: payload.motif,
+                  label: action === "rejeter" ? "Requête rejetée" : "Requête ajournée",
+                });
+            notify(res, action === "rejeter" ? "Requête rejetée" : "Requête ajournée");
           } else if (payload.toStatus) {
-            changeStatus(request.id, payload.toStatus, {
+            const res = await changeStatus(request.id, payload.toStatus, {
               ...(payload.motif ? { motif: payload.motif } : {}),
               ...(action === "approuver_conditions"
                 ? { label: "Approbation sous conditions" }
                 : {}),
             });
-            toast.success(`Statut mis à jour : ${STATUS_MAP[payload.toStatus].label}`);
+            notify(res, `Statut mis à jour : ${STATUS_MAP[payload.toStatus].label}`);
           }
           setAction(null);
         }}
+
       />
     </AppShell>
   );

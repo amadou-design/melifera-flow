@@ -94,12 +94,12 @@ function NewRequestPage() {
     return true;
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!form.businessUnitId) {
       toast.error("Sélectionnez la Business Unit de rattachement.");
       return;
     }
-    const created = createRequest({
+    const created = await createRequest({
       businessUnitId: form.businessUnitId,
       department: form.department,
       project: form.project,
@@ -131,10 +131,14 @@ function NewRequestPage() {
       })),
     });
     if (!created) {
-      toast.error("Création refusée : seul un Responsable de BU peut soumettre une requête.");
+      toast.error(
+        "Création refusée : seul un Responsable de BU peut soumettre une requête, ou l'enregistrement a échoué.",
+      );
       return;
     }
-    toast.success(`Requête ${created.reference} soumise`);
+    toast.success(
+      `Requête ${created.reference} soumise — en attente de validation administrative`,
+    );
     navigate({ to: "/requetes/$id", params: { id: created.id } });
   };
 

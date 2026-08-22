@@ -14,6 +14,7 @@ import { Route as MesActionsRouteImport } from './routes/mes-actions'
 import { Route as NouvelleRequeteRouteImport } from './routes/nouvelle-requete'
 import { Route as ParametresRouteImport } from './routes/parametres'
 import { Route as TableauDeBordRouteImport } from './routes/tableau-de-bord'
+import { Route as ValidationsRouteImport } from './routes/validations'
 import { Route as RequetesIndexRouteImport } from './routes/requetes.index'
 import { Route as RequetesIdRouteImport } from './routes/requetes.$id'
 import { Route as RequetesCorbeilleRouteImport } from './routes/requetes.corbeille'
@@ -43,6 +44,11 @@ const TableauDeBordRoute = TableauDeBordRouteImport.update({
   path: '/tableau-de-bord',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ValidationsRoute = ValidationsRouteImport.update({
+  id: '/validations',
+  path: '/validations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RequetesIndexRoute = RequetesIndexRouteImport.update({
   id: '/requetes/',
   path: '/requetes/',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/nouvelle-requete': typeof NouvelleRequeteRoute
   '/parametres': typeof ParametresRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
+  '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/requetes/': typeof RequetesIndexRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/nouvelle-requete': typeof NouvelleRequeteRoute
   '/parametres': typeof ParametresRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
+  '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/requetes': typeof RequetesIndexRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/nouvelle-requete': typeof NouvelleRequeteRoute
   '/parametres': typeof ParametresRoute
   '/tableau-de-bord': typeof TableauDeBordRoute
+  '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/requetes/': typeof RequetesIndexRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/nouvelle-requete'
     | '/parametres'
     | '/tableau-de-bord'
+    | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
     | '/requetes/'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/nouvelle-requete'
     | '/parametres'
     | '/tableau-de-bord'
+    | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
     | '/requetes'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/nouvelle-requete'
     | '/parametres'
     | '/tableau-de-bord'
+    | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
     | '/requetes/'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   NouvelleRequeteRoute: typeof NouvelleRequeteRoute
   ParametresRoute: typeof ParametresRoute
   TableauDeBordRoute: typeof TableauDeBordRoute
+  ValidationsRoute: typeof ValidationsRoute
   RequetesIdRoute: typeof RequetesIdRoute
   RequetesCorbeilleRoute: typeof RequetesCorbeilleRoute
   RequetesIndexRoute: typeof RequetesIndexRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TableauDeBordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/validations': {
+      id: '/validations'
+      path: '/validations'
+      fullPath: '/validations'
+      preLoaderRoute: typeof ValidationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/requetes/': {
       id: '/requetes/'
       path: '/requetes'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   NouvelleRequeteRoute: NouvelleRequeteRoute,
   ParametresRoute: ParametresRoute,
   TableauDeBordRoute: TableauDeBordRoute,
+  ValidationsRoute: ValidationsRoute,
   RequetesIdRoute: RequetesIdRoute,
   RequetesCorbeilleRoute: RequetesCorbeilleRoute,
   RequetesIndexRoute: RequetesIndexRoute,
