@@ -259,6 +259,76 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     [currentUser, activeRole],
   );
 
+  const setPurchaseRoute = useCallback<StoreValue["setPurchaseRoute"]>(
+    (id, input) => {
+      // Contrôle serveur-équivalent : seul l'Administrateur confirme le parcours.
+      if (!canConfirmParcours(activeRole)) return false;
+      if (input.confirme && input.justificationParcours.trim().length < 5) return false;
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const nowIso = new Date().toISOString();
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                natureAchat: input.natureAchat,
+                familleAchat: input.familleAchat,
+                parcoursAchat: input.parcoursAchat,
+                justificationParcours: input.justificationParcours,
+                parcoursConfirmeParAdmin: input.confirme,
+                ...(input.confirme
+                  ? { parcoursConfirmePar: author, parcoursConfirmeLe: nowIso }
+                  : { parcoursConfirmePar: undefined, parcoursConfirmeLe: undefined }),
+                audit: appendAudit(r, {
+                  author,
+                  action: input.confirme
+                    ? `Parcours d'achat confirmé : ${PARCOURS_LABELS[input.parcoursAchat]}`
+                    : `Parcours d'achat corrigé (à confirmer) : ${PARCOURS_LABELS[input.parcoursAchat]}`,
+                  ...(input.justificationParcours ? { motif: input.justificationParcours } : {}),
+                }),
+              }
+            : r,
+        ),
+      );
+      return true;
+    },
+    [currentUser, activeRole],
+  );
+
+  const setUrgenceValidation = useCallback<StoreValue["setUrgenceValidation"]>(
+    (id, statut, motif) => {
+      // Contrôle serveur-équivalent : Validateur ou Administrateur uniquement.
+      if (!canValidateUrgence(activeRole)) return false;
+      if (motif.trim().length < 5) return false;
+      const target = requests.find((r) => r.id === id);
+      if (!target || target.parcoursAchat !== "urgence") return false;
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const nowIso = new Date().toISOString();
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                validationPosterioriStatut: statut,
+                validationPosterioriPar: author,
+                validationPosterioriLe: nowIso,
+                validationPosterioriMotif: motif,
+                audit: appendAudit(r, {
+                  author,
+                  action: `Validation a posteriori de l'achat d'urgence : ${VALIDATION_POSTERIORI_LABELS[statut]}`,
+                  motif,
+                }),
+              }
+            : r,
+        ),
+      );
+      return true;
+    },
+    [currentUser, activeRole, requests],
+  );
+
+
+
   const createRequest = useCallback<StoreValue["createRequest"]>(
     (draft) => {
       // Contrôle serveur-équivalent : seul le Responsable de BU crée une requête.
