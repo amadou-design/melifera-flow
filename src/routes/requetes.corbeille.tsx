@@ -80,14 +80,12 @@ function TrashPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => {
-                      const ok = restoreRequest(r.id);
-                      toast[ok ? "success" : "error"](
-                        ok
-                          ? `Requête ${r.reference} restaurée.`
-                          : "Restauration refusée : action réservée à l'Administrateur.",
-                      );
+                    onClick={async () => {
+                      const res = await restoreRequest(r.id);
+                      if (res.ok) toast.success(`Requête ${r.reference} restaurée.`);
+                      else toast.error(res.error ?? "Restauration refusée.");
                     }}
+
                   >
                     <RotateCcw className="size-4" /> Restaurer
                   </Button>
