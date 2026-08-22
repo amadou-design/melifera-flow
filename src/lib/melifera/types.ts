@@ -157,6 +157,11 @@ export interface Request {
   ownerId: string | null;
   nextAction: string;
   dueDate: string | null;
+  /** File commune de validation administrative. */
+  validationAdministrative: ValidationAdministrative;
+  validatedBy?: string | null | undefined;
+  validatedAt?: string | null | undefined;
+
   decision?: string | undefined;
   decisionMotif?: string | undefined;
   blocked?: boolean | undefined;
