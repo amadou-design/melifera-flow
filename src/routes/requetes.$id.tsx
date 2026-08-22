@@ -193,6 +193,18 @@ function RequestDetailPage() {
           </div>
           {isAdmin ? (
             <div className="flex flex-wrap gap-2">
+              {pendingValidation ? (
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    const res = await decideValidation(request.id, "valider");
+                    if (res.ok) toast.success("Requête validée pour instruction.");
+                    else toast.error(res.error ?? "Action refusée.");
+                  }}
+                >
+                  Valider pour instruction
+                </Button>
+              ) : null}
               <Button size="sm" variant="outline" onClick={() => setAction("affecter")}>
                 Affecter
               </Button>
@@ -215,23 +227,23 @@ function RequestDetailPage() {
           ) : canResubmit ? (
             <Button
               size="sm"
-              onClick={() => {
-                const ok = changeStatus(request.id, "a_verifier", {
+              onClick={async () => {
+                const res = await changeStatus(request.id, "a_verifier", {
                   label: "Compléments fournis par le demandeur",
                   nextAction: "Vérifier les compléments transmis",
                 });
-                if (ok) toast.success("Dossier renvoyé après complément.");
-                else toast.error("Action refusée pour votre rôle.");
+                if (res.ok) toast.success("Dossier renvoyé après complément.");
+                else toast.error(res.error ?? "Action refusée pour votre rôle.");
               }}
             >
               Renvoyer après complément
             </Button>
           ) : (
             <p className="max-w-sm text-xs text-muted-foreground">
-              Les actions d'administration sont réservées au rôle Administrateur dans cette
-              démonstration.
+              Les actions d'administration sont réservées au rôle Administrateur.
             </p>
           )}
+
         </div>
       </section>
 
