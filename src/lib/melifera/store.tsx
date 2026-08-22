@@ -18,21 +18,35 @@ import {
 import { BUSINESS_UNITS, DEMO_REQUESTS, USERS } from "./demo-data";
 import {
   canAssignOwner,
+  canConfirmParcours,
   canCreateRequest,
   canDeleteRequest,
   canEditOpinions,
+  canValidateUrgence,
 } from "./permissions";
+import {
+  PARCOURS_LABELS,
+  TYPE_URGENCE_LABELS,
+  VALIDATION_POSTERIORI_LABELS,
+  computeDateLimiteValidation,
+} from "./procurement";
 import type {
   AppUser,
   AuditEntry,
   BusinessUnit,
+  FamilleAchat,
+  NatureAchat,
   OpinionValue,
+  ParcoursAchat,
   Request,
   RoleId,
   ServiceId,
   StatusId,
+  TypeUrgence,
+  ValidationPosterioriStatut,
 } from "./types";
 import { STATUS_MAP } from "./workflow";
+
 
 interface StoreValue {
   requests: Request[];
