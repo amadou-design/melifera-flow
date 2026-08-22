@@ -6,15 +6,6 @@ import { RequireRole } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { visibleRequests } from "@/lib/melifera/permissions";
-import {
-  AVERTISSEMENT_SEUILS,
-  PARCOURS,
-  PARCOURS_LABELS,
-  formatCompteARebours,
-  isConsultationHorsDelai,
-  isParcoursNonConfirme,
-  isUrgenceAValider,
-} from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
 import type { Request } from "@/lib/melifera/types";
 import {
@@ -102,16 +93,6 @@ function DashboardPage() {
     return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
   });
 
-  // Indicateurs de routage achat (aucun seuil financier n'est appliqué).
-  const parParcours = PARCOURS.map((p) => ({
-    id: p.id,
-    label: p.label,
-    count: open.filter((r) => r.parcoursAchat === p.id).length,
-  }));
-  const urgencesAValider = open.filter(isUrgenceAValider);
-  const consultationsHorsDelai = open.filter(isConsultationHorsDelai);
-  const parcoursNonConfirmes = open.filter(isParcoursNonConfirme);
-
   const priority = [...open]
     .filter((r) => isOverdue(r) || isBlocked(r) || !r.ownerId)
     .sort((a, b) => ageInStatus(b) - ageInStatus(a))
@@ -155,60 +136,6 @@ function DashboardPage() {
             </Button>
           ) : null}
         </div>
-      ) : null}
-
-      {requests.length > 0 ? (
-        <section className="mt-6 rounded-md border border-border bg-card">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-            <h2 className="text-sm font-semibold tracking-wide uppercase">Routage achat</h2>
-            <p className="text-xs text-muted-foreground">{AVERTISSEMENT_SEUILS}</p>
-          </header>
-          <div className="grid gap-6 px-5 py-5 lg:grid-cols-2">
-            <div>
-              <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                Requêtes ouvertes par parcours
-              </p>
-              <ul className="mt-3 space-y-2 text-sm">
-                {parParcours.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-4">
-                    <span>{p.label}</span>
-                    <span className="font-semibold">{p.count}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="grid gap-3 text-sm">
-              <div className="flex items-center justify-between gap-4 rounded-sm border border-border px-4 py-3">
-                <span>Urgences à valider avant 72 h</span>
-                <span className="font-semibold text-destructive">{urgencesAValider.length}</span>
-              </div>
-              <div className="flex items-center justify-between gap-4 rounded-sm border border-border px-4 py-3">
-                <span>Consultations accélérées hors délai (plus de 8 j)</span>
-                <span className="font-semibold text-warning-foreground">
-                  {consultationsHorsDelai.length}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4 rounded-sm border border-border px-4 py-3">
-                <span>Parcours d'achat non confirmés</span>
-                <span className="font-semibold">{parcoursNonConfirmes.length}</span>
-              </div>
-            </div>
-          </div>
-          {urgencesAValider.length > 0 ? (
-            <ul className="divide-y divide-border border-t border-border">
-              {urgencesAValider.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
-                  <Link to="/requetes/$id" params={{ id: r.id }} className="font-medium text-primary hover:underline">
-                    {r.reference} — {r.subject}
-                  </Link>
-                  <span className="text-xs font-semibold text-destructive">
-                    {PARCOURS_LABELS[r.parcoursAchat]} · {formatCompteARebours(r.dateLimiteValidation)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
       ) : null}
 
       <section className="grid grid-cols-1 divide-y divide-border rounded-md border border-border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5">

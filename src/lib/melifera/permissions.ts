@@ -43,15 +43,6 @@ export const canAssignOwner = (role: RoleId | null) => role === "admin";
 export const canCreateRequest = (role: RoleId | null) => role === "demandeur";
 /** Suppression logique et restauration : Administrateur uniquement. */
 export const canDeleteRequest = (role: RoleId | null) => role === "admin";
-/** Confirmation / correction du parcours d'achat : Administrateur uniquement. */
-export const canConfirmParcours = (role: RoleId | null) => role === "admin";
-/**
- * Validation a posteriori d'un achat d'urgence : rôle Validateur (Isseu Cissé,
- * Omar Cissé) ou Administrateur. La validation par la DG est mentionnée dans le
- * document mais cette fonction n'est pas encore attribuée dans l'application.
- */
-export const canValidateUrgence = (role: RoleId | null) =>
-  role === "validateur" || role === "admin";
 
 /** Une requête comporte-t-elle au moins un avis non rendu ? */
 export const hasPendingOpinion = (request: Request) =>
