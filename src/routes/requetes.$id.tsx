@@ -482,10 +482,10 @@ function RequestDetailPage() {
             <AlertDialogAction
               disabled={deleteConfirm.trim() !== request.reference}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                const ok = deleteRequest(request.id);
-                if (!ok) {
-                  toast.error("Suppression refusée : action réservée à l'Administrateur.");
+              onClick={async () => {
+                const res = await deleteRequest(request.id);
+                if (!res.ok) {
+                  toast.error(res.error ?? "Suppression refusée.");
                   return;
                 }
                 setDeleteOpen(false);
@@ -504,35 +504,44 @@ function RequestDetailPage() {
         onClose={() => setAction(null)}
         nextStatuses={def.next}
         users={users.map((u) => ({ id: u.id, name: u.name, jobTitle: u.jobTitle }))}
-        onSubmit={(payload) => {
+        onSubmit={async (payload) => {
+          const notify = (res: { ok: boolean; error?: string }, message: string) =>
+            res.ok ? toast.success(message) : toast.error(res.error ?? "Action refusée.");
           if (action === "affecter") {
-            const ok = assignOwner(request.id, payload.ownerId ?? null);
-            toast[ok ? "success" : "error"](
-              ok ? "Responsable mis à jour" : "Action réservée à l'Administrateur.",
+            notify(
+              await assignOwner(request.id, payload.ownerId ?? null),
+              "Responsable mis à jour",
             );
           } else if (action === "complement") {
-            changeStatus(request.id, "complements_demandes", {
-              motif: payload.motif,
-              label: "Compléments demandés",
-            });
-            toast.success("Demande de complément enregistrée");
+            // Tant que la validation administrative est en attente, la décision
+            // passe par la file commune (gestion de la concurrence).
+            const res = pendingValidation
+              ? await decideValidation(request.id, "complement", payload.motif)
+              : await changeStatus(request.id, "complements_demandes", {
+                  motif: payload.motif,
+                  label: "Compléments demandés",
+                });
+            notify(res, "Demande de complément enregistrée");
           } else if (action === "rejeter" || action === "ajourner") {
-            changeStatus(request.id, "rejetee_ajournee", {
-              motif: payload.motif,
-              label: action === "rejeter" ? "Requête rejetée" : "Requête ajournée",
-            });
-            toast.success(action === "rejeter" ? "Requête rejetée" : "Requête ajournée");
+            const res = pendingValidation
+              ? await decideValidation(request.id, "rejeter", payload.motif)
+              : await changeStatus(request.id, "rejetee_ajournee", {
+                  motif: payload.motif,
+                  label: action === "rejeter" ? "Requête rejetée" : "Requête ajournée",
+                });
+            notify(res, action === "rejeter" ? "Requête rejetée" : "Requête ajournée");
           } else if (payload.toStatus) {
-            changeStatus(request.id, payload.toStatus, {
+            const res = await changeStatus(request.id, payload.toStatus, {
               ...(payload.motif ? { motif: payload.motif } : {}),
               ...(action === "approuver_conditions"
                 ? { label: "Approbation sous conditions" }
                 : {}),
             });
-            toast.success(`Statut mis à jour : ${STATUS_MAP[payload.toStatus].label}`);
+            notify(res, `Statut mis à jour : ${STATUS_MAP[payload.toStatus].label}`);
           }
           setAction(null);
         }}
+
       />
     </AppShell>
   );
