@@ -42,7 +42,6 @@ import type {
   RoleId,
   ServiceId,
   StatusId,
-  TypeUrgence,
   ValidationPosterioriStatut,
 } from "./types";
 import { STATUS_MAP } from "./workflow";
@@ -384,9 +383,6 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         natureAchat: draft.natureAchat,
         familleAchat: draft.familleAchat,
         parcoursAchat: draft.parcoursAchat,
-        // Le parcours déclaré reste « à confirmer » tant qu'un Administrateur
-        // ne l'a pas validé (aucun seuil financier n'est encore défini).
-        parcoursConfirmeParAdmin: false,
         justificationParcours: "",
         fournisseursConsultes: [],
         nombreFournisseurs: null,
@@ -407,6 +403,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         ],
         ...draft,
         ...urgenceFields,
+        // Le parcours déclaré reste « à confirmer » tant qu'un Administrateur
+        // ne l'a pas validé (aucun seuil financier n'est encore défini).
         parcoursConfirmeParAdmin: false,
       } as Request;
       setRequests((prev) => [request, ...prev]);
@@ -485,6 +483,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       changeStatus,
       assignOwner,
       setOpinion,
+      setPurchaseRoute,
+      setUrgenceValidation,
       createRequest,
       deleteRequest,
       restoreRequest,
@@ -501,6 +501,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       changeStatus,
       assignOwner,
       setOpinion,
+      setPurchaseRoute,
+      setUrgenceValidation,
       createRequest,
       deleteRequest,
       restoreRequest,
