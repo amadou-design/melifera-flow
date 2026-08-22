@@ -3,12 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/melifera/AppShell";
 import { RequireRole } from "@/components/melifera/Guard";
 import { PhaseTag } from "@/components/melifera/StatusBadge";
-import {
-  AVERTISSEMENT_SEUILS,
-  DONNEES_MANQUANTES,
-  PARCOURS,
-  PLAYBOOKS,
-} from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
 import type { RoleId } from "@/lib/melifera/types";
 import { SERVICES, STATUSES } from "@/lib/melifera/workflow";
@@ -100,77 +94,6 @@ function SettingsPage() {
             </tbody>
           </table>
         </Panel>
-      </div>
-
-      <div className="mt-6 grid gap-6">
-        <Panel title="Politique d'achat">
-          <div className="border-b border-border bg-warning/10 px-5 py-3 text-xs font-medium text-warning-foreground">
-            {AVERTISSEMENT_SEUILS}
-          </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">
-                <th className="px-5 py-3 font-medium">Parcours</th>
-                <th className="px-5 py-3 font-medium">Usage</th>
-                <th className="px-5 py-3 font-medium">Règle connue</th>
-                <th className="px-5 py-3 font-medium">Délai cible</th>
-                <th className="px-5 py-3 font-medium">Seuil</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {PARCOURS.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-5 py-3 font-medium">{p.label}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{p.usage}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{p.regle}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{p.delaiCible}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{p.seuil}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
-            Processus complet : structure générale existante conservée ; détail des 18 étapes à
-            confirmer.
-          </p>
-        </Panel>
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Panel title="Périmètres et orientations — recommandations à valider">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">
-                  <th className="px-5 py-3 font-medium">Périmètre</th>
-                  <th className="px-5 py-3 font-medium">Orientation</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {PLAYBOOKS.map((pb) => (
-                  <tr key={pb.perimetre}>
-                    <td className="px-5 py-3 font-medium">{pb.perimetre}</td>
-                    <td className="px-5 py-3 text-muted-foreground">
-                      {pb.orientation}{" "}
-                      <span className="text-xs italic">(recommandation à valider)</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
-
-          <Panel title="Données manquantes à collecter">
-            <ul className="divide-y divide-border">
-              {DONNEES_MANQUANTES.map((d) => (
-                <li key={d} className="px-5 py-3 text-sm text-muted-foreground">
-                  {d}
-                </li>
-              ))}
-            </ul>
-            <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
-              Ces informations conditionnent tout paramétrage automatique ultérieur.
-            </p>
-          </Panel>
-        </div>
       </div>
 
       <div className="mt-6">

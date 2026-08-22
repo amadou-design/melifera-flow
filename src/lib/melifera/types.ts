@@ -67,39 +67,6 @@ export type ServiceId = "technique" | "finance" | "achats" | "juridique";
 
 export type Urgency = "normale" | "elevee" | "critique";
 
-/* ------------------------------------------------------------------ */
-/* Couche « routage achat » (recommandations validées du document      */
-/* d'analyse de gouvernance). Aucun seuil financier n'est codé : le    */
-/* routage reste déclaratif puis confirmé par un Administrateur.       */
-/* ------------------------------------------------------------------ */
-
-export type NatureAchat = "opex" | "capex" | "intrants_vivants" | "foncier";
-
-export type FamilleAchat =
-  | "volaille_aliments"
-  | "betail_vif"
-  | "laitier"
-  | "equipements_techniques"
-  | "froid_biodigesteur"
-  | "foncier"
-  | "agencement_distribution"
-  | "autre";
-
-export type ParcoursAchat =
-  | "direct_simplifie"
-  | "consultation_acceleree"
-  | "processus_complet"
-  | "urgence";
-
-export type TypeUrgence =
-  | "rupture_froid"
-  | "panne_biodigesteur"
-  | "urgence_sanitaire"
-  | "autre";
-
-export type ValidationPosterioriStatut = "a_valider" | "validee" | "refusee";
-
-
 export interface BusinessUnit {
   id: string;
   code: string;
@@ -172,34 +139,6 @@ export interface Request {
   budgetLine: string;
   fundingSource: string;
   risks: string;
-
-  /* --- Classification et routage de l'achat --- */
-  natureAchat: NatureAchat;
-  familleAchat: FamilleAchat;
-  parcoursAchat: ParcoursAchat;
-  /** Tant que les seuils ne sont pas validés, aucun routage automatique par montant. */
-  parcoursConfirmeParAdmin: boolean;
-  parcoursConfirmePar?: string | undefined;
-  parcoursConfirmeLe?: string | undefined;
-  justificationParcours: string;
-  /** Consultation restreinte accélérée : cible documentaire 2 à 3 fournisseurs. */
-  fournisseursConsultes: string[];
-  nombreFournisseurs: number | null;
-  /** Urgence / gré à gré exceptionnel. */
-  typeUrgence?: TypeUrgence | undefined;
-  justificationUrgence?: string | undefined;
-  dateAchatUrgent?: string | undefined;
-  validationPosterioriStatut?: ValidationPosterioriStatut | undefined;
-  /** Calculée à +72 h de la date d'achat urgent. */
-  dateLimiteValidation?: string | undefined;
-  validationPosterioriPar?: string | undefined;
-  validationPosterioriLe?: string | undefined;
-  validationPosterioriMotif?: string | undefined;
-  /** Paramétrage futur : aucun montant fictif n'est saisi. */
-  seuilMin?: number | null | undefined;
-  seuilMax?: number | null | undefined;
-  referencePolitique?: string | undefined;
-
   status: StatusId;
   statusSince: string;
   ownerId: string | null;
