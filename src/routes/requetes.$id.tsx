@@ -101,6 +101,8 @@ function RequestDetailPage() {
     assignOwner,
     setOpinion,
     deleteRequest,
+    decideValidation,
+
     role,
     currentUser,
   } = useMelifera();
