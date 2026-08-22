@@ -17,6 +17,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { canCreateRequest, canDeleteRequest, visibleRequests } from "@/lib/melifera/permissions";
+import {
+  FAMILLE_LABELS,
+  NATURE_LABELS,
+  PARCOURS,
+  PARCOURS_LABELS,
+} from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
 import type { PhaseId } from "@/lib/melifera/types";
 import {
@@ -73,6 +79,9 @@ function RequestsListPage() {
   const [bu, setBu] = useState<string>(ALL);
   const [owner, setOwner] = useState<string>(ALL);
   const [lateOnly, setLateOnly] = useState<string>(ALL);
+  const [nature, setNature] = useState<string>(ALL);
+  const [famille, setFamille] = useState<string>(ALL);
+  const [parcours, setParcours] = useState<string>(ALL);
   const [minAmount, setMinAmount] = useState<string>("");
   const [sort, setSort] = useState<string>("recent");
 
@@ -91,6 +100,9 @@ function RequestsListPage() {
       if (owner !== ALL) {
         if (owner === "aucun" ? Boolean(r.ownerId) : r.ownerId !== owner) return false;
       }
+      if (nature !== ALL && r.natureAchat !== nature) return false;
+      if (famille !== ALL && r.familleAchat !== famille) return false;
+      if (parcours !== ALL && r.parcoursAchat !== parcours) return false;
       if (lateOnly === "retard" && !isOverdue(r)) return false;
       if (lateOnly === "bloque" && !isBlocked(r)) return false;
       if (lateOnly === "a_temps" && (isOverdue(r) || isBlocked(r))) return false;
@@ -122,6 +134,9 @@ function RequestsListPage() {
     bu,
     owner,
     lateOnly,
+    nature,
+    famille,
+    parcours,
     minAmount,
     sort,
     getBusinessUnit,
@@ -139,6 +154,9 @@ function RequestsListPage() {
     setBu(ALL);
     setOwner(ALL);
     setLateOnly(ALL);
+    setNature(ALL);
+    setFamille(ALL);
+    setParcours(ALL);
     setMinAmount("");
   };
 
@@ -238,6 +256,33 @@ function RequestsListPage() {
             <SelectItem value="a_temps">Dans les délais</SelectItem>
           </FilterSelect>
 
+          <FilterSelect label="Nature d'achat" value={nature} onChange={setNature}>
+            <SelectItem value={ALL}>Toutes natures</SelectItem>
+            {Object.entries(NATURE_LABELS).map(([k, v]) => (
+              <SelectItem key={k} value={k}>
+                {v}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect label="Famille d'achat" value={famille} onChange={setFamille}>
+            <SelectItem value={ALL}>Toutes familles</SelectItem>
+            {Object.entries(FAMILLE_LABELS).map(([k, v]) => (
+              <SelectItem key={k} value={k}>
+                {v}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect label="Parcours d'achat" value={parcours} onChange={setParcours}>
+            <SelectItem value={ALL}>Tous les parcours</SelectItem>
+            {PARCOURS.map((pc) => (
+              <SelectItem key={pc.id} value={pc.id}>
+                {pc.label}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+
           <div>
             <Label className="text-xs text-muted-foreground">Montant TTC minimum</Label>
             <Input
@@ -302,6 +347,10 @@ function RequestsListPage() {
                   <p className="font-medium">{getBusinessUnit(r.businessUnitId)?.code}</p>
                   <p className="text-xs text-muted-foreground">{r.requester}</p>
                   <p className="text-xs text-muted-foreground">{r.category}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {NATURE_LABELS[r.natureAchat]} · {PARCOURS_LABELS[r.parcoursAchat]}
+                    {r.parcoursConfirmeParAdmin ? "" : " (à confirmer)"}
+                  </p>
                 </td>
                 <td className="px-4 py-4">
                   <StatusBadge status={r.status} />

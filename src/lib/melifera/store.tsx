@@ -18,21 +18,33 @@ import {
 import { BUSINESS_UNITS, DEMO_REQUESTS, USERS } from "./demo-data";
 import {
   canAssignOwner,
+  canConfirmParcours,
   canCreateRequest,
   canDeleteRequest,
   canEditOpinions,
+  canValidateUrgence,
 } from "./permissions";
+import {
+  PARCOURS_LABELS,
+  VALIDATION_POSTERIORI_LABELS,
+  computeDateLimiteValidation,
+} from "./procurement";
 import type {
   AppUser,
   AuditEntry,
   BusinessUnit,
+  FamilleAchat,
+  NatureAchat,
   OpinionValue,
+  ParcoursAchat,
   Request,
   RoleId,
   ServiceId,
   StatusId,
+  ValidationPosterioriStatut,
 } from "./types";
 import { STATUS_MAP } from "./workflow";
+
 
 interface StoreValue {
   requests: Request[];
@@ -58,6 +70,24 @@ interface StoreValue {
   ) => boolean;
   assignOwner: (id: string, ownerId: string | null) => boolean;
   setOpinion: (id: string, service: ServiceId, value: OpinionValue, comment: string) => boolean;
+  /** Confirmation / correction du parcours d'achat (Administrateur uniquement). */
+  setPurchaseRoute: (
+    id: string,
+    input: {
+      natureAchat: NatureAchat;
+      familleAchat: FamilleAchat;
+      parcoursAchat: ParcoursAchat;
+      justificationParcours: string;
+      confirme: boolean;
+    },
+  ) => boolean;
+  /** Validation a posteriori d'un achat d'urgence (Validateur ou Administrateur). */
+  setUrgenceValidation: (
+    id: string,
+    statut: Exclude<ValidationPosterioriStatut, "a_valider">,
+    motif: string,
+  ) => boolean;
+
   /** Retourne null si le rôle actif n'est pas autorisé ou si la BU est absente. */
   createRequest: (draft: Partial<Request>) => Request | null;
   /** Suppression logique (Administrateur uniquement). */
@@ -227,15 +257,101 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     [currentUser, activeRole],
   );
 
+  const setPurchaseRoute = useCallback<StoreValue["setPurchaseRoute"]>(
+    (id, input) => {
+      // Contrôle serveur-équivalent : seul l'Administrateur confirme le parcours.
+      if (!canConfirmParcours(activeRole)) return false;
+      if (input.confirme && input.justificationParcours.trim().length < 5) return false;
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const nowIso = new Date().toISOString();
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                natureAchat: input.natureAchat,
+                familleAchat: input.familleAchat,
+                parcoursAchat: input.parcoursAchat,
+                justificationParcours: input.justificationParcours,
+                parcoursConfirmeParAdmin: input.confirme,
+                ...(input.confirme
+                  ? { parcoursConfirmePar: author, parcoursConfirmeLe: nowIso }
+                  : { parcoursConfirmePar: undefined, parcoursConfirmeLe: undefined }),
+                audit: appendAudit(r, {
+                  author,
+                  action: input.confirme
+                    ? `Parcours d'achat confirmé : ${PARCOURS_LABELS[input.parcoursAchat]}`
+                    : `Parcours d'achat corrigé (à confirmer) : ${PARCOURS_LABELS[input.parcoursAchat]}`,
+                  ...(input.justificationParcours ? { motif: input.justificationParcours } : {}),
+                }),
+              }
+            : r,
+        ),
+      );
+      return true;
+    },
+    [currentUser, activeRole],
+  );
+
+  const setUrgenceValidation = useCallback<StoreValue["setUrgenceValidation"]>(
+    (id, statut, motif) => {
+      // Contrôle serveur-équivalent : Validateur ou Administrateur uniquement.
+      if (!canValidateUrgence(activeRole)) return false;
+      if (motif.trim().length < 5) return false;
+      const target = requests.find((r) => r.id === id);
+      if (!target || target.parcoursAchat !== "urgence") return false;
+      const author = currentUser?.name ?? "Utilisateur de démonstration";
+      const nowIso = new Date().toISOString();
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                validationPosterioriStatut: statut,
+                validationPosterioriPar: author,
+                validationPosterioriLe: nowIso,
+                validationPosterioriMotif: motif,
+                audit: appendAudit(r, {
+                  author,
+                  action: `Validation a posteriori de l'achat d'urgence : ${VALIDATION_POSTERIORI_LABELS[statut]}`,
+                  motif,
+                }),
+              }
+            : r,
+        ),
+      );
+      return true;
+    },
+    [currentUser, activeRole, requests],
+  );
+
+
+
   const createRequest = useCallback<StoreValue["createRequest"]>(
     (draft) => {
       // Contrôle serveur-équivalent : seul le Responsable de BU crée une requête.
       if (!canCreateRequest(activeRole)) return null;
       // Aucune valeur par défaut silencieuse : le rattachement BU est obligatoire.
       if (!draft.businessUnitId) return null;
+      // Classification de l'achat obligatoire, sans routage automatique par montant.
+      if (!draft.natureAchat || !draft.familleAchat || !draft.parcoursAchat) return null;
+      // Une procédure d'urgence exige type, justification et date d'achat.
+      if (
+        draft.parcoursAchat === "urgence" &&
+        (!draft.typeUrgence || !draft.justificationUrgence?.trim() || !draft.dateAchatUrgent)
+      ) {
+        return null;
+      }
       const author = currentUser?.name ?? "Utilisateur de démonstration";
       const nowIso = new Date().toISOString();
       const number = 12 + requests.filter((r) => r.reference.startsWith("REQ-2026")).length - 11;
+      const urgenceFields =
+        draft.parcoursAchat === "urgence" && draft.dateAchatUrgent
+          ? {
+              validationPosterioriStatut: "a_valider" as ValidationPosterioriStatut,
+              dateLimiteValidation: computeDateLimiteValidation(draft.dateAchatUrgent),
+            }
+          : {};
       const request: Request = {
         id: uid("r"),
         reference: `REQ-2026-${String(12 + number).padStart(3, "0")}`,
@@ -263,6 +379,12 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         budgetLine: "",
         fundingSource: "",
         risks: "",
+        natureAchat: draft.natureAchat,
+        familleAchat: draft.familleAchat,
+        parcoursAchat: draft.parcoursAchat,
+        justificationParcours: "",
+        fournisseursConsultes: [],
+        nombreFournisseurs: null,
         status: "soumise",
         statusSince: nowIso,
         ownerId: null,
@@ -279,9 +401,14 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
           { id: uid("au"), date: nowIso, author, action: "Soumission de la requête", toStatus: "soumise", fromStatus: "brouillon" },
         ],
         ...draft,
+        ...urgenceFields,
+        // Le parcours déclaré reste « à confirmer » tant qu'un Administrateur
+        // ne l'a pas validé (aucun seuil financier n'est encore défini).
+        parcoursConfirmeParAdmin: false,
       } as Request;
       setRequests((prev) => [request, ...prev]);
       return request;
+
     },
     [currentUser, requests, activeRole],
   );
@@ -355,6 +482,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       changeStatus,
       assignOwner,
       setOpinion,
+      setPurchaseRoute,
+      setUrgenceValidation,
       createRequest,
       deleteRequest,
       restoreRequest,
@@ -371,6 +500,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       changeStatus,
       assignOwner,
       setOpinion,
+      setPurchaseRoute,
+      setUrgenceValidation,
       createRequest,
       deleteRequest,
       restoreRequest,
