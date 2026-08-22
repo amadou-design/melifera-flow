@@ -11,6 +11,7 @@ import type { AppUser, Request, RoleId } from "./types";
 export type AppPath =
   | "/tableau-de-bord"
   | "/requetes"
+  | "/validations"
   | "/mes-actions"
   | "/nouvelle-requete"
   | "/parametres"
@@ -19,6 +20,7 @@ export type AppPath =
 const ROUTE_ROLES: Record<AppPath, RoleId[]> = {
   "/tableau-de-bord": ["admin", "demandeur"],
   "/requetes": ["admin", "demandeur", "validateur"],
+  "/validations": ["admin"],
   "/mes-actions": ["admin", "validateur"],
   "/nouvelle-requete": ["demandeur"],
   "/parametres": ["admin"],
@@ -41,8 +43,24 @@ export const canEditOpinions = (role: RoleId | null) =>
   role === "admin" || role === "validateur";
 export const canAssignOwner = (role: RoleId | null) => role === "admin";
 export const canCreateRequest = (role: RoleId | null) => role === "demandeur";
+/** Validation administrative (file commune) : Administrateur uniquement. */
+export const canValidateAdministrative = (role: RoleId | null) => role === "admin";
 /** Suppression logique et restauration : Administrateur uniquement. */
 export const canDeleteRequest = (role: RoleId | null) => role === "admin";
+
+/** File commune « À valider » — identique pour tous les administrateurs. */
+export function pendingValidationRequests(requests: Request[]): Request[] {
+  return requests
+    .filter((r) => !r.deletedAt && r.validationAdministrative === "en_attente")
+    .sort((a, b) => {
+      const urgencyRank = { critique: 0, elevee: 1, normale: 2 } as const;
+      const ua = urgencyRank[a.urgency] ?? 2;
+      const ub = urgencyRank[b.urgency] ?? 2;
+      if (ua !== ub) return ua - ub;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+}
+
 
 /** Une requête comporte-t-elle au moins un avis non rendu ? */
 export const hasPendingOpinion = (request: Request) =>
