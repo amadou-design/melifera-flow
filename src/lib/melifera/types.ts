@@ -67,6 +67,39 @@ export type ServiceId = "technique" | "finance" | "achats" | "juridique";
 
 export type Urgency = "normale" | "elevee" | "critique";
 
+/* ------------------------------------------------------------------ */
+/* Couche « routage achat » (recommandations validées du document      */
+/* d'analyse de gouvernance). Aucun seuil financier n'est codé : le    */
+/* routage reste déclaratif puis confirmé par un Administrateur.       */
+/* ------------------------------------------------------------------ */
+
+export type NatureAchat = "opex" | "capex" | "intrants_vivants" | "foncier";
+
+export type FamilleAchat =
+  | "volaille_aliments"
+  | "betail_vif"
+  | "laitier"
+  | "equipements_techniques"
+  | "froid_biodigesteur"
+  | "foncier"
+  | "agencement_distribution"
+  | "autre";
+
+export type ParcoursAchat =
+  | "direct_simplifie"
+  | "consultation_acceleree"
+  | "processus_complet"
+  | "urgence";
+
+export type TypeUrgence =
+  | "rupture_froid"
+  | "panne_biodigesteur"
+  | "urgence_sanitaire"
+  | "autre";
+
+export type ValidationPosterioriStatut = "a_valider" | "validee" | "refusee";
+
+
 export interface BusinessUnit {
   id: string;
   code: string;
