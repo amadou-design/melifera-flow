@@ -452,9 +452,12 @@ function RequestDetailPage() {
           <TabsList>
             <TabsTrigger value="synthese">Synthèse</TabsTrigger>
             <TabsTrigger value="instruction">Instruction</TabsTrigger>
+            <TabsTrigger value="finance">Finance</TabsTrigger>
+            {circuit === "projet" ? <TabsTrigger value="projet">Projet</TabsTrigger> : null}
             <TabsTrigger value="documents">Documents</TabsTrigger>
             <TabsTrigger value="historique">Historique</TabsTrigger>
           </TabsList>
+
 
           <TabsContent value="synthese">
             <div className="grid gap-6 rounded-md border border-border bg-card p-5 sm:grid-cols-2">
