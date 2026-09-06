@@ -595,6 +595,309 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     [activeRole, author, applyLocal],
   );
 
+  /* ---------------- Dispositif achats / OPEX / projets ---------------- */
+
+  const updateSettings = useCallback<StoreValue["updateSettings"]>(
+    async (next) => {
+      if (activeRole !== "admin")
+        return { ok: false, error: "Paramétrage réservé à l'Administrateur." };
+      try {
+        await persistSettings(next);
+        setSettings(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole],
+  );
+
+  const cancelRequest = useCallback<StoreValue["cancelRequest"]>(
+    async (id, motif) => {
+      if (!canCancelRequest(activeRole))
+        return { ok: false, error: "Annulation réservée à l'Administrateur." };
+      if (!motif.trim()) return { ok: false, error: "Le motif d'annulation est obligatoire." };
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(id, (r) => {
+          if (r.cancelledAt) throw new Error("Requête déjà annulée.");
+          return {
+            ...r,
+            status: "rejetee_ajournee" as StatusId,
+            statusSince: nowIso,
+            cancelledAt: nowIso,
+            cancelledBy: author,
+            cancelMotif: motif,
+            nextAction: "Dossier annulé",
+            audit: appendAudit(r, {
+              author,
+              action: "Annulation de la requête",
+              motif,
+              fromStatus: r.status,
+              toStatus: "rejetee_ajournee",
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal],
+  );
+
+  const setCircuit = useCallback<StoreValue["setCircuit"]>(
+    async (id, circuit) => {
+      if (activeRole !== "admin")
+        return { ok: false, error: "Seul un Administrateur peut confirmer le circuit." };
+      try {
+        const next = await updateRequest(id, (r) => {
+          const rule = validationRule(settings, { ...r, circuit });
+          return {
+            ...r,
+            circuit,
+            circuitConfirmedBy: author,
+            requiredValidators: rule.validators,
+            projectSteps:
+              circuit === "projet" && !r.projectSteps?.length ? emptyProjectSteps() : r.projectSteps,
+            audit: appendAudit(r, {
+              author,
+              action: `Circuit confirmé : ${CIRCUITS[circuit].label}`,
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal, settings],
+  );
+
+  const setFinanceReview = useCallback<StoreValue["setFinanceReview"]>(
+    async (id, review) => {
+      if (!canReviewFinance(activeRole))
+        return { ok: false, error: "Contrôles Finance réservés aux administrateurs et validateurs." };
+      if (
+        (review.avis === "defavorable" || review.avis === "favorable_conditions") &&
+        !review.commentaire.trim()
+      )
+        return { ok: false, error: "Un commentaire est obligatoire pour cet avis financier." };
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(id, (r) => ({
+          ...r,
+          finance: { ...review, author, date: nowIso },
+          audit: appendAudit(r, {
+            author,
+            action: `Avis Finance enregistré : ${review.avis.replace("_", " ")}`,
+            ...(review.commentaire ? { motif: review.commentaire } : {}),
+          }),
+        }));
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal],
+  );
+
+  const updateProjectStep = useCallback<StoreValue["updateProjectStep"]>(
+    async (id, stepKey, patch) => {
+      if (activeRole === "demandeur")
+        return { ok: false, error: "Suivi projet réservé aux administrateurs et validateurs." };
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(id, (r) => {
+          const steps = (r.projectSteps?.length ? r.projectSteps : emptyProjectSteps()).map((s) =>
+            s.key === stepKey
+              ? {
+                  ...s,
+                  ...patch,
+                  history: [
+                    ...s.history,
+                    {
+                      date: nowIso,
+                      author,
+                      action: patch.status
+                        ? `Étape ${stepKey} : ${patch.status}`
+                        : `Étape ${stepKey} mise à jour`,
+                      ...(patch.comment ? { comment: patch.comment } : {}),
+                    },
+                  ],
+                }
+              : s,
+          );
+          return {
+            ...r,
+            projectSteps: steps,
+            audit: appendAudit(r, {
+              author,
+              action: `Étape projet ${stepKey} — ${PROJECT_STEP_LABEL[stepKey] ?? ""} mise à jour`,
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal],
+  );
+
+  const addDocument = useCallback<StoreValue["addDocument"]>(
+    async (id, doc) => {
+      if (!doc.name.trim()) return { ok: false, error: "Le nom du document est obligatoire." };
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(id, (r) => ({
+          ...r,
+          documents: [
+            ...r.documents,
+            {
+              id: uid("doc"),
+              name: doc.name,
+              type: doc.category,
+              category: doc.category,
+              date: nowIso,
+              author,
+              ...(doc.version ? { version: doc.version } : {}),
+              ...(doc.comment ? { comment: doc.comment } : {}),
+            },
+          ],
+          audit: appendAudit(r, { author, action: `Ajout du document « ${doc.name} »` }),
+        }));
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [author, applyLocal],
+  );
+
+  const removeDocument = useCallback<StoreValue["removeDocument"]>(
+    async (id, documentId) => {
+      if (activeRole === null) return { ok: false, error: "Action non autorisée." };
+      try {
+        const next = await updateRequest(id, (r) => {
+          const doc = r.documents.find((d) => d.id === documentId);
+          return {
+            ...r,
+            documents: r.documents.filter((d) => d.id !== documentId),
+            audit: appendAudit(r, {
+              author,
+              action: `Suppression du document « ${doc?.name ?? documentId} »`,
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal],
+  );
+
+  const regulariseUrgency = useCallback<StoreValue["regulariseUrgency"]>(
+    async (id, commentaire) => {
+      if (!canReviewFinance(activeRole))
+        return { ok: false, error: "Validation a posteriori réservée aux validateurs." };
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(id, (r) => {
+          if (!r.urgence?.active) throw new Error("Cette requête n'est pas une urgence.");
+          return {
+            ...r,
+            urgence: { ...r.urgence, regularisedAt: nowIso, regularisedBy: author },
+            audit: appendAudit(r, {
+              author,
+              action: "Urgence régularisée (validation a posteriori)",
+              ...(commentaire ? { motif: commentaire } : {}),
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal],
+  );
+
+  const markPaid = useCallback<StoreValue["markPaid"]>(
+    async (id) => {
+      if (activeRole === "demandeur")
+        return { ok: false, error: "Le paiement est enregistré par l'Administration." };
+      const target = requests.find((r) => r.id === id);
+      if (target) {
+        const check = canMarkPayment(target);
+        if (!check.ok) return { ok: false, error: check.reason ?? "Paiement bloqué." };
+      }
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(id, (r) => {
+          const check = canMarkPayment(r);
+          if (!check.ok) throw new Error(check.reason ?? "Paiement bloqué.");
+          return {
+            ...r,
+            paidAt: nowIso,
+            nextAction: "Réception / clôture",
+            audit: appendAudit(r, { author, action: "Paiement marqué comme effectué" }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, requests, author, applyLocal],
+  );
+
+  const closeRequest = useCallback<StoreValue["closeRequest"]>(
+    async (id, justification) => {
+      if (activeRole === "demandeur")
+        return { ok: false, error: "La clôture est prononcée par l'Administration." };
+      const nowIso = new Date().toISOString();
+      try {
+        const next = await updateRequest(id, (r) => {
+          const candidate = justification?.trim()
+            ? { ...r, closureJustification: justification.trim() }
+            : r;
+          const check = canClose(candidate);
+          if (!check.ok) throw new Error(check.reason ?? "Clôture bloquée.");
+          return {
+            ...candidate,
+            status: "cloturee" as StatusId,
+            statusSince: nowIso,
+            nextAction: "Dossier clôturé",
+            audit: appendAudit(r, {
+              author,
+              action: "Clôture du dossier",
+              fromStatus: r.status,
+              toStatus: "cloturee",
+              ...(justification ? { motif: justification } : {}),
+            }),
+          };
+        });
+        applyLocal(next);
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: errorMessage(e) };
+      }
+    },
+    [activeRole, author, applyLocal],
+  );
+
+
+
   const value = useMemo<StoreValue>(
     () => ({
       requests,
