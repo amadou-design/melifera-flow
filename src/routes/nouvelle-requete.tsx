@@ -16,9 +16,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  CIRCUIT_IDS,
+  CIRCUITS,
+  DOCUMENT_CATEGORY_LABEL,
+  LIVESTOCK_CATEGORIES,
+  suggestCircuit,
+  VALIDATOR_LABELS,
+  validationRule,
+} from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
-import type { Urgency } from "@/lib/melifera/types";
+import type { CircuitId, DocumentCategory, Urgency } from "@/lib/melifera/types";
 import { CATEGORIES, URGENCY_LABELS, formatAmount } from "@/lib/melifera/workflow";
+
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/nouvelle-requete")({
