@@ -173,8 +173,19 @@ function RequestDetailPage() {
   const owner = getUser(request.ownerId);
   const isAdmin = canAdminister(role);
   const canEdit = canEditOpinions(role);
-  const canDelete = canDeleteRequest(role);
+  const canDelete = canDeleteRequest(role) && request.status === "brouillon";
+  const canCancel = canCancelRequest(role) && !request.cancelledAt && request.status !== "brouillon";
   const pendingValidation = request.validationAdministrative === "en_attente";
+  const circuit: CircuitId = request.circuit ?? "achat_courant";
+  const rule = validationRule(settings, request);
+  const requiredValidators = request.requiredValidators?.length
+    ? request.requiredValidators
+    : rule.validators;
+  const urgenceOverdue = urgencyRegularisationOverdue(request, settings);
+  const paymentCheck = canMarkPayment(request);
+  const closureCheck = canClose(
+    closeJustification.trim() ? { ...request, closureJustification: closeJustification } : request,
+  );
   // Le Responsable de BU peut renvoyer son propre dossier après complément.
   const canResubmit =
     role === "demandeur" &&
@@ -193,6 +204,46 @@ function RequestDetailPage() {
         </Button>
       }
     >
+      {request.urgence?.active && !request.urgence.regularisedAt ? (
+        <div
+          className={`mb-4 rounded-md border px-4 py-3 text-sm ${
+            urgenceOverdue
+              ? "border-destructive/60 bg-destructive/10 text-destructive"
+              : "border-[#C49A4A]/50 bg-[#C49A4A]/10"
+          }`}
+        >
+          <span className="font-semibold">
+            {urgenceOverdue
+              ? "Urgence non régularisée — délai dépassé"
+              : "Urgence en cours de régularisation"}
+          </span>{" "}
+          — validation a posteriori attendue sous {settings.urgencyRegularisationHours} h
+          (autorité : {request.urgence.autorite || "à préciser"}).
+          {canReviewFinance(role) ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="ml-3"
+              onClick={async () => {
+                const res = await regulariseUrgency(request.id);
+                if (res.ok) toast.success("Urgence régularisée.");
+                else toast.error(res.error ?? "Action refusée.");
+              }}
+            >
+              Valider a posteriori
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {request.cancelledAt ? (
+        <div className="mb-4 rounded-md border border-destructive/50 bg-destructive/5 px-4 py-3 text-sm">
+          <span className="font-semibold text-destructive">Requête annulée</span> par{" "}
+          {request.cancelledBy} le {formatDate(request.cancelledAt)} — motif :{" "}
+          {request.cancelMotif}
+        </div>
+      ) : null}
+
       {pendingValidation ? (
         <div className="mb-4 rounded-md border border-[#C49A4A]/50 bg-[#C49A4A]/10 px-4 py-3 text-sm">
           <span className="font-semibold text-primary">Validation administrative en attente</span>{" "}
@@ -224,10 +275,14 @@ function RequestDetailPage() {
               <StatusBadge status={request.status} />
               <PhaseTag phase={def.phase} />
               <UrgencyTag urgency={request.urgency} />
+              <span className="rounded-sm border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                {CIRCUITS[circuit].short}
+              </span>
               {isOverdue(request) ? <AlertTag label="En retard" /> : null}
               {isBlocked(request) ? <AlertTag label="Bloqué" tone="warn" /> : null}
             </div>
           </div>
+
         </div>
 
         <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border bg-secondary/50 px-5 py-4">
