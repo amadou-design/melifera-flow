@@ -84,13 +84,32 @@ export interface AppUser {
   service?: ServiceId | undefined;
 }
 
+export type DocumentCategory =
+  | "demande"
+  | "devis"
+  | "budget"
+  | "technique"
+  | "dao"
+  | "offres"
+  | "evaluation"
+  | "contrat"
+  | "execution"
+  | "reception"
+  | "paiement"
+  | "urgence"
+  | "autres";
+
 export interface RequestDocument {
   id: string;
   name: string;
   type: string;
   date: string;
   author: string;
+  category?: DocumentCategory | undefined;
+  version?: string | undefined;
+  comment?: string | undefined;
 }
+
 
 export type OpinionValue = "favorable" | "favorable_reserves" | "defavorable" | "en_attente";
 
