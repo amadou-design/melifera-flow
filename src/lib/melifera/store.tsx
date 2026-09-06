@@ -537,6 +537,14 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     async (id, motif) => {
       if (!canDeleteRequest(activeRole))
         return { ok: false, error: "Suppression réservée à l'Administrateur." };
+      const target = requests.find((r) => r.id === id);
+      if (target && target.status !== "brouillon")
+        return {
+          ok: false,
+          error:
+            "Une requête déjà soumise ne peut pas être supprimée : utilisez « Annuler la requête » avec un motif.",
+        };
+
       try {
         const next = await updateRequest(id, (r) => {
           if (r.deletedAt) throw new Error("Requête déjà supprimée.");
