@@ -46,6 +46,7 @@ export const Route = createFileRoute("/nouvelle-requete")({
 
 const STEPS = [
   "Identification",
+  "Classification de l'achat",
   "Besoin et justification",
   "Spécifications",
   "Budget et financement",
@@ -54,10 +55,10 @@ const STEPS = [
 ];
 
 function NewRequestPage() {
-  const { businessUnits, createRequest, currentUser } = useMelifera();
+  const { businessUnits, createRequest, currentUser, settings } = useMelifera();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const [files, setFiles] = useState<string[]>([]);
+  const [files, setFiles] = useState<{ name: string; category: DocumentCategory }[]>([]);
 
   const [form, setForm] = useState({
     // Aucun rattachement BU présélectionné : le choix doit être explicite.
@@ -81,22 +82,85 @@ function NewRequestPage() {
     fundingSource: "",
     budgetAvailable: "inconnu",
     risks: "",
+    // Classification achats
+    circuitOverride: "" as "" | CircuitId,
+    opexCategory: "",
+    natureBesoin: "",
+    unitPrice: "",
+    supplier: "",
+    costCenter: "",
+    // Urgence / dérogation
+    urgenceActive: false,
+    urgenceMotif: "",
+    urgenceRisque: "",
+    urgenceJustificatif: "",
+    urgenceAutorite: "",
+    // Bétail
+    animalCount: "",
+    weight: "",
+    healthStatus: "",
+    pricePerHead: "",
+    pricePerKg: "",
+    origin: "",
+    sanitaryDocuments: "",
   });
 
-  const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: keyof typeof form, v: string | boolean) =>
+    setForm((f) => ({ ...f, [k]: v }) as typeof form);
 
   const ht = form.amountHT ? Number(form.amountHT) : null;
   const ttc = ht !== null ? Math.round(ht * (1 + Number(form.vatRate || 0) / 100)) : null;
 
+  const suggested = suggestCircuit({
+    urgence: form.urgenceActive,
+    opexCategory: form.opexCategory,
+    category: form.category,
+    amount: ttc ?? ht,
+    settings,
+  });
+  const circuit: CircuitId = form.circuitOverride || suggested;
+  const rule = validationRule(settings, {
+    amountHT: ht,
+    amountTTC: ttc,
+    circuit,
+    ...(form.urgenceActive
+      ? {
+          urgence: {
+            active: true,
+            motif: form.urgenceMotif,
+            risque: form.urgenceRisque,
+            justificatif: form.urgenceJustificatif,
+            autorite: form.urgenceAutorite,
+          },
+        }
+      : {}),
+  });
+  const isLivestock = LIVESTOCK_CATEGORIES.includes(form.opexCategory);
+
   const canContinue = () => {
-    if (step === 0) return form.subject.trim().length > 3 && form.businessUnitId;
-    if (step === 1) return form.context.trim().length > 3 && form.objective.trim().length > 3;
+    if (step === 0) return form.subject.trim().length > 3 && Boolean(form.businessUnitId);
+    if (step === 1) {
+      if (form.urgenceActive) {
+        return Boolean(
+          form.urgenceMotif.trim() &&
+            form.urgenceRisque.trim() &&
+            form.urgenceJustificatif.trim() &&
+            form.urgenceAutorite.trim(),
+        );
+      }
+      return true;
+    }
+    if (step === 2) return form.context.trim().length > 3 && form.objective.trim().length > 3;
     return true;
   };
 
   const submit = async () => {
     if (!form.businessUnitId) {
       toast.error("Sélectionnez la Business Unit de rattachement.");
+      return;
+    }
+    if (form.urgenceActive && !form.urgenceMotif.trim()) {
+      toast.error("Une urgence exige un motif, un risque, un justificatif et l'autorité.");
       return;
     }
     const created = await createRequest({
@@ -122,10 +186,42 @@ function NewRequestPage() {
       budgetAvailable:
         form.budgetAvailable === "inconnu" ? null : form.budgetAvailable === "oui",
       risks: form.risks,
-      documents: files.map((name, i) => ({
+      circuit,
+      opexCategory: form.opexCategory,
+      natureBesoin: form.natureBesoin,
+      unitPrice: form.unitPrice ? Number(form.unitPrice) : null,
+      supplier: form.supplier,
+      costCenter: form.costCenter,
+      ...(isLivestock
+        ? {
+            livestock: {
+              animalCount: form.animalCount,
+              weight: form.weight,
+              healthStatus: form.healthStatus,
+              pricePerHead: form.pricePerHead,
+              pricePerKg: form.pricePerKg,
+              origin: form.origin,
+              sanitaryDocuments: form.sanitaryDocuments,
+            },
+          }
+        : {}),
+      ...(form.urgenceActive
+        ? {
+            urgence: {
+              active: true,
+              motif: form.urgenceMotif,
+              risque: form.urgenceRisque,
+              justificatif: form.urgenceJustificatif,
+              autorite: form.urgenceAutorite,
+              regularisedAt: null,
+            },
+          }
+        : {}),
+      documents: files.map((f, i) => ({
         id: `nd-${i}`,
-        name,
-        type: "Pièce jointe",
+        name: f.name,
+        type: f.category,
+        category: f.category,
         date: new Date().toISOString(),
         author: currentUser?.name ?? "Démonstration",
       })),
@@ -141,6 +237,7 @@ function NewRequestPage() {
     );
     navigate({ to: "/requetes/$id", params: { id: created.id } });
   };
+
 
   return (
     <AppShell
