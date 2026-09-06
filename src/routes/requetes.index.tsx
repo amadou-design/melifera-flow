@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { canCreateRequest, canDeleteRequest, visibleRequests } from "@/lib/melifera/permissions";
+import { CIRCUIT_IDS, CIRCUITS, urgencyRegularisationOverdue } from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
 import type { PhaseId } from "@/lib/melifera/types";
 import {
@@ -58,8 +59,16 @@ export const Route = createFileRoute("/requetes/")({
 const ALL = "tous";
 
 function RequestsListPage() {
-  const { requests: allRequests, businessUnits, users, currentUser, role, getUser, getBusinessUnit } =
-    useMelifera();
+  const {
+    requests: allRequests,
+    businessUnits,
+    users,
+    currentUser,
+    role,
+    settings,
+    getUser,
+    getBusinessUnit,
+  } = useMelifera();
   // Périmètre de lecture selon le rôle actif (voir lib/melifera/permissions).
   const requests = useMemo(
     () => visibleRequests(allRequests, currentUser, role),
@@ -73,6 +82,7 @@ function RequestsListPage() {
   const [bu, setBu] = useState<string>(ALL);
   const [owner, setOwner] = useState<string>(ALL);
   const [lateOnly, setLateOnly] = useState<string>(ALL);
+  const [circuit, setCircuit] = useState<string>(ALL);
   const [minAmount, setMinAmount] = useState<string>("");
   const [sort, setSort] = useState<string>("recent");
 
@@ -91,6 +101,9 @@ function RequestsListPage() {
       if (owner !== ALL) {
         if (owner === "aucun" ? Boolean(r.ownerId) : r.ownerId !== owner) return false;
       }
+      if (circuit !== ALL && (r.circuit ?? "achat_courant") !== circuit) return false;
+      if (lateOnly === "urgence" && !r.urgence?.active) return false;
+      if (lateOnly === "urgence_regul" && !urgencyRegularisationOverdue(r, settings)) return false;
       if (lateOnly === "retard" && !isOverdue(r)) return false;
       if (lateOnly === "bloque" && !isBlocked(r)) return false;
       if (lateOnly === "a_temps" && (isOverdue(r) || isBlocked(r))) return false;
@@ -122,8 +135,10 @@ function RequestsListPage() {
     bu,
     owner,
     lateOnly,
+    circuit,
     minAmount,
     sort,
+    settings,
     getBusinessUnit,
   ]);
 
@@ -139,6 +154,7 @@ function RequestsListPage() {
     setBu(ALL);
     setOwner(ALL);
     setLateOnly(ALL);
+    setCircuit(ALL);
     setMinAmount("");
   };
 
@@ -231,8 +247,19 @@ function RequestsListPage() {
             ))}
           </FilterSelect>
 
+          <FilterSelect label="Circuit" value={circuit} onChange={setCircuit}>
+            <SelectItem value={ALL}>Tous les circuits</SelectItem>
+            {CIRCUIT_IDS.map((c) => (
+              <SelectItem key={c} value={c}>
+                {CIRCUITS[c].label}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+
           <FilterSelect label="Alerte" value={lateOnly} onChange={setLateOnly}>
             <SelectItem value={ALL}>Tous les dossiers</SelectItem>
+            <SelectItem value="urgence">Urgences ouvertes</SelectItem>
+            <SelectItem value="urgence_regul">Urgences à régulariser</SelectItem>
             <SelectItem value="retard">En retard uniquement</SelectItem>
             <SelectItem value="bloque">Bloqués uniquement</SelectItem>
             <SelectItem value="a_temps">Dans les délais</SelectItem>
@@ -290,12 +317,19 @@ function RequestsListPage() {
                     </Link>
                     <PhaseTag phase={STATUS_MAP[r.status].phase} />
                     <UrgencyTag urgency={r.urgency} />
+                    <span className="rounded-sm border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      {CIRCUITS[r.circuit ?? "achat_courant"].short}
+                    </span>
                   </div>
                   <p className="mt-1 max-w-md text-foreground">{r.subject}</p>
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     {isOverdue(r) ? <AlertTag label="En retard" /> : null}
                     {isBlocked(r) ? <AlertTag label="Bloqué" tone="warn" /> : null}
                     {!r.ownerId ? <AlertTag label="Sans responsable" tone="warn" /> : null}
+                    {urgencyRegularisationOverdue(r, settings) ? (
+                      <AlertTag label="Urgence à régulariser" />
+                    ) : null}
+                    {r.cancelledAt ? <AlertTag label="Annulée" tone="warn" /> : null}
                   </div>
                 </td>
                 <td className="px-4 py-4">
