@@ -529,15 +529,59 @@ function RequestDetailPage() {
             </div>
           </TabsContent>
 
+          <TabsContent value="finance">
+            <FinanceBlock
+              review={request.finance}
+              readOnly={!canReviewFinance(role)}
+              onSave={async (r) => {
+                const res = await setFinanceReview(request.id, r);
+                if (res.ok) toast.success("Contrôles Finance enregistrés.");
+                else toast.error(res.error ?? "Enregistrement refusé.");
+              }}
+            />
+          </TabsContent>
+
+          {circuit === "projet" ? (
+            <TabsContent value="projet">
+              <div className="divide-y divide-border rounded-md border border-border bg-card">
+                <p className="px-5 py-3 text-xs text-muted-foreground">
+                  Marché structurant — 18 étapes, du besoin à la mainlevée des garanties.
+                </p>
+                {PROJECT_STEPS.map((s) => {
+                  const step = request.projectSteps?.find((p) => p.key === s.key);
+                  return (
+                    <ProjectStepRow
+                      key={s.key}
+                      index={s.key}
+                      label={s.label}
+                      status={step?.status ?? "a_venir"}
+                      owner={step?.owner ?? ""}
+                      targetDate={step?.targetDate ?? ""}
+                      comment={step?.comment ?? ""}
+                      decision={step?.decision ?? ""}
+                      readOnly={role === "demandeur"}
+                      onSave={async (patch) => {
+                        const res = await updateProjectStep(request.id, s.key, patch);
+                        if (res.ok) toast.success(`Étape ${s.key} mise à jour.`);
+                        else toast.error(res.error ?? "Action refusée.");
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </TabsContent>
+          ) : null}
+
           <TabsContent value="documents">
             <div className="rounded-md border border-border bg-card">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-secondary/60 text-left text-xs tracking-wide text-muted-foreground uppercase">
                     <th className="px-4 py-3 font-medium">Nom</th>
-                    <th className="px-4 py-3 font-medium">Type</th>
+                    <th className="px-4 py-3 font-medium">Catégorie</th>
                     <th className="px-4 py-3 font-medium">Date</th>
                     <th className="px-4 py-3 font-medium">Auteur</th>
+                    <th className="px-4 py-3 font-medium">Version / commentaire</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -547,22 +591,35 @@ function RequestDetailPage() {
                         <Paperclip className="size-4 text-muted-foreground" />
                         {d.name}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{d.type}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {d.category ? DOCUMENT_CATEGORY_LABEL[d.category] : d.type}
+                      </td>
                       <td className="px-4 py-3 text-muted-foreground">{formatDate(d.date)}</td>
                       <td className="px-4 py-3 text-muted-foreground">{d.author}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {[d.version, d.comment].filter(Boolean).join(" — ") || "—"}
+                      </td>
                     </tr>
                   ))}
                   {request.documents.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                      <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
                         Aucune pièce jointe pour l'instant.
                       </td>
                     </tr>
                   ) : null}
                 </tbody>
               </table>
+              <AddDocumentForm
+                onAdd={async (doc) => {
+                  const res = await addDocument(request.id, doc);
+                  if (res.ok) toast.success("Document ajouté.");
+                  else toast.error(res.error ?? "Ajout refusé.");
+                }}
+              />
             </div>
           </TabsContent>
+
 
           <TabsContent value="historique">
             <div className="rounded-md border border-border bg-card">
