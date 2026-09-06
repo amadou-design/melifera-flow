@@ -678,6 +678,29 @@ function RequestDetailPage() {
         </aside>
       </div>
 
+      {canCancel ? (
+        <section className="mt-6 rounded-md border border-destructive/40 bg-destructive/5 p-5">
+          <h2 className="text-sm font-semibold tracking-wide text-destructive uppercase">
+            Annulation du dossier
+          </h2>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Une requête déjà soumise ne peut pas être supprimée sans trace. L'annulation exige un
+              motif, conserve le dossier et l'inscrit au journal d'audit.
+            </p>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setCancelMotif("");
+                setCancelOpen(true);
+              }}
+            >
+              Annuler la requête
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       {canDelete ? (
         <section className="mt-6 rounded-md border border-destructive/40 bg-destructive/5 p-5">
           <h2 className="text-sm font-semibold tracking-wide text-destructive uppercase">
@@ -685,9 +708,8 @@ function RequestDetailPage() {
           </h2>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
             <p className="max-w-2xl text-sm text-muted-foreground">
-              La suppression retire la requête des tableaux de bord, des listes et de « Mes
-              actions ». Il s'agit d'une suppression logique : le dossier et son journal d'audit
-              restent consultables dans la Corbeille administrateur et peuvent être restaurés.
+              Seul un brouillon peut être supprimé. Il s'agit d'une suppression logique : le dossier
+              et son journal d'audit restent consultables dans la Corbeille administrateur.
             </p>
             <Button
               variant="destructive"
@@ -696,11 +718,52 @@ function RequestDetailPage() {
                 setDeleteOpen(true);
               }}
             >
-              <Trash2 className="size-4" /> Supprimer la requête
+              <Trash2 className="size-4" /> Supprimer le brouillon
             </Button>
           </div>
         </section>
       ) : null}
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Annuler la requête {request.reference} ?</DialogTitle>
+            <DialogDescription>
+              Le dossier reste consultable et l'annulation est inscrite au journal d'audit.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label>Motif d'annulation (obligatoire)</Label>
+            <Textarea
+              className="mt-1.5"
+              rows={3}
+              value={cancelMotif}
+              onChange={(e) => setCancelMotif(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)}>
+              Fermer
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={cancelMotif.trim().length < 5}
+              onClick={async () => {
+                const res = await cancelRequest(request.id, cancelMotif);
+                if (!res.ok) {
+                  toast.error(res.error ?? "Annulation refusée.");
+                  return;
+                }
+                setCancelOpen(false);
+                toast.success(`Requête ${request.reference} annulée.`);
+              }}
+            >
+              Confirmer l'annulation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
