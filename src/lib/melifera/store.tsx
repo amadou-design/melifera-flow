@@ -30,11 +30,16 @@ import {
   canValidateRequest,
 } from "./permissions";
 import {
+  canClose,
+  canMarkPayment,
+  CIRCUITS,
   DEFAULT_SETTINGS,
   emptyProjectSteps,
+  PROJECT_STEP_LABEL,
   suggestCircuit,
   validationRule,
 } from "./procurement";
+
 import {
   ConcurrentDecisionError,
   fetchRequests,
