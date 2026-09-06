@@ -375,7 +375,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: errorMessage(e) };
       }
     },
-    [activeRole, author, applyLocal, reload],
+    [activeRole, currentUser, requests, author, applyLocal, reload],
   );
 
   const assignOwner = useCallback<StoreValue["assignOwner"]>(
