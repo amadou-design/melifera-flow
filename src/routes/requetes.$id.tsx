@@ -379,6 +379,32 @@ function RequestDetailPage() {
               <Button size="sm" onClick={() => setAction("avancer")} disabled={def.next.length === 0}>
                 Passer à l'étape suivante
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!paymentCheck.ok || Boolean(request.paidAt)}
+                title={paymentCheck.ok ? "" : paymentCheck.reason}
+                onClick={async () => {
+                  const res = await markPaid(request.id);
+                  if (res.ok) toast.success("Paiement enregistré.");
+                  else toast.error(res.error ?? "Paiement bloqué.");
+                }}
+              >
+                {request.paidAt ? "Paiement effectué" : "Marquer le paiement effectué"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={request.status === "cloturee"}
+                onClick={async () => {
+                  const res = await closeRequest(request.id, closeJustification);
+                  if (res.ok) toast.success("Dossier clôturé.");
+                  else toast.error(res.error ?? "Clôture bloquée.");
+                }}
+              >
+                Clôturer le dossier
+              </Button>
+
             </div>
           ) : canResubmit ? (
             <Button
