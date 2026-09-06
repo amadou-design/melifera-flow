@@ -285,6 +285,54 @@ function RequestDetailPage() {
 
         </div>
 
+        {/* Encart Parcours achat : circuit, validateurs requis, échéance. */}
+        <div className="grid gap-6 border-t border-border px-5 py-5 lg:grid-cols-4">
+          <div>
+            <p className="text-xs tracking-wide text-muted-foreground uppercase">Circuit</p>
+            {isAdmin ? (
+              <Select
+                value={circuit}
+                onValueChange={async (v) => {
+                  const res = await setCircuit(request.id, v as CircuitId);
+                  if (res.ok) toast.success("Circuit mis à jour.");
+                  else toast.error(res.error ?? "Action refusée.");
+                }}
+              >
+                <SelectTrigger className="mt-1.5">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CIRCUIT_IDS.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {CIRCUITS[c].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="mt-1 text-sm">{CIRCUITS[circuit].label}</p>
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              {request.circuitConfirmedBy
+                ? `Confirmé par ${request.circuitConfirmedBy}`
+                : "Proposition automatique — à confirmer"}
+            </p>
+          </div>
+          <Field
+            label="Validation attendue de"
+            value={requiredValidators.map((v) => VALIDATOR_LABELS[v]).join(" + ")}
+          />
+          <Field
+            label="Jours dans le statut"
+            value={`${ageInStatus(request)} j · ${isOverdue(request) ? "En retard" : "Dans les délais"}`}
+          />
+          <Field
+            label="Catégorie OPEX"
+            value={request.opexCategory || "Non renseignée"}
+          />
+        </div>
+
+
         <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border bg-secondary/50 px-5 py-4">
           <div>
             <p className="text-xs font-semibold tracking-wide text-primary uppercase">
