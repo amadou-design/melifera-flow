@@ -957,6 +957,18 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       decideValidation,
       deleteRequest,
       restoreRequest,
+      settings,
+      updateSettings,
+      cancelRequest,
+      setCircuit,
+      setFinanceReview,
+      updateProjectStep,
+      addDocument,
+      removeDocument,
+      regulariseUrgency,
+      markPaid,
+      closeRequest,
+
     ],
   );
 
