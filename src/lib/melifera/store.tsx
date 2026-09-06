@@ -303,11 +303,17 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
   const decideValidation = useCallback<StoreValue["decideValidation"]>(
     async (id, decision, motif) => {
-      // Contrôle : la validation administrative est réservée aux administrateurs.
-      if (!canValidateAdministrative(activeRole))
+      // Séparation des pouvoirs : pas d'auto-validation de sa propre requête.
+      const target = requests.find((r) => r.id === id);
+      if (target) {
+        const check = canValidateRequest(activeRole, currentUser, target);
+        if (!check.ok) return { ok: false, error: check.reason ?? "Action refusée." };
+      } else if (activeRole !== "admin") {
         return { ok: false, error: "Validation administrative réservée à l'Administrateur." };
+      }
       if (decision !== "valider" && !motif?.trim())
         return { ok: false, error: "Un motif est obligatoire pour cette décision." };
+
       const nowIso = new Date().toISOString();
       try {
         const next = await updateRequest(
