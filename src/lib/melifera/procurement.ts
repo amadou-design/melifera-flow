@@ -279,17 +279,18 @@ export const DOCUMENT_CATEGORY_LABEL: Record<DocumentCategory, string> = Object.
 ) as Record<DocumentCategory, string>;
 
 /** Une urgence est-elle encore à régulariser (documents / validation a posteriori) ? */
-export function urgencyNeedsRegularisation(request: Request, settings: AppSettings): boolean {
+export function urgencyNeedsRegularisation(request: Request): boolean {
   if (!request.urgence?.active) return false;
   return !request.urgence.regularisedAt;
 }
 
 /** Une urgence a-t-elle dépassé le délai de régularisation configuré ? */
 export function urgencyRegularisationOverdue(request: Request, settings: AppSettings): boolean {
-  if (!urgencyNeedsRegularisation(request, settings)) return false;
+  if (!urgencyNeedsRegularisation(request)) return false;
   const start = new Date(request.urgence?.declaredAt ?? request.createdAt).getTime();
   return Date.now() > start + settings.urgencyRegularisationHours * 3_600_000;
 }
+
 
 /** Le paiement est-il autorisé ? (validations obligatoires terminées) */
 export function canMarkPayment(request: Request): { ok: boolean; reason?: string } {
