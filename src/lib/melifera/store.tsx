@@ -159,14 +159,19 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
   const [activeRole, setActiveRoleState] = useState<RoleId | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const mounted = useRef(true);
 
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const rows = await fetchRequests();
+      const [rows, loadedSettings] = await Promise.all([
+        fetchRequests(),
+        fetchSettings().catch(() => DEFAULT_SETTINGS),
+      ]);
       if (!mounted.current) return;
       setRequests(rows);
+      setSettings(loadedSettings);
       setError(null);
     } catch (e) {
       if (!mounted.current) return;
@@ -175,6 +180,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       if (mounted.current) setLoading(false);
     }
   }, []);
+
 
   // Chargement initial + abonnement temps réel : toute soumission ou décision
   // apparaît chez les autres utilisateurs sans rechargement manuel.
