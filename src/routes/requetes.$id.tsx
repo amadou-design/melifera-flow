@@ -127,7 +127,15 @@ function RequestDetailPage() {
     setOpinion,
     deleteRequest,
     decideValidation,
-
+    settings,
+    cancelRequest,
+    setCircuit,
+    setFinanceReview,
+    updateProjectStep,
+    addDocument,
+    regulariseUrgency,
+    markPaid,
+    closeRequest,
     role,
     currentUser,
   } = useMelifera();
@@ -136,6 +144,10 @@ function RequestDetailPage() {
   const [action, setAction] = useState<ActionKind | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelMotif, setCancelMotif] = useState("");
+  const [closeJustification, setCloseJustification] = useState("");
+
 
   if (!request) {
     return (
