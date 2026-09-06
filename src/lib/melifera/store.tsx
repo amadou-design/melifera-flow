@@ -22,11 +22,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { BUSINESS_UNITS, USERS } from "./demo-data";
 import {
   canAssignOwner,
+  canCancelRequest,
   canCreateRequest,
   canDeleteRequest,
   canEditOpinions,
-  canValidateAdministrative,
+  canReviewFinance,
+  canValidateRequest,
 } from "./permissions";
+import {
+  DEFAULT_SETTINGS,
+  emptyProjectSteps,
+  suggestCircuit,
+  validationRule,
+} from "./procurement";
 import {
   ConcurrentDecisionError,
   fetchRequests,
@@ -34,17 +42,24 @@ import {
   nextReference,
   updateRequest,
 } from "./requests-repo";
+import { fetchSettings, saveSettings as persistSettings } from "./settings-repo";
 import type {
+  AppSettings,
   AppUser,
   AuditEntry,
   BusinessUnit,
+  CircuitId,
+  DocumentCategory,
+  FinanceReview,
   OpinionValue,
+  ProjectStep,
   Request,
   RoleId,
   ServiceId,
   StatusId,
 } from "./types";
 import { STATUS_MAP } from "./workflow";
+
 
 export type MutationResult = { ok: boolean; error?: string };
 
