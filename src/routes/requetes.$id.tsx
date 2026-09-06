@@ -404,8 +404,26 @@ function RequestDetailPage() {
               >
                 Clôturer le dossier
               </Button>
-
+              {!closureCheck.ok ? (
+                <div className="w-full">
+                  <Label className="text-xs text-muted-foreground">
+                    Justification de clôture (obligatoire sans pièce de réception)
+                  </Label>
+                  <Input
+                    className="mt-1.5"
+                    value={closeJustification}
+                    onChange={(e) => setCloseJustification(e.target.value)}
+                    placeholder="Motif de clôture sans preuve de réception"
+                  />
+                </div>
+              ) : null}
+              {!paymentCheck.ok ? (
+                <p className="w-full text-xs text-muted-foreground">
+                  Paiement bloqué : {paymentCheck.reason}
+                </p>
+              ) : null}
             </div>
+
           ) : canResubmit ? (
             <Button
               size="sm"
