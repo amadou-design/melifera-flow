@@ -1066,3 +1066,295 @@ function ActionDialog({
     </Dialog>
   );
 }
+
+/** Contrôles Finance structurés : cases à cocher + avis motivé. */
+function FinanceBlock({
+  review,
+  readOnly,
+  onSave,
+}: {
+  review:
+    | {
+        budgetDisponible: boolean;
+        conformiteActivite: boolean;
+        absenceDoublon: boolean;
+        coherencePrix: boolean;
+        engagementsPris: boolean;
+        avis: FinanceOpinionValue;
+        commentaire: string;
+        author?: string | undefined;
+        date?: string | undefined;
+      }
+    | undefined;
+  readOnly: boolean;
+  onSave: (review: {
+    budgetDisponible: boolean;
+    conformiteActivite: boolean;
+    absenceDoublon: boolean;
+    coherencePrix: boolean;
+    engagementsPris: boolean;
+    avis: FinanceOpinionValue;
+    commentaire: string;
+  }) => void;
+}) {
+  const [state, setState] = useState({
+    budgetDisponible: review?.budgetDisponible ?? false,
+    conformiteActivite: review?.conformiteActivite ?? false,
+    absenceDoublon: review?.absenceDoublon ?? false,
+    coherencePrix: review?.coherencePrix ?? false,
+    engagementsPris: review?.engagementsPris ?? false,
+    avis: (review?.avis ?? "en_attente") as FinanceOpinionValue,
+    commentaire: review?.commentaire ?? "",
+  });
+
+  const checks: { key: keyof typeof state; label: string }[] = [
+    { key: "budgetDisponible", label: "Budget / fonds disponible" },
+    { key: "conformiteActivite", label: "Conformité avec l'activité" },
+    { key: "absenceDoublon", label: "Absence de doublon" },
+    { key: "coherencePrix", label: "Cohérence avec les prix du marché" },
+    { key: "engagementsPris", label: "Engagements déjà pris pris en compte" },
+  ];
+
+  const avisLabels: Record<FinanceOpinionValue, string> = {
+    en_attente: "En attente",
+    favorable: "Favorable",
+    favorable_conditions: "Favorable sous conditions",
+    defavorable: "Défavorable",
+  };
+
+  return (
+    <div className="rounded-md border border-border bg-card p-5">
+      <h3 className="text-sm font-semibold">Contrôles Finance</h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {review?.author
+          ? `Dernier avis par ${review.author}${review.date ? ` le ${formatDate(review.date)}` : ""}`
+          : "Aucun avis financier enregistré."}
+      </p>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {checks.map((c) => (
+          <label key={c.key} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              disabled={readOnly}
+              checked={Boolean(state[c.key])}
+              onChange={(e) => setState((s) => ({ ...s, [c.key]: e.target.checked }))}
+              className="size-4"
+            />
+            {c.label}
+          </label>
+        ))}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-[240px_1fr]">
+        <Select
+          value={state.avis}
+          onValueChange={(v) => setState((s) => ({ ...s, avis: v as FinanceOpinionValue }))}
+          disabled={readOnly}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(avisLabels).map(([k, l]) => (
+              <SelectItem key={k} value={k}>
+                {l}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Textarea
+          rows={2}
+          disabled={readOnly}
+          value={state.commentaire}
+          onChange={(e) => setState((s) => ({ ...s, commentaire: e.target.value }))}
+          placeholder="Commentaire (obligatoire si avis défavorable ou conditionnel)"
+        />
+      </div>
+      {readOnly ? (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Consultation seule : les contrôles Finance sont réservés aux administrateurs et
+          validateurs.
+        </p>
+      ) : (
+        <div className="mt-3 flex justify-end">
+          <Button size="sm" variant="outline" onClick={() => onSave(state)}>
+            Enregistrer l'avis financier
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Une étape de la timeline Projet (18 étapes). */
+function ProjectStepRow({
+  index,
+  label,
+  status,
+  owner,
+  targetDate,
+  comment,
+  decision,
+  readOnly,
+  onSave,
+}: {
+  index: number;
+  label: string;
+  status: ProjectStepStatus;
+  owner: string;
+  targetDate: string;
+  comment: string;
+  decision: string;
+  readOnly: boolean;
+  onSave: (patch: {
+    status?: ProjectStepStatus;
+    owner?: string;
+    targetDate?: string | null;
+    comment?: string;
+    decision?: string;
+  }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState({ status, owner, targetDate: targetDate ?? "", comment, decision });
+
+  return (
+    <div className="px-5 py-3">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-3 text-left"
+      >
+        <span className="w-6 text-xs text-muted-foreground">{index}</span>
+        <span className="flex-1 text-sm font-medium">{PROJECT_STEP_LABEL[index] ?? label}</span>
+        <span className="rounded-sm border border-border px-2 py-0.5 text-xs text-muted-foreground">
+          {PROJECT_STEP_STATUS_LABEL[status]}
+        </span>
+      </button>
+      {open ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label className="text-xs text-muted-foreground">Statut</Label>
+            <Select
+              value={state.status}
+              onValueChange={(v) => setState((s) => ({ ...s, status: v as ProjectStepStatus }))}
+              disabled={readOnly}
+            >
+              <SelectTrigger className="mt-1.5">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(PROJECT_STEP_STATUS_LABEL).map(([k, l]) => (
+                  <SelectItem key={k} value={k}>
+                    {l}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Responsable</Label>
+            <Input
+              className="mt-1.5"
+              disabled={readOnly}
+              value={state.owner}
+              onChange={(e) => setState((s) => ({ ...s, owner: e.target.value }))}
+            />
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Date cible</Label>
+            <Input
+              className="mt-1.5"
+              type="date"
+              disabled={readOnly}
+              value={state.targetDate ? state.targetDate.slice(0, 10) : ""}
+              onChange={(e) => setState((s) => ({ ...s, targetDate: e.target.value }))}
+            />
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Décision</Label>
+            <Input
+              className="mt-1.5"
+              disabled={readOnly}
+              value={state.decision}
+              onChange={(e) => setState((s) => ({ ...s, decision: e.target.value }))}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Label className="text-xs text-muted-foreground">Commentaire</Label>
+            <Textarea
+              className="mt-1.5"
+              rows={2}
+              disabled={readOnly}
+              value={state.comment}
+              onChange={(e) => setState((s) => ({ ...s, comment: e.target.value }))}
+            />
+          </div>
+          {!readOnly ? (
+            <div className="sm:col-span-2 flex justify-end">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  onSave({
+                    status: state.status,
+                    owner: state.owner,
+                    targetDate: state.targetDate || null,
+                    comment: state.comment,
+                    decision: state.decision,
+                  })
+                }
+              >
+                Enregistrer l'étape
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Ajout d'une pièce justificative classée par type. */
+function AddDocumentForm({
+  onAdd,
+}: {
+  onAdd: (doc: {
+    name: string;
+    category: DocumentCategory;
+    version?: string;
+    comment?: string;
+  }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<DocumentCategory>("demande");
+  const [version, setVersion] = useState("");
+
+  return (
+    <div className="grid gap-3 border-t border-border p-4 sm:grid-cols-[1fr_200px_140px_auto]">
+      <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du document" />
+      <Select value={category} onValueChange={(v) => setCategory(v as DocumentCategory)}>
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {DOCUMENT_CATEGORIES.map((c) => (
+            <SelectItem key={c.id} value={c.id}>
+              {c.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="Version" />
+      <Button
+        variant="outline"
+        onClick={() => {
+          if (!name.trim()) return;
+          onAdd({ name, category, ...(version ? { version } : {}) });
+          setName("");
+          setVersion("");
+        }}
+      >
+        Ajouter
+      </Button>
+    </div>
+  );
+}
