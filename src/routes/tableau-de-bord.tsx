@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, CircleSlash, FolderCheck, Inbox, UserX } from "lucide-react";
+import { AlertTriangle, CircleSlash, Coins, FolderCheck, Inbox, Siren, UserX } from "lucide-react";
 
 import { AppShell } from "@/components/melifera/AppShell";
 import { RequireRole } from "@/components/melifera/Guard";
@@ -10,6 +10,13 @@ import {
   pendingValidationRequests,
   visibleRequests,
 } from "@/lib/melifera/permissions";
+import {
+  CIRCUITS,
+  CIRCUIT_IDS,
+  formatTierRange,
+  tierForAmount,
+  urgencyRegularisationOverdue,
+} from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
 import type { Request } from "@/lib/melifera/types";
 import {
@@ -18,6 +25,7 @@ import {
   PHASE_IDS,
   STATUS_MAP,
   ageInStatus,
+  formatAmount,
   formatDate,
   formatDateTime,
   isBlocked,
@@ -85,6 +93,8 @@ function DashboardPage() {
     requests: allRequests,
     currentUser,
     role,
+    settings,
+    businessUnits,
     getUser,
     getBusinessUnit,
     loading,
@@ -107,10 +117,51 @@ function DashboardPage() {
     return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
   });
 
+  const urgencesOuvertes = open.filter((r) => r.urgence?.active && !r.urgence.regularisedAt);
+  const urgencesARegulariser = open.filter((r) => urgencyRegularisationOverdue(r, settings));
+  const complements = open.filter((r) => r.status === "complements_demandes");
+  const montantOuvert = open.reduce((s2, r) => s2 + (r.amountTTC ?? 0), 0);
+  const montantApprouve = requests
+    .filter((r) => {
+      if (!r.validatedAt) return false;
+      const d = new Date(r.validatedAt);
+      const n = new Date();
+      return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
+    })
+    .reduce((s2, r) => s2 + (r.amountTTC ?? 0), 0);
+
+  const perCircuit = CIRCUIT_IDS.map((c) => ({
+    id: c,
+    label: CIRCUITS[c].label,
+    count: open.filter((r) => (r.circuit ?? "achat_courant") === c).length,
+  }));
+  const perBU = businessUnits.map((b) => ({
+    id: b.id,
+    label: `${b.code} — ${b.name}`,
+    count: open.filter((r) => r.businessUnitId === b.id).length,
+  }));
+  const perTier = settings.tiers.map((t) => ({
+    id: t.id,
+    label: formatTierRange(t),
+    count: open.filter((r) => tierForAmount(settings, r.amountTTC)?.id === t.id).length,
+  }));
+
   const priority = [...open]
-    .filter((r) => isOverdue(r) || isBlocked(r) || !r.ownerId)
-    .sort((a, b) => ageInStatus(b) - ageInStatus(a))
-    .slice(0, 6);
+    .filter(
+      (r) =>
+        isOverdue(r) ||
+        isBlocked(r) ||
+        !r.ownerId ||
+        (r.urgence?.active && !r.urgence.regularisedAt),
+    )
+    .sort((a, b) => {
+      const rank = (r: Request) =>
+        (urgencyRegularisationOverdue(r, settings) ? 1000 : 0) +
+        (isOverdue(r) ? 500 : 0) +
+        ageInStatus(r);
+      return rank(b) - rank(a);
+    })
+    .slice(0, 8);
 
   const perPhase = PHASE_IDS.map((p) => {
     const items = open.filter((r) => STATUS_MAP[r.status].phase === p);
@@ -190,6 +241,31 @@ function DashboardPage() {
           hint={currentUser?.jobTitle}
         />
         <Metric label="Clôturé ce mois" value={closedThisMonth.length} icon={FolderCheck} tone="success" />
+      </section>
+
+      <section className="mt-4 grid grid-cols-1 divide-y divide-border rounded-md border border-border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5">
+        <Metric label="En attente de validation" value={pendingValidation.length} icon={Inbox} />
+        <Metric label="Urgences ouvertes" value={urgencesOuvertes.length} icon={Siren} tone="warn" />
+        <Metric
+          label="Urgences à régulariser"
+          value={urgencesARegulariser.length}
+          icon={Siren}
+          tone="danger"
+          hint={`Au-delà de ${settings.urgencyRegularisationHours} h`}
+        />
+        <Metric label="Compléments demandés" value={complements.length} icon={CircleSlash} tone="warn" />
+        <Metric
+          label="Montant ouvert"
+          value={formatAmount(montantOuvert, "FCFA")}
+          icon={Coins}
+          hint={`Approuvé ce mois : ${formatAmount(montantApprouve, "FCFA")}`}
+        />
+      </section>
+
+      <section className="mt-6 grid gap-6 lg:grid-cols-3">
+        <Breakdown title="Répartition par circuit" items={perCircuit} />
+        <Breakdown title="Répartition par BU" items={perBU} />
+        <Breakdown title="Répartition par tranche de montant" items={perTier} />
       </section>
 
       {unassigned.length > 0 ? (
@@ -324,5 +400,34 @@ function PriorityRow({ request, ownerName }: { request: Request; ownerName: stri
         </p>
       </div>
     </li>
+  );
+}
+
+/** Petit tableau de répartition (circuit, BU, tranche de montant). */
+function Breakdown({
+  title,
+  items,
+}: {
+  title: string;
+  items: { id: string; label: string; count: number }[];
+}) {
+  const total = items.reduce((s, i) => s + i.count, 0);
+  return (
+    <div className="rounded-md border border-border bg-card">
+      <header className="border-b border-border px-5 py-4">
+        <h2 className="text-sm font-semibold tracking-wide uppercase">{title}</h2>
+      </header>
+      <ul className="divide-y divide-border">
+        {items.map((i) => (
+          <li key={i.id} className="flex items-center justify-between px-5 py-2.5 text-sm">
+            <span className="text-muted-foreground">{i.label}</span>
+            <span className="font-medium">{i.count}</span>
+          </li>
+        ))}
+        {total === 0 ? (
+          <li className="px-5 py-6 text-sm text-muted-foreground">Aucune requête ouverte.</li>
+        ) : null}
+      </ul>
+    </div>
   );
 }
