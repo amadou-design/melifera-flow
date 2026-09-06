@@ -500,6 +500,28 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
           ],
           ...draft,
         } as Request;
+
+        // Circuit, validateurs requis et échéance dérivés de la matrice de montants.
+        const circuit: CircuitId =
+          request.circuit ??
+          suggestCircuit({
+            urgence: request.urgence?.active ?? false,
+            opexCategory: request.opexCategory,
+            category: request.category,
+            amount: request.amountTTC ?? request.amountHT ?? null,
+            settings,
+          });
+        const rule = validationRule(settings, { ...request, circuit });
+        request.circuit = circuit;
+        request.requiredValidators = rule.validators;
+        request.dueDate = new Date(Date.now() + rule.targetDays * 86_400_000).toISOString();
+        if (circuit === "projet" && !request.projectSteps) {
+          request.projectSteps = emptyProjectSteps();
+        }
+        if (request.urgence?.active && !request.urgence.declaredAt) {
+          request.urgence = { ...request.urgence, declaredAt: nowIso, regularisedAt: null };
+        }
+
         const created = await insertRequest(request);
         applyLocal(created);
         return created;
@@ -507,8 +529,9 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         return null;
       }
     },
-    [currentUser, activeRole, author, applyLocal],
+    [currentUser, activeRole, author, applyLocal, settings],
   );
+
 
   const deleteRequest = useCallback<StoreValue["deleteRequest"]>(
     async (id, motif) => {
