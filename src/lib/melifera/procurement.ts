@@ -82,8 +82,9 @@ export const DEFAULT_TIERS: AmountTier[] = [
   { id: "t1", min: 0, max: 500_000, validators: ["BU", "RAF"], targetDays: 2 },
   { id: "t2", min: 500_001, max: 1_000_000, validators: ["BU", "RAF"], targetDays: 3 },
   { id: "t3", min: 1_000_001, max: 5_000_000, validators: ["DG", "RAF"], targetDays: 30 },
-  { id: "t4", min: 5_000_001, max: 20_000_000, validators: ["DG", "PRESIDENT"], targetDays: 45 },
-  { id: "t5", min: 20_000_001, max: null, validators: ["DG", "PRESIDENT"], targetDays: 60 },
+  { id: "t4", min: 5_000_001, max: 19_999_999, validators: ["DG", "PRESIDENT"], targetDays: 45 },
+  { id: "t5", min: 20_000_000, max: null, validators: ["DG", "PRESIDENT"], targetDays: 60 },
+
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
