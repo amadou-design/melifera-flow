@@ -187,10 +187,36 @@ export interface Request {
   /** Suppression logique : la requête est conservée mais masquée partout. */
   deletedAt?: string | undefined;
   deletedBy?: string | undefined;
+
+  /* --- Dispositif achats / OPEX / projets --- */
+  /** Circuit de traitement (proposé automatiquement, confirmable par l'admin). */
+  circuit?: CircuitId | undefined;
+  circuitConfirmedBy?: string | null | undefined;
+  /** Catégorie OPEX (aliments bétail, carburant, …). */
+  opexCategory?: string | undefined;
+  natureBesoin?: string | undefined;
+  unitPrice?: number | null | undefined;
+  supplier?: string | undefined;
+  costCenter?: string | undefined;
+  livestock?: LivestockDetails | undefined;
+  urgence?: UrgencyDetails | undefined;
+  finance?: FinanceReview | undefined;
+  projectSteps?: ProjectStep[] | undefined;
+  /** Validateurs requis calculés par la matrice de montants. */
+  requiredValidators?: ValidatorRole[] | undefined;
+  /** Annulation d'une requête déjà soumise (jamais de suppression silencieuse). */
+  cancelledAt?: string | null | undefined;
+  cancelledBy?: string | null | undefined;
+  cancelMotif?: string | undefined;
+  /** Justification de clôture lorsqu'aucune pièce de réception n'existe. */
+  closureJustification?: string | undefined;
+  paidAt?: string | null | undefined;
+
   documents: RequestDocument[];
   opinions: ServiceOpinion[];
   audit: AuditEntry[];
 }
+
 
 /* ------------------------------------------------------------------ */
 /* Dispositif achats / OPEX / projets                                  */
