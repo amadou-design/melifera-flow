@@ -565,7 +565,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: errorMessage(e) };
       }
     },
-    [activeRole, author, applyLocal],
+    [activeRole, requests, author, applyLocal],
+
   );
 
   const restoreRequest = useCallback<StoreValue["restoreRequest"]>(
