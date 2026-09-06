@@ -45,8 +45,33 @@ export const canAssignOwner = (role: RoleId | null) => role === "admin";
 export const canCreateRequest = (role: RoleId | null) => role === "demandeur";
 /** Validation administrative (file commune) : Administrateur uniquement. */
 export const canValidateAdministrative = (role: RoleId | null) => role === "admin";
+/**
+ * Séparation des pouvoirs : un Responsable de BU ne peut pas porter la
+ * dernière autorisation financière de sa propre requête, même s'il cumule
+ * le rôle Administrateur.
+ */
+export function canValidateRequest(
+  role: RoleId | null,
+  user: AppUser | null,
+  request: Request,
+): { ok: boolean; reason?: string } {
+  if (!canValidateAdministrative(role))
+    return { ok: false, reason: "Validation réservée à l'Administrateur." };
+  if (user && (request.requesterId === user.id || request.requester === user.name))
+    return {
+      ok: false,
+      reason: "Vous ne pouvez pas valider votre propre requête — un autre administrateur doit décider.",
+    };
+  return { ok: true };
+}
+/** Contrôles Finance : Administrateur ou Validateur. */
+export const canReviewFinance = (role: RoleId | null) =>
+  role === "admin" || role === "validateur";
+/** Annulation d'une requête déjà soumise (motif obligatoire). */
+export const canCancelRequest = (role: RoleId | null) => role === "admin";
 /** Suppression logique et restauration : Administrateur uniquement. */
 export const canDeleteRequest = (role: RoleId | null) => role === "admin";
+
 
 /** File commune « À valider » — identique pour tous les administrateurs. */
 export function pendingValidationRequests(requests: Request[]): Request[] {

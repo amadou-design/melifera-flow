@@ -84,13 +84,32 @@ export interface AppUser {
   service?: ServiceId | undefined;
 }
 
+export type DocumentCategory =
+  | "demande"
+  | "devis"
+  | "budget"
+  | "technique"
+  | "dao"
+  | "offres"
+  | "evaluation"
+  | "contrat"
+  | "execution"
+  | "reception"
+  | "paiement"
+  | "urgence"
+  | "autres";
+
 export interface RequestDocument {
   id: string;
   name: string;
   type: string;
   date: string;
   author: string;
+  category?: DocumentCategory | undefined;
+  version?: string | undefined;
+  comment?: string | undefined;
 }
+
 
 export type OpinionValue = "favorable" | "favorable_reserves" | "defavorable" | "en_attente";
 
@@ -168,7 +187,126 @@ export interface Request {
   /** Suppression logique : la requête est conservée mais masquée partout. */
   deletedAt?: string | undefined;
   deletedBy?: string | undefined;
+
+  /* --- Dispositif achats / OPEX / projets --- */
+  /** Circuit de traitement (proposé automatiquement, confirmable par l'admin). */
+  circuit?: CircuitId | undefined;
+  circuitConfirmedBy?: string | null | undefined;
+  /** Catégorie OPEX (aliments bétail, carburant, …). */
+  opexCategory?: string | undefined;
+  natureBesoin?: string | undefined;
+  unitPrice?: number | null | undefined;
+  supplier?: string | undefined;
+  costCenter?: string | undefined;
+  livestock?: LivestockDetails | undefined;
+  urgence?: UrgencyDetails | undefined;
+  finance?: FinanceReview | undefined;
+  projectSteps?: ProjectStep[] | undefined;
+  /** Validateurs requis calculés par la matrice de montants. */
+  requiredValidators?: ValidatorRole[] | undefined;
+  /** Annulation d'une requête déjà soumise (jamais de suppression silencieuse). */
+  cancelledAt?: string | null | undefined;
+  cancelledBy?: string | null | undefined;
+  cancelMotif?: string | undefined;
+  /** Justification de clôture lorsqu'aucune pièce de réception n'existe. */
+  closureJustification?: string | undefined;
+  paidAt?: string | null | undefined;
+
   documents: RequestDocument[];
   opinions: ServiceOpinion[];
   audit: AuditEntry[];
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Dispositif achats / OPEX / projets                                  */
+/* ------------------------------------------------------------------ */
+
+/** Circuit de traitement d'une requête. */
+export type CircuitId = "opex" | "achat_courant" | "projet" | "urgence";
+
+/** Autorités de validation utilisées par la matrice de montants. */
+export type ValidatorRole = "BU" | "RAF" | "DG" | "PRESIDENT";
+
+export interface AmountTier {
+  id: string;
+  min: number;
+  /** null = pas de plafond. */
+  max: number | null;
+  validators: ValidatorRole[];
+  /** Délai indicatif en jours. */
+  targetDays: number;
+}
+
+export interface AppSettings {
+  tiers: AmountTier[];
+  urgencyValidators: ValidatorRole[];
+  urgencyTargetDays: number;
+  /** Délai de régularisation documentaire d'une urgence, en heures. */
+  urgencyRegularisationHours: number;
+  opexCategories: string[];
+  /** Montant à partir duquel le circuit Projet est proposé. */
+  projectThreshold: number;
+}
+
+export type FinanceOpinionValue =
+  | "favorable"
+  | "favorable_conditions"
+  | "defavorable"
+  | "en_attente";
+
+/** Contrôles Finance structurés (cases à cocher + avis motivé). */
+export interface FinanceReview {
+  budgetDisponible: boolean;
+  conformiteActivite: boolean;
+  absenceDoublon: boolean;
+  coherencePrix: boolean;
+  engagementsPris: boolean;
+  avis: FinanceOpinionValue;
+  commentaire: string;
+  author?: string | undefined;
+  date?: string | undefined;
+}
+
+/** Champs spécifiques à un achat de bétail. */
+export interface LivestockDetails {
+  animalCount: string;
+  weight: string;
+  healthStatus: string;
+  pricePerHead: string;
+  pricePerKg: string;
+  origin: string;
+  sanitaryDocuments: string;
+}
+
+/** Urgence / dérogation. */
+export interface UrgencyDetails {
+  active: boolean;
+  motif: string;
+  risque: string;
+  justificatif: string;
+  autorite: string;
+  declaredAt?: string | undefined;
+  /** Date de régularisation documentaire (validation a posteriori). */
+  regularisedAt?: string | null | undefined;
+  regularisedBy?: string | null | undefined;
+}
+
+export type ProjectStepStatus = "a_venir" | "en_cours" | "termine" | "rejete" | "retourne";
+
+export interface ProjectStepHistoryEntry {
+  date: string;
+  author: string;
+  action: string;
+}
+
+export interface ProjectStep {
+  key: number;
+  owner: string;
+  startDate: string | null;
+  targetDate: string | null;
+  status: ProjectStepStatus;
+  comment: string;
+  decision: string;
+  history: ProjectStepHistoryEntry[];
 }

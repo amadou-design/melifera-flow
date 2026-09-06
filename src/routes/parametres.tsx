@@ -1,10 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { toast } from "sonner";
 
 import { AppShell } from "@/components/melifera/AppShell";
 import { RequireRole } from "@/components/melifera/Guard";
 import { PhaseTag } from "@/components/melifera/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { CIRCUITS, CIRCUIT_IDS, formatTierRange, VALIDATOR_LABELS } from "@/lib/melifera/procurement";
+import { canAdminister } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
-import type { RoleId } from "@/lib/melifera/types";
+import type { AppSettings, RoleId } from "@/lib/melifera/types";
 import { SERVICES, STATUSES } from "@/lib/melifera/workflow";
 
 export const Route = createFileRoute("/parametres")({
@@ -37,7 +45,23 @@ const ROLE_LABEL: Record<RoleId, string> = {
 };
 
 function SettingsPage() {
-  const { businessUnits, users, getBusinessUnit } = useMelifera();
+  const { businessUnits, users, role, settings, updateSettings, getBusinessUnit } = useMelifera();
+  const isAdmin = canAdminister(role);
+  const [draft, setDraft] = useState<AppSettings>(settings);
+  const [dirty, setDirty] = useState(false);
+
+  const patch = (next: Partial<AppSettings>) => {
+    setDraft((d) => ({ ...d, ...next }));
+    setDirty(true);
+  };
+
+  const save = async () => {
+    const res = await updateSettings(draft);
+    if (res.ok) {
+      setDirty(false);
+      toast.success("Politique d'achat enregistrée.");
+    } else toast.error(res.error ?? "Enregistrement refusé.");
+  };
 
   return (
     <AppShell
@@ -93,6 +117,164 @@ function SettingsPage() {
               ))}
             </tbody>
           </table>
+        </Panel>
+      </div>
+
+
+      <div className="mt-6">
+        <Panel title="Politique d'achat — matrice montant / validation / délai">
+          <div className="px-5 py-3 text-xs text-muted-foreground">
+            Règle opérationnelle de départ, à arbitrer par la Direction. Les seuils pilotent
+            automatiquement le circuit, les validateurs requis, l'échéance cible et les alertes.
+          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">
+                <th className="px-5 py-3 font-medium">Tranche</th>
+                <th className="px-5 py-3 font-medium">Minimum</th>
+                <th className="px-5 py-3 font-medium">Maximum</th>
+                <th className="px-5 py-3 font-medium">Validateurs</th>
+                <th className="px-5 py-3 font-medium">Délai cible (j)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {draft.tiers.map((t, i) => (
+                <tr key={t.id}>
+                  <td className="px-5 py-3 text-muted-foreground">{formatTierRange(t)}</td>
+                  <td className="px-5 py-3">
+                    <Input
+                      inputMode="numeric"
+                      disabled={!isAdmin}
+                      value={String(t.min)}
+                      onChange={(e) => {
+                        const tiers = [...draft.tiers];
+                        tiers[i] = { ...t, min: Number(e.target.value.replace(/\D/g, "") || 0) };
+                        patch({ tiers });
+                      }}
+                    />
+                  </td>
+                  <td className="px-5 py-3">
+                    <Input
+                      inputMode="numeric"
+                      disabled={!isAdmin}
+                      placeholder="Sans plafond"
+                      value={t.max === null ? "" : String(t.max)}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/\D/g, "");
+                        const tiers = [...draft.tiers];
+                        tiers[i] = { ...t, max: raw ? Number(raw) : null };
+                        patch({ tiers });
+                      }}
+                    />
+                  </td>
+                  <td className="px-5 py-3 text-muted-foreground">
+                    {t.validators.map((v) => VALIDATOR_LABELS[v]).join(" + ")}
+                  </td>
+                  <td className="px-5 py-3">
+                    <Input
+                      inputMode="numeric"
+                      disabled={!isAdmin}
+                      value={String(t.targetDays)}
+                      onChange={(e) => {
+                        const tiers = [...draft.tiers];
+                        tiers[i] = { ...t, targetDays: Number(e.target.value.replace(/\D/g, "") || 0) };
+                        patch({ tiers });
+                      }}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="grid gap-4 border-t border-border px-5 py-4 sm:grid-cols-3">
+            <div>
+              <Label className="text-xs text-muted-foreground">
+                Délai de régularisation d'une urgence (heures)
+              </Label>
+              <Input
+                className="mt-1.5"
+                inputMode="numeric"
+                disabled={!isAdmin}
+                value={String(draft.urgencyRegularisationHours)}
+                onChange={(e) =>
+                  patch({
+                    urgencyRegularisationHours: Number(e.target.value.replace(/\D/g, "") || 0),
+                  })
+                }
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Délai cible urgence (jours)</Label>
+              <Input
+                className="mt-1.5"
+                inputMode="numeric"
+                disabled={!isAdmin}
+                value={String(draft.urgencyTargetDays)}
+                onChange={(e) =>
+                  patch({ urgencyTargetDays: Number(e.target.value.replace(/\D/g, "") || 0) })
+                }
+              />
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">
+                Seuil de bascule circuit Projet (FCFA)
+              </Label>
+              <Input
+                className="mt-1.5"
+                inputMode="numeric"
+                disabled={!isAdmin}
+                value={String(draft.projectThreshold)}
+                onChange={(e) =>
+                  patch({ projectThreshold: Number(e.target.value.replace(/\D/g, "") || 0) })
+                }
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <Label className="text-xs text-muted-foreground">
+                Catégories OPEX (une par ligne)
+              </Label>
+              <Textarea
+                className="mt-1.5"
+                rows={5}
+                disabled={!isAdmin}
+                value={draft.opexCategories.join("\n")}
+                onChange={(e) =>
+                  patch({
+                    opexCategories: e.target.value
+                      .split("\n")
+                      .map((v) => v.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          {isAdmin ? (
+            <div className="flex justify-end border-t border-border px-5 py-4">
+              <Button onClick={save} disabled={!dirty}>
+                Enregistrer la politique d'achat
+              </Button>
+            </div>
+          ) : (
+            <p className="border-t border-border px-5 py-4 text-xs text-muted-foreground">
+              Consultation seule : seuls les administrateurs modifient la politique d'achat.
+            </p>
+          )}
+        </Panel>
+      </div>
+
+      <div className="mt-6">
+        <Panel title="Circuits de traitement">
+          <ul className="divide-y divide-border">
+            {CIRCUIT_IDS.map((c) => (
+              <li key={c} className="px-5 py-3">
+                <p className="text-sm font-medium">{CIRCUITS[c].label}</p>
+                <p className="text-xs text-muted-foreground">{CIRCUITS[c].description}</p>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </div>
 
