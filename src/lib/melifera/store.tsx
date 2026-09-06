@@ -106,11 +106,41 @@ interface StoreValue {
     decision: "valider" | "complement" | "rejeter",
     motif?: string,
   ) => Promise<MutationResult>;
-  /** Suppression logique (Administrateur uniquement). */
+  /** Suppression définitive réservée aux brouillons (Administrateur). */
   deleteRequest: (id: string, motif?: string) => Promise<MutationResult>;
   /** Restauration depuis la Corbeille (Administrateur uniquement). */
   restoreRequest: (id: string) => Promise<MutationResult>;
+
+  /* --- Dispositif achats / OPEX / projets --- */
+  /** Réglages partagés (matrice de montants, délais, catégories OPEX). */
+  settings: AppSettings;
+  updateSettings: (next: AppSettings) => Promise<MutationResult>;
+  /** Annulation tracée d'une requête déjà soumise — motif obligatoire. */
+  cancelRequest: (id: string, motif: string) => Promise<MutationResult>;
+  /** Confirmation / correction du circuit par un Administrateur. */
+  setCircuit: (id: string, circuit: CircuitId) => Promise<MutationResult>;
+  /** Contrôles Finance structurés. */
+  setFinanceReview: (id: string, review: Omit<FinanceReview, "author" | "date">) => Promise<MutationResult>;
+  /** Mise à jour d'une étape de la timeline Projet (18 étapes). */
+  updateProjectStep: (
+    id: string,
+    stepKey: number,
+    patch: Partial<Omit<ProjectStep, "key" | "history">>,
+  ) => Promise<MutationResult>;
+  /** Ajout d'une pièce justificative classée. */
+  addDocument: (
+    id: string,
+    doc: { name: string; category: DocumentCategory; version?: string; comment?: string },
+  ) => Promise<MutationResult>;
+  removeDocument: (id: string, documentId: string) => Promise<MutationResult>;
+  /** Validation a posteriori d'une urgence (régularisation documentaire). */
+  regulariseUrgency: (id: string, commentaire?: string) => Promise<MutationResult>;
+  /** Marque le paiement comme effectué si les validations sont terminées. */
+  markPaid: (id: string) => Promise<MutationResult>;
+  /** Clôture du dossier : exige une preuve de réception ou une justification. */
+  closeRequest: (id: string, justification?: string) => Promise<MutationResult>;
 }
+
 
 const SESSION_KEY = "melifera.demo.user";
 const SESSION_ROLE_KEY = "melifera.demo.role";
