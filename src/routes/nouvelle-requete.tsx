@@ -300,6 +300,76 @@ function NewRequestPage() {
         ) : null}
 
         {step === 1 ? (
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="md:col-span-2 rounded-sm border border-primary/30 bg-secondary/50 px-4 py-3 text-sm">
+              <p>
+                Circuit proposé automatiquement :{" "}
+                <strong>{CIRCUITS[suggested].label}</strong>
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {CIRCUITS[circuit].description} — Validation attendue de :{" "}
+                {rule.validators.map((v) => VALIDATOR_LABELS[v]).join(" + ")} · délai indicatif{" "}
+                {rule.targetDays} jour(s). Le circuit reste confirmable par un Administrateur.
+              </p>
+            </div>
+            <FieldSelect
+              label="Circuit (corriger si nécessaire)"
+              value={form.circuitOverride || suggested}
+              onChange={(v) => set("circuitOverride", v)}
+              options={CIRCUIT_IDS.map((c) => ({ value: c, label: CIRCUITS[c].label }))}
+            />
+            <FieldSelect
+              label="Catégorie OPEX"
+              value={form.opexCategory}
+              onChange={(v) => set("opexCategory", v)}
+              placeholder="Choisir une catégorie"
+              options={settings.opexCategories.map((c) => ({ value: c, label: c }))}
+            />
+            <FieldText label="Nature du besoin" value={form.natureBesoin} onChange={(v) => set("natureBesoin", v)} className="md:col-span-2" />
+            <FieldText label="Prix unitaire estimatif (FCFA)" value={form.unitPrice} onChange={(v) => set("unitPrice", v.replace(/\D/g, ""))} />
+            <FieldText label="Fournisseur proposé (si connu)" value={form.supplier} onChange={(v) => set("supplier", v)} />
+            <FieldText label="Centre de coût" value={form.costCenter} onChange={(v) => set("costCenter", v)} />
+
+            {isLivestock ? (
+              <div className="md:col-span-2 grid gap-5 rounded-sm border border-border p-4 md:grid-cols-2">
+                <p className="md:col-span-2 text-sm font-medium">Achat d'animaux</p>
+                <FieldText label="Nombre d'animaux" value={form.animalCount} onChange={(v) => set("animalCount", v)} />
+                <FieldText label="Poids estimé / réel" value={form.weight} onChange={(v) => set("weight", v)} />
+                <FieldText label="État sanitaire" value={form.healthStatus} onChange={(v) => set("healthStatus", v)} />
+                <FieldText label="Prix par tête" value={form.pricePerHead} onChange={(v) => set("pricePerHead", v)} />
+                <FieldText label="Prix au kg" value={form.pricePerKg} onChange={(v) => set("pricePerKg", v)} />
+                <FieldText label="Origine" value={form.origin} onChange={(v) => set("origin", v)} />
+                <FieldText label="Documents sanitaires" value={form.sanitaryDocuments} onChange={(v) => set("sanitaryDocuments", v)} className="md:col-span-2" />
+              </div>
+            ) : null}
+
+            <div className="md:col-span-2 rounded-sm border border-border p-4">
+              <label className="flex items-center gap-3 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={form.urgenceActive}
+                  onChange={(e) => set("urgenceActive", e.target.checked)}
+                  className="size-4 accent-[color:var(--primary)]"
+                />
+                Urgence / Dérogation (accident, grosse panne, risque immédiat)
+              </label>
+              {form.urgenceActive ? (
+                <div className="mt-4 grid gap-5 md:grid-cols-2">
+                  <FieldArea label="Motif de l'urgence" value={form.urgenceMotif} onChange={(v) => set("urgenceMotif", v)} />
+                  <FieldArea label="Risque si non traité" value={form.urgenceRisque} onChange={(v) => set("urgenceRisque", v)} />
+                  <FieldText label="Justificatif (référence de la pièce)" value={form.urgenceJustificatif} onChange={(v) => set("urgenceJustificatif", v)} />
+                  <FieldText label="Autorité ayant autorisé" value={form.urgenceAutorite} onChange={(v) => set("urgenceAutorite", v)} />
+                  <p className="md:col-span-2 text-xs text-muted-foreground">
+                    Circuit express {rule.validators.map((v) => VALIDATOR_LABELS[v]).join(" + ")} —
+                    régularisation documentaire attendue sous {settings.urgencyRegularisationHours} h.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {step === 2 ? (
           <div className="grid gap-5">
             <FieldArea label="Contexte" value={form.context} onChange={(v) => set("context", v)} />
             <FieldArea label="Objectif" value={form.objective} onChange={(v) => set("objective", v)} />
@@ -308,22 +378,26 @@ function NewRequestPage() {
           </div>
         ) : null}
 
-        {step === 2 ? (
+        {step === 3 ? (
           <div className="grid gap-5 md:grid-cols-2">
             <FieldArea label="Spécifications / caractéristiques" value={form.specifications} onChange={(v) => set("specifications", v)} className="md:col-span-2" />
             <FieldText label="Quantité" value={form.quantity} onChange={(v) => set("quantity", v)} />
             <FieldText label="Lieu" value={form.location} onChange={(v) => set("location", v)} />
-            <FieldText label="Délai souhaité" type="date" value={form.desiredDeadline.slice(0, 10)} onChange={(v) => set("desiredDeadline", v ? new Date(v).toISOString() : "")} />
+            <FieldText label="Date souhaitée" type="date" value={form.desiredDeadline.slice(0, 10)} onChange={(v) => set("desiredDeadline", v ? new Date(v).toISOString() : "")} />
             <FieldArea label="Risques identifiés" value={form.risks} onChange={(v) => set("risks", v)} className="md:col-span-2" />
           </div>
         ) : null}
 
-        {step === 3 ? (
+        {step === 4 ? (
           <div className="grid gap-5 md:grid-cols-2">
             <FieldText label="Montant HT" value={form.amountHT} onChange={(v) => set("amountHT", v.replace(/\D/g, ""))} />
             <FieldText label="Taux de TVA (%)" value={form.vatRate} onChange={(v) => set("vatRate", v.replace(/\D/g, ""))} />
             <div className="md:col-span-2 rounded-sm border border-border bg-secondary/50 px-4 py-3 text-sm">
               Montant TTC calculé : <strong>{ttc === null ? "Donnée manquante" : formatAmount(ttc)}</strong>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Validation requise : {rule.validators.map((v) => VALIDATOR_LABELS[v]).join(" + ")} ·
+                délai indicatif {rule.targetDays} jour(s).
+              </p>
             </div>
             <FieldText label="Ligne budgétaire" value={form.budgetLine} onChange={(v) => set("budgetLine", v)} />
             <FieldText label="Source de financement" value={form.fundingSource} onChange={(v) => set("fundingSource", v)} />
@@ -340,28 +414,40 @@ function NewRequestPage() {
           </div>
         ) : null}
 
-        {step === 4 ? (
+        {step === 5 ? (
           <div>
             <p className="text-sm text-muted-foreground">
-              Les pièces PDF sont des justificatifs attachés à la requête. Dans cette
+              Les pièces justificatives sont classées par type. Dans cet environnement de
               démonstration, l'ajout est simulé.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              {["Note de besoin.pdf", "Devis fournisseur.pdf", "Fiche technique.pdf"].map((f) => (
+              {(
+                [
+                  { name: "Note de besoin.pdf", category: "demande" },
+                  { name: "Devis fournisseur.pdf", category: "devis" },
+                  { name: "Fiche technique.pdf", category: "technique" },
+                  { name: "Justificatif urgence.pdf", category: "urgence" },
+                ] as { name: string; category: DocumentCategory }[]
+              ).map((f) => (
                 <Button
-                  key={f}
+                  key={f.name}
                   variant="outline"
                   size="sm"
-                  onClick={() => setFiles((prev) => (prev.includes(f) ? prev : [...prev, f]))}
+                  onClick={() =>
+                    setFiles((prev) => (prev.some((p) => p.name === f.name) ? prev : [...prev, f]))
+                  }
                 >
-                  <Paperclip className="size-4" /> Joindre {f}
+                  <Paperclip className="size-4" /> Joindre {f.name}
                 </Button>
               ))}
             </div>
             <ul className="mt-4 space-y-2 text-sm">
               {files.map((f) => (
-                <li key={f} className="flex items-center gap-2 rounded-sm border border-border px-3 py-2">
-                  <Paperclip className="size-4 text-muted-foreground" /> {f}
+                <li key={f.name} className="flex items-center gap-2 rounded-sm border border-border px-3 py-2">
+                  <Paperclip className="size-4 text-muted-foreground" /> {f.name}
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {DOCUMENT_CATEGORY_LABEL[f.category]}
+                  </span>
                 </li>
               ))}
               {files.length === 0 ? (
@@ -371,21 +457,32 @@ function NewRequestPage() {
           </div>
         ) : null}
 
-        {step === 5 ? (
+        {step === 6 ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Recap label="Objet" value={form.subject || "—"} className="sm:col-span-2" />
             <Recap label="Business Unit" value={businessUnits.find((b) => b.id === form.businessUnitId)?.name ?? "—"} />
-            <Recap label="Catégorie" value={form.category} />
-            <Recap label="Urgence" value={URGENCY_LABELS[form.urgency]} />
+            <Recap label="Circuit" value={CIRCUITS[circuit].label} />
+            <Recap label="Catégorie OPEX" value={form.opexCategory || "Non renseignée"} />
+            <Recap label="Urgence / dérogation" value={form.urgenceActive ? "Oui" : "Non"} />
             <Recap label="Montant TTC" value={ttc === null ? "Donnée manquante" : formatAmount(ttc)} />
+            <Recap
+              label="Validation attendue de"
+              value={rule.validators.map((v) => VALIDATOR_LABELS[v]).join(" + ")}
+            />
+            <Recap label="Délai indicatif" value={`${rule.targetDays} jour(s)`} />
             <Recap label="Ligne budgétaire" value={form.budgetLine || "Non renseignée"} />
-            <Recap label="Pièces jointes" value={files.length ? files.join(", ") : "Aucune"} className="sm:col-span-2" />
+            <Recap
+              label="Pièces jointes"
+              value={files.length ? files.map((f) => f.name).join(", ") : "Aucune"}
+              className="sm:col-span-2"
+            />
             <p className="sm:col-span-2 text-xs text-muted-foreground">
-              À la soumission, la requête prend le statut « Soumise » et une entrée est ajoutée au
-              journal d'audit.
+              À la soumission, la requête prend le statut « Soumise », devient visible par tous les
+              administrateurs et une entrée est ajoutée au journal d'audit.
             </p>
           </div>
         ) : null}
+
 
         <div className="mt-8 flex justify-between border-t border-border pt-5">
           <Button variant="outline" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>
