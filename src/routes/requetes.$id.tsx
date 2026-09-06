@@ -38,13 +38,37 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   canAdminister,
+  canCancelRequest,
   canDeleteRequest,
   canEditOpinions,
+  canReviewFinance,
   canViewRequest,
   homePathForRole,
 } from "@/lib/melifera/permissions";
+import {
+  canClose,
+  canMarkPayment,
+  CIRCUIT_IDS,
+  CIRCUITS,
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_CATEGORY_LABEL,
+  PROJECT_STEP_LABEL,
+  PROJECT_STEP_STATUS_LABEL,
+  PROJECT_STEPS,
+  urgencyRegularisationOverdue,
+  VALIDATOR_LABELS,
+  validationRule,
+} from "@/lib/melifera/procurement";
 import { useMelifera } from "@/lib/melifera/store";
-import type { OpinionValue, ServiceId, StatusId } from "@/lib/melifera/types";
+import type {
+  CircuitId,
+  DocumentCategory,
+  FinanceOpinionValue,
+  OpinionValue,
+  ProjectStepStatus,
+  ServiceId,
+  StatusId,
+} from "@/lib/melifera/types";
 import {
   OPINION_LABELS,
   PHASES,
@@ -57,6 +81,7 @@ import {
   isBlocked,
   isOverdue,
 } from "@/lib/melifera/workflow";
+
 
 export const Route = createFileRoute("/requetes/$id")({
   head: () => ({
