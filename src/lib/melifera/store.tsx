@@ -3,8 +3,9 @@
  *
  * La source de vérité des requêtes est la base partagée Lovable Cloud
  * (`requests`). Ce module ne conserve en mémoire qu'un reflet de la base,
- * rafraîchi en temps réel. Le stockage local ne sert qu'au profil et au rôle
- * de test.
+ * rafraîchi en temps réel. Chaque personne se connecte avec son compte ; la
+ * base n'envoie que les requêtes qu'elle a le droit de voir. Le stockage local
+ * ne sert qu'à retenir le rôle actif.
  */
 import {
   createContext,
@@ -16,6 +17,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
+import type { Session } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 
@@ -48,7 +51,8 @@ import {
   nextReference,
   updateRequest as persistRequest,
 } from "./requests-repo";
-import { fetchSettings, saveSettings as persistSettings } from "./settings-repo";
+import { fetchDirectory, fetchMoi, signInAchats, type AchatsMoi } from "./session";
+import { fetchSettings, saveSettings as persistSettings, settingsKey } from "./settings-repo";
 import type {
   AppSettings,
   AppUser,
@@ -81,8 +85,15 @@ interface StoreValue {
   reload: () => Promise<void>;
   users: AppUser[];
   businessUnits: BusinessUnit[];
+  /** Session vérifiée (false tant que la session n'est pas relue). */
+  authReady: boolean;
+  /** Compte connecté mais rattaché à aucun profil Achats. */
+  accountWithoutProfile: boolean;
+  /** Compte de démonstration : monde séparé des vraies requêtes. */
+  isDemo: boolean;
   currentUser: AppUser | null;
-  setCurrentUser: (user: AppUser | null, role?: RoleId) => void;
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
   /** Rôle actif de la personne connectée (une personne peut en cumuler plusieurs). */
   role: RoleId | null;
   setActiveRole: (role: RoleId) => void;
@@ -152,8 +163,7 @@ interface StoreValue {
 }
 
 
-const SESSION_KEY = "melifera.demo.user";
-const SESSION_ROLE_KEY = "melifera.demo.role";
+const roleKey = (userId: string) => `melifera.achats.role.${userId}`;
 
 const StoreContext = createContext<StoreValue | null>(null);
 
@@ -167,21 +177,93 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [moi, setMoi] = useState<AchatsMoi | null>(null);
+  const [moiChecked, setMoiChecked] = useState(false);
+  const [directory, setDirectory] = useState<AppUser[]>([]);
   const [activeRole, setActiveRoleState] = useState<RoleId | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const mounted = useRef(true);
+  const usersRef = useRef<AppUser[]>([]);
+  const userId = session?.user.id ?? null;
+  const key = settingsKey(Boolean(moi?.demo));
+
+  const currentUser = useMemo<AppUser | null>(() => {
+    if (!moi) return null;
+    const entry = directory.find((u) => u.id === moi.id);
+    return entry ?? { id: moi.id, name: moi.nom, roles: moi.roles, jobTitle: moi.fonction };
+  }, [moi, directory]);
+
+  // Session Supabase partagée avec le Suivi Projets.
+  useEffect(() => {
+    let alive = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!alive) return;
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      setAuthReady(true);
+    });
+    return () => {
+      alive = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Profil Achats de la personne connectée (rattaché à la 1re connexion).
+  useEffect(() => {
+    let alive = true;
+    setMoiChecked(false);
+    if (!userId) {
+      setMoi(null);
+      setActiveRoleState(null);
+      setRequests([]);
+      setDirectory([]);
+      setMoiChecked(true);
+      return;
+    }
+    fetchMoi()
+      .then((m) => {
+        if (!alive) return;
+        setMoi(m);
+        let stored: RoleId | null = null;
+        try {
+          stored = m ? (window.localStorage.getItem(roleKey(m.id)) as RoleId | null) : null;
+        } catch {
+          /* stockage indisponible */
+        }
+        setActiveRoleState(m ? (stored && m.roles.includes(stored) ? stored : (m.roles[0] ?? null)) : null);
+      })
+      .catch((e: unknown) => {
+        if (alive) setError(errorMessage(e));
+      })
+      .finally(() => {
+        if (alive) setMoiChecked(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
 
   const reload = useCallback(async () => {
+    if (!moi) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const [rows, loadedSettings] = await Promise.all([
+      const [rows, loadedSettings, users] = await Promise.all([
         fetchRequests(),
-        fetchSettings(),
+        fetchSettings(key),
+        fetchDirectory(),
       ]);
       if (!mounted.current) return;
       setRequests(rows);
       setSettings(loadedSettings);
+      setDirectory(users);
       setError(null);
     } catch (e) {
       if (!mounted.current) return;
@@ -189,7 +271,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     } finally {
       if (mounted.current) setLoading(false);
     }
-  }, []);
+  }, [moi, key]);
 
 
   // Chargement initial + abonnement temps réel : toute soumission ou décision
@@ -197,6 +279,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     mounted.current = true;
     void reload();
+    if (!moi) return;
     const channel = supabase
       .channel(`melifera-requests-${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, () => {
@@ -204,54 +287,48 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       })
       .subscribe();
     const settingsChannel = supabase.channel(`melifera-settings-${crypto.randomUUID()}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_settings", filter: "key=eq.melifera" }, () => { void reload(); })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "app_settings", filter: "key=eq.melifera" }, () => { void reload(); })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_settings", filter: `key=eq.${key}` }, () => { void reload(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "app_settings", filter: `key=eq.${key}` }, () => { void reload(); })
       .subscribe();
     return () => {
       mounted.current = false;
       void supabase.removeChannel(channel);
       void supabase.removeChannel(settingsChannel);
     };
-  }, [reload]);
+  }, [reload, moi, key]);
 
-  // Profil et rôle de test uniquement (jamais les requêtes).
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const stored = window.localStorage.getItem(SESSION_KEY);
-    const user = stored ? USERS.find((u) => u.id === stored) : undefined;
-    if (!user) return;
-    setCurrentUserState(user);
-    const storedRole = window.localStorage.getItem(SESSION_ROLE_KEY) as RoleId | null;
-    setActiveRoleState(
-      storedRole && user.roles.includes(storedRole) ? storedRole : (user.roles[0] ?? null),
-    );
-  }, []);
-
-  const setCurrentUser = useCallback((user: AppUser | null, role?: RoleId) => {
-    setCurrentUserState(user);
-    const nextRole = user
-      ? role && user.roles.includes(role)
-        ? role
-        : (user.roles[0] ?? null)
-      : null;
-    setActiveRoleState(nextRole);
-    if (typeof window !== "undefined") {
-      if (user) window.localStorage.setItem(SESSION_KEY, user.id);
-      else window.localStorage.removeItem(SESSION_KEY);
-      if (nextRole) window.localStorage.setItem(SESSION_ROLE_KEY, nextRole);
-      else window.localStorage.removeItem(SESSION_ROLE_KEY);
-    }
+  const signIn = useCallback((email: string, password: string) => signInAchats(email, password), []);
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
   }, []);
 
   const setActiveRole = useCallback((role: RoleId) => {
     setActiveRoleState(role);
-    if (typeof window !== "undefined") window.localStorage.setItem(SESSION_ROLE_KEY, role);
-  }, []);
+    try {
+      if (moi) window.localStorage.setItem(roleKey(moi.id), role);
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [moi]);
+
+  const users = useMemo(
+    () =>
+      directory.map((u) => ({
+        ...u,
+        // Secteur : réglage de la Politique d'achat, sinon rattachement par défaut de la personne.
+        businessUnitId:
+          settings.userBusinessUnits?.[u.id] ||
+          u.businessUnitId ||
+          USERS.find((x) => x.id === u.id)?.businessUnitId,
+      })),
+    [directory, settings],
+  );
+  usersRef.current = users;
 
   const getRequest = useCallback((id: string) => requests.find((r) => r.id === id), [requests]);
   const getUser = useCallback(
-    (id: string | null) => (id ? USERS.find((u) => u.id === id) : undefined),
-    [],
+    (id: string | null) => (id ? usersRef.current.find((u) => u.id === id) : undefined),
+    [users],
   );
   const getBusinessUnit = useCallback((id: string) => (settings.businessUnits ?? BUSINESS_UNITS).find((b) => b.id === id), [settings]);
 
@@ -297,7 +374,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
             ? new Date(Date.now() + targetDays * 86_400_000).toISOString()
             : r.dueDate ?? new Date(new Date(r.createdAt).getTime() + targetDays * 86_400_000).toISOString();
           const nextOwner =
-            options.ownerId !== undefined ? options.ownerId : resolveOwner(toStatus, r);
+            options.ownerId !== undefined ? options.ownerId : resolveOwner(toStatus, r, usersRef.current);
           return {
             ...r,
             status: toStatus,
@@ -371,7 +448,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
                     : "rejetee",
               validatedBy: author,
               validatedAt: nowIso,
-              ownerId: decision === "valider" ? resolveOwner(toStatus, r) : r.ownerId,
+              ownerId: decision === "valider" ? resolveOwner(toStatus, r, usersRef.current) : r.ownerId,
               nextAction: def.defaultNextAction,
               dueDate: r.dueDate,
               blocked: false,
@@ -407,7 +484,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     async (id, ownerId) => {
       if (!canAssignOwner(activeRole))
         return { ok: false, error: "Action réservée à l'Administrateur." };
-      const owner = USERS.find((u) => u.id === ownerId);
+      const owner = usersRef.current.find((u) => u.id === ownerId);
       try {
         const next = await updateRequest(id, (r) => ({
           ...r,
@@ -637,7 +714,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       const invalid = validateSettings(next);
       if (invalid) return { ok: false, error: invalid };
       try {
-        await persistSettings(next);
+        await persistSettings(key, next);
         setSettings(next);
         return { ok: true };
       } catch (e) {
@@ -990,10 +1067,14 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       reload,
-      users: USERS.map((u) => ({ ...u, businessUnitId: settings.userBusinessUnits?.[u.id] || u.businessUnitId })),
+      users,
       businessUnits: settings.businessUnits ?? BUSINESS_UNITS,
+      authReady: authReady && moiChecked,
+      accountWithoutProfile: Boolean(session) && moiChecked && !moi,
+      isDemo: Boolean(moi?.demo),
       currentUser,
-      setCurrentUser,
+      signIn,
+      signOut,
       role: activeRole,
       setActiveRole,
       getRequest,
@@ -1026,10 +1107,16 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       reload,
+      users,
+      authReady,
+      moiChecked,
+      session,
+      moi,
       currentUser,
       activeRole,
       setActiveRole,
-      setCurrentUser,
+      signIn,
+      signOut,
       getRequest,
       getUser,
       getBusinessUnit,
@@ -1060,16 +1147,21 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
-function resolveOwner(status: StatusId, request: Request): string | null {
+// L'annuaire ne contient que les personnes du même monde (réel ou démo).
+function resolveOwner(status: StatusId, request: Request, users: AppUser[]): string | null {
   const service = STATUS_MAP[status].defaultOwnerService;
   if (service === "demandeur") {
-    return USERS.find((u) => u.name === request.requester)?.id ?? null;
+    return (
+      users.find((u) => u.id === request.requesterId)?.id ??
+      users.find((u) => u.name === request.requester)?.id ??
+      null
+    );
   }
   if (service === "administration") {
-    return USERS.find((u) => u.roles.includes("admin"))?.id ?? null;
+    return users.find((u) => u.roles.includes("admin"))?.id ?? null;
   }
   // Les avis de service sont instruits par les validateurs confirmés.
-  return USERS.find((u) => u.roles.includes("validateur"))?.id ?? null;
+  return users.find((u) => u.roles.includes("validateur"))?.id ?? null;
 }
 
 export function useMelifera(): StoreValue {
