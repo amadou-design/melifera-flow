@@ -699,6 +699,7 @@ export type Database = {
       suivi_voit_bovin: { Args: { p_bovin: string }; Returns: boolean }
       suivi_voit_chantier: { Args: { p_chantier: string }; Returns: boolean }
       suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
+      suivi_voit_profil: { Args: { p_profil: string }; Returns: boolean }
       suivi_voit_site: { Args: { p_site: string }; Returns: boolean }
     }
     Enums: {
