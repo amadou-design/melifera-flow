@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Recrée la base locale de test : shim Supabase + migrations existantes + migration Suivi + données fictives.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+P="psql -h ${PGHOST:-/var/tmp/pgsuivi} -p ${PGPORT:-54329} -U postgres -v ON_ERROR_STOP=1 -q"
+DB=${PGDATABASE_TEST:-suivi_test}
+$P -c "drop database if exists $DB with (force)" -c "create database $DB" >/dev/null
+for f in tests/db/supabase-shim.sql supabase/migrations/20260822122818_*.sql supabase/migrations/20260906203123_*.sql \
+         drizzle/migrations/0000_*.sql drizzle/migrations/0001_*.sql supabase/migrations/20261129210000_*.sql \
+         supabase/seed/suivi_demo_seed.sql supabase/seed/suivi_demo_seed.sql; do
+  $P -d $DB -f "$f" >/dev/null 2>&1 || { echo "Échec : $f"; $P -d $DB -f "$f"; exit 1; }
+done
+echo "Base $DB prête."
