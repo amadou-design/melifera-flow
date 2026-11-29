@@ -373,7 +373,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
               validatedAt: nowIso,
               ownerId: decision === "valider" ? resolveOwner(toStatus, r) : r.ownerId,
               nextAction: def.defaultNextAction,
-              dueDate: r.dueDate, 
+              dueDate: r.dueDate,
               blocked: false,
               ...(motif ? { decisionMotif: motif } : {}),
               audit: appendAudit(r, {

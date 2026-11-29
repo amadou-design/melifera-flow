@@ -7,3 +7,4 @@
 - [x] Adapter Mes actions, dashboard et paramètres.
 - [x] Tester les six scénarios, les parcours réels et corriger les erreurs.
 - [ ] Autoriser GitHub : action du propriétaire dans Settings → Git, inaccessible à l’agent.
+- [ ] Associer les personnes aux autorités RAF/DG/Président : fonctions non précisées, aucun rattachement inventé.
