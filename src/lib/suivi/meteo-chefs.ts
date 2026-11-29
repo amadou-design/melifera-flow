@@ -271,8 +271,8 @@ export function couverture(renseignes: number, total: number): string {
 /**
  * Activités de Mellifera et mots-clés qui rattachent un chantier à l'une d'elles
  * (cherchés dans le nom du chantier, puis dans son objectif ; dans chaque texte
- * la première activité qui correspond l'emporte). À remplacer par un champ « activité » sur la fiche
- * chantier quand il existera.
+ * la première activité qui correspond l'emporte). Sert seulement aux chantiers dont la fiche n'a
+ * pas encore d'activité choisie par la DG.
  */
 export const ACTIVITES: { id: string; nom: string; motsCles: string[] }[] = [
   { id: "ensilage", nom: "Ensilage", motsCles: ["ensilage", "sorgho", "fourrage"] },
@@ -292,7 +292,14 @@ export const ACTIVITES: { id: string; nom: string; motsCles: string[] }[] = [
 ];
 export const AUTRES_ACTIVITES = { id: "autres", nom: "Autres activités" };
 
-export function activiteDe(c: Pick<Chantier, "nom" | "objectif">): { id: string; nom: string } {
+export function activiteDe(c: Pick<Chantier, "nom" | "objectif"> & { activite?: string | null }): {
+  id: string;
+  nom: string;
+} {
+  // L'activité choisie par la DG sur la fiche prime ; sinon on la déduit du texte.
+  if (c.activite) {
+    return ACTIVITES.find((x) => x.id === c.activite) ?? AUTRES_ACTIVITES;
+  }
   // Le nom du chantier prime ; l'objectif ne sert que s'il ne dit rien
   // (« Finir les bœufs pour l'abattoir » reste de l'embouche).
   for (const texte of [c.nom.toLowerCase(), c.objectif.toLowerCase()]) {

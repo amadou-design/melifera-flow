@@ -38,3 +38,14 @@ node tests/e2e/meteo-chefs.cjs
 La doublure n'émule pas Supabase Realtime : en local, les mises à jour arrivent par la
 relecture automatique (20 s au plus). Sur Lovable Cloud, avec la migration temps réel,
 elles arrivent en direct. Les tests RLS (`tests/db`) supposent la base sans ces données de test.
+
+## Création des chantiers et des grandes tâches
+
+La DG crée un chantier et nomme son directeur, puis le directeur (autre session) ajoute
+et modifie les grandes tâches. Les autres comptes sont refusés, y compris par l'API :
+
+```bash
+tests/db/reset.sh
+# doublure + application comme ci-dessus, puis :
+node tests/e2e/chantiers-taches.cjs
+```
