@@ -1,0 +1,279 @@
+// Coque mobile du module Suivi Projets : barre verte, navigation basse sur
+// téléphone/tablette, bascule de rôle pour les personnes qui en cumulent.
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Building2, ClipboardList, Home, LogOut, Scale, WifiOff } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { homeForRole, SUIVI_DEMO, useSuiviAuth } from "@/lib/suivi/auth";
+import { ROLE_LABEL, type SuiviRole } from "@/lib/suivi/types";
+import { cn } from "@/lib/utils";
+
+type NavItem = { to: string; label: string; icon: typeof Home };
+
+const NAV: Record<SuiviRole, NavItem[]> = {
+  chef_site: [
+    { to: "/suivi/site", label: "Mon site", icon: Home },
+    { to: "/suivi/pesee", label: "Peser", icon: Scale },
+  ],
+  directeur: [{ to: "/suivi/chantiers", label: "Mes chantiers", icon: ClipboardList }],
+  dg: [{ to: "/suivi/direction", label: "Vue d'ensemble", icon: Building2 }],
+};
+
+export function useOnline(): boolean {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    setOnline(navigator.onLine);
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    };
+  }, []);
+  return online;
+}
+
+function initials(nom: string): string {
+  return nom
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+}
+
+export function SuiviShell({
+  children,
+  back,
+}: {
+  children: ReactNode;
+  back?: { to: string; label: string };
+}) {
+  const { moi, role, setRole, signOut } = useSuiviAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const online = useOnline();
+  const [menu, setMenu] = useState(false);
+  const items = role ? NAV[role] : [];
+
+  const switchRole = (r: SuiviRole) => {
+    setRole(r);
+    setMenu(false);
+    void navigate({ to: homeForRole(r) });
+  };
+
+  return (
+    <div className="min-h-screen bg-ground text-ink">
+      <header className="sticky top-0 z-30 bg-forest text-white">
+        <div className="mx-auto flex min-h-[56px] max-w-[1240px] items-center gap-3 px-4">
+          <Link
+            to={homeForRole(role)}
+            className="flex items-center gap-2.5 font-extrabold whitespace-nowrap"
+          >
+            <span className="flex size-8 items-center justify-center rounded-lg bg-honey text-sm text-[#2B1D00]">
+              M
+            </span>
+            <span className="leading-tight">
+              Melifera
+              <small className="block text-[11px] font-medium opacity-80">Suivi Projets</small>
+            </span>
+          </Link>
+          <nav className="ml-6 hidden flex-1 gap-1 md:flex" aria-label="Navigation">
+            {items.map((i) => (
+              <Link
+                key={i.to}
+                to={i.to}
+                className={cn(
+                  "relative flex min-h-[56px] items-center px-3 text-[15px] font-semibold opacity-80 hover:opacity-100",
+                  pathname.startsWith(i.to) &&
+                    "opacity-100 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t after:bg-honey",
+                )}
+              >
+                {i.label}
+              </Link>
+            ))}
+          </nav>
+          <span className="flex-1 md:hidden" />
+          {!online ? (
+            <span
+              className="flex items-center gap-1.5 rounded-full bg-honey px-2.5 py-1 text-xs font-bold text-[#2B1D00]"
+              role="status"
+            >
+              <WifiOff className="size-3.5" /> Hors connexion
+            </span>
+          ) : null}
+          {SUIVI_DEMO ? (
+            <span className="hidden rounded-full border border-honey/50 px-2.5 py-0.5 text-xs font-semibold text-honey-soft sm:inline">
+              Données fictives
+            </span>
+          ) : null}
+          {moi ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenu((m) => !m)}
+                className="flex min-h-[44px] items-center gap-2 rounded-full border border-white/30 bg-white/5 py-1 pr-3 pl-1 text-sm font-semibold hover:bg-white/10"
+                aria-expanded={menu}
+                aria-label="Mon compte"
+              >
+                <span className="flex size-8 items-center justify-center rounded-full bg-honey text-xs font-extrabold text-[#2B1D00]">
+                  {initials(moi.nom)}
+                </span>
+                <span className="hidden text-left leading-tight sm:block">
+                  {moi.nom}
+                  <small className="block text-[11px] font-medium opacity-75">
+                    {role ? ROLE_LABEL[role] : ""}
+                  </small>
+                </span>
+              </button>
+              {menu ? (
+                <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-border bg-card p-2 text-ink shadow-xl">
+                  <p className="px-3 pt-2 pb-1 text-sm font-bold">{moi.nom}</p>
+                  {moi.fonction ? (
+                    <p className="px-3 pb-2 text-xs text-muted-foreground">{moi.fonction}</p>
+                  ) : null}
+                  {moi.roles.length > 1 ? (
+                    <>
+                      <p className="px-3 pt-2 text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                        Vos rôles
+                      </p>
+                      {moi.roles.map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => switchRole(r)}
+                          className={cn(
+                            "flex min-h-[44px] w-full items-center rounded-xl px-3 text-left text-sm font-semibold hover:bg-forest-soft",
+                            role === r && "bg-forest-soft text-forest-dark",
+                          )}
+                        >
+                          {ROLE_LABEL[r]} {role === r ? "✓" : ""}
+                        </button>
+                      ))}
+                    </>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setMenu(false);
+                      await signOut();
+                      void navigate({ to: "/suivi/connexion" });
+                    }}
+                    className="mt-1 flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold hover:bg-muted"
+                  >
+                    <LogOut className="size-4" /> Se déconnecter
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1240px] px-4 pt-5 pb-28 md:pb-12">
+        {back ? (
+          <Link
+            to={back.to}
+            className="mb-3 inline-flex min-h-[44px] items-center gap-1 font-bold text-forest"
+          >
+            ‹ {back.label}
+          </Link>
+        ) : null}
+        {children}
+      </main>
+
+      {items.length > 1 ? (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-card md:hidden"
+          aria-label="Navigation"
+        >
+          {items.map((i) => {
+            const on = pathname.startsWith(i.to);
+            return (
+              <Link
+                key={i.to}
+                to={i.to}
+                className={cn(
+                  "flex min-h-[62px] flex-1 flex-col items-center justify-center gap-0.5 text-[12.5px] font-bold text-muted-foreground",
+                  on && "text-forest",
+                )}
+              >
+                <i.icon
+                  className={cn("h-7 w-11 rounded-full px-2.5 py-1", on && "bg-forest-soft")}
+                />
+                {i.label}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+/** Garde : connexion obligatoire et rôle requis pour l'écran. */
+export function RequireSuivi({
+  role: wanted,
+  children,
+}: {
+  role: SuiviRole | SuiviRole[];
+  children: ReactNode;
+}) {
+  const { ready, session, moi, moiError, role: active, setRole } = useSuiviAuth();
+  const allowed = Array.isArray(wanted) ? wanted : [wanted];
+  // Rôle cible : le rôle actif s'il convient, sinon le premier rôle autorisé que la personne possède.
+  const role =
+    active && allowed.includes(active)
+      ? active
+      : (allowed.find((r) => moi?.roles.includes(r)) ?? allowed[0]!);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (ready && !session) void navigate({ to: "/suivi/connexion", replace: true });
+  }, [ready, session, navigate]);
+
+  // Une personne qui cumule les rôles arrive sur l'écran demandé : on bascule.
+  useEffect(() => {
+    if (moi && active !== role && moi.roles.includes(role)) setRole(role);
+  }, [moi, active, role, setRole]);
+
+  if (!ready || (session && !moi && !moiError)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ground text-muted-foreground">
+        Chargement…
+      </div>
+    );
+  }
+  if (!session) return null;
+  if (!moi) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ground px-4">
+        <div className="max-w-sm rounded-2xl border border-border bg-card p-6 text-center">
+          <h1 className="text-lg font-bold">Profil introuvable</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{moiError}</p>
+        </div>
+      </div>
+    );
+  }
+  if (!moi.roles.includes(role)) {
+    return (
+      <SuiviShell>
+        <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-6 text-center">
+          <h1 className="text-lg font-bold">Accès non autorisé</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Votre compte n'a pas le rôle « {allowed.map((r) => ROLE_LABEL[r]).join(" » ou « ")} ».
+          </p>
+          <Link
+            to={homeForRole(active)}
+            className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-forest px-4 font-bold text-white"
+          >
+            Revenir à mon accueil
+          </Link>
+        </div>
+      </SuiviShell>
+    );
+  }
+  return <>{children}</>;
+}

@@ -1,0 +1,92 @@
+// Accès aux fonctions SQL du module Suivi Projets.
+// Toutes s'exécutent avec les droits de la personne connectée (RLS).
+import { supabase } from "@/integrations/supabase/client";
+
+import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
+import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
+
+export class SuiviError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "SuiviError";
+  }
+}
+
+type RpcResponse = {
+  data: unknown;
+  error: { message: string; code?: string } | null;
+  status: number;
+};
+type RpcClient = { rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<RpcResponse> };
+
+async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const res = await (supabase as unknown as RpcClient).rpc(fn, args);
+  if (res.error) throw new SuiviError(res.error.message, res.status, res.error.code);
+  return res.data as T;
+}
+
+export const suiviApi = {
+  moi: () => call<Moi | null>("suivi_moi"),
+  site: (siteId: string) => call<SiteDetail>("suivi_site", { p_site: siteId }),
+  peseesLot: (lotId: string, du: string, au: string) =>
+    call<PeseesLot>("suivi_pesees_lot", { p_lot: lotId, p_du: du, p_au: au }),
+  chantiers: () => call<Chantier[]>("suivi_chantiers"),
+  pointChantier: (args: {
+    chantierId: string;
+    tacheId: string | null;
+    avancement: number;
+    validee: boolean;
+    tenable: Tenable;
+    avance: string;
+    cause: string | null;
+    decisionAttendue: string | null;
+    echeanceDecision: string | null;
+  }) =>
+    call<{ ok: boolean; blocage_id: string | null }>("suivi_point_chantier", {
+      p_chantier: args.chantierId,
+      p_tache: args.tacheId,
+      p_avancement: args.avancement,
+      p_validee: args.validee,
+      p_tenable: args.tenable,
+      p_avance: args.avance,
+      p_cause: args.cause,
+      p_decision_attendue: args.decisionAttendue,
+      p_echeance_decision: args.echeanceDecision,
+    }),
+  decider: (blocageId: string, decision: string) =>
+    call<{ ok: boolean }>("suivi_decider", { p_blocage: blocageId, p_decision: decision }),
+  leverBlocage: (blocageId: string, commentaire: string) =>
+    call<{ ok: boolean }>("suivi_lever_blocage", {
+      p_blocage: blocageId,
+      p_commentaire: commentaire,
+    }),
+};
+
+/** Envoi d'une pesée de la file d'attente (utilisé par flushQueue). */
+export async function sendPesee(p: PendingPesee): Promise<SendOutcome> {
+  const online = typeof navigator === "undefined" ? true : navigator.onLine;
+  if (!online) return { kind: "retry", message: "Hors connexion" };
+  let res: RpcResponse;
+  try {
+    res = await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_pesee", {
+      p_id: p.id,
+      p_site: p.siteId,
+      p_boucle: p.boucle,
+      p_poids: p.poids,
+      p_date: p.date,
+      p_saisie_le: p.saisieLe,
+    });
+  } catch (e) {
+    return { kind: "retry", message: String(e) };
+  }
+  if (res.error) return classifyError({ ...res.error, status: res.status }, online);
+  const statut =
+    (res.data as { statut?: string } | null)?.statut === "deja_recue"
+      ? "deja_recue"
+      : "enregistree";
+  return { kind: "ok", statut };
+}
