@@ -30,7 +30,7 @@ chef de test, Moussa) avec les données de `supabase/seed/suivi_test_meteo_chefs
 ```bash
 tests/db/reset.sh
 psql -h /var/tmp/pgsuivi -p 54329 -U postgres -d suivi_test \
-  -f supabase/migrations/20261129230000_suivi_temps_reel.sql -f supabase/seed/suivi_test_meteo_chefs.sql
+  -f supabase/migrations/20261129233000_suivi_temps_reel.sql -f supabase/seed/suivi_test_meteo_chefs.sql
 # doublure + application comme ci-dessus, puis :
 node tests/e2e/meteo-chefs.cjs
 ```
