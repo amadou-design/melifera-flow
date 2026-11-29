@@ -9,6 +9,14 @@ import { usePeseeQueue } from "@/lib/suivi/queue-context";
 import { useSite } from "@/lib/suivi/use-site";
 
 export const Route = createFileRoute("/suivi/site")({
+  head: () => ({ meta: [
+    { title: 'Mon site — MELIFERA Suivi Projets' },
+    { name: "description", content: 'Lots de bovins et dernières pesées du site attribué.' },
+    { property: "og:title", content: 'Mon site — MELIFERA Suivi Projets' },
+    { property: "og:description", content: 'Lots de bovins et dernières pesées du site attribué.' },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): { site?: string } =>
     typeof s["site"] === "string" ? { site: s["site"] } : {},
   component: () => (

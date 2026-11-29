@@ -11,6 +11,14 @@ import {
 } from "@/lib/suivi/auth";
 
 export const Route = createFileRoute("/suivi/connexion")({
+  head: () => ({ meta: [
+    { title: 'Connexion — MELIFERA Suivi Projets' },
+    { name: "description", content: 'Connexion aux comptes personnels et profils fictifs de Suivi Projets.' },
+    { property: "og:title", content: 'Connexion — MELIFERA Suivi Projets' },
+    { property: "og:description", content: 'Connexion aux comptes personnels et profils fictifs de Suivi Projets.' },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ConnexionPage,
 });
 

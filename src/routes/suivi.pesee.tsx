@@ -13,6 +13,14 @@ import { useSite } from "@/lib/suivi/use-site";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/suivi/pesee")({
+  head: () => ({ meta: [
+    { title: 'Peser un bovin — MELIFERA Suivi Projets' },
+    { name: "description", content: 'Enregistrement des pesées des bovins du site.' },
+    { property: "og:title", content: 'Peser un bovin — MELIFERA Suivi Projets' },
+    { property: "og:description", content: 'Enregistrement des pesées des bovins du site.' },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): { site?: string } =>
     typeof s["site"] === "string" ? { site: s["site"] } : {},
   component: () => (

@@ -10,6 +10,14 @@ import { useChantiers } from "@/lib/suivi/use-chantiers";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/suivi/direction")({
+  head: () => ({ meta: [
+    { title: 'Direction générale — MELIFERA Suivi Projets' },
+    { name: "description", content: 'Vue des chantiers, blocages et décisions attendues.' },
+    { property: "og:title", content: 'Direction générale — MELIFERA Suivi Projets' },
+    { property: "og:description", content: 'Vue des chantiers, blocages et décisions attendues.' },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => (
     <RequireSuivi role="dg">
       <VueDirection />

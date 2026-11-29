@@ -9,6 +9,14 @@ import { avancement, meteo, prochaineTache } from "@/lib/suivi/meteo";
 import { useChantiers } from "@/lib/suivi/use-chantiers";
 
 export const Route = createFileRoute("/suivi/chantiers/")({
+  head: () => ({ meta: [
+    { title: 'Mes chantiers — MELIFERA Suivi Projets' },
+    { name: "description", content: 'Avancement des chantiers dirigés et décisions reçues.' },
+    { property: "og:title", content: 'Mes chantiers — MELIFERA Suivi Projets' },
+    { property: "og:description", content: 'Avancement des chantiers dirigés et décisions reçues.' },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => (
     <RequireSuivi role="directeur">
       <MesChantiers />

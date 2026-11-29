@@ -13,6 +13,14 @@ import { useChantiers } from "@/lib/suivi/use-chantiers";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/suivi/point/$id")({
+  head: () => ({ meta: [
+    { title: 'Point d’avancement — MELIFERA Suivi Projets' },
+    { name: "description", content: 'Avancement des tâches et signalement des blocages du chantier.' },
+    { property: "og:title", content: 'Point d’avancement — MELIFERA Suivi Projets' },
+    { property: "og:description", content: 'Avancement des tâches et signalement des blocages du chantier.' },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => (
     <RequireSuivi role="directeur">
       <PointChantier />

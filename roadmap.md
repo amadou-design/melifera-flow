@@ -8,3 +8,10 @@
 - [x] Tester les six scénarios, les parcours réels et corriger les erreurs.
 - [ ] Autoriser GitHub : action du propriétaire dans Settings → Git, inaccessible à l’agent.
 - [ ] Associer les personnes aux autorités RAF/DG/Président : fonctions non précisées, aucun rattachement inventé.
+
+## Démonstration Suivi Projets
+
+- [x] Appliquer la migration Suivi Projets à Lovable Cloud.
+- [x] Charger les données fictives du fichier de test.
+- [x] Activer VITE_SUIVI_DEMO pour la démonstration.
+- [x] Vérifier la connexion des comptes et la lecture des données dans le navigateur.

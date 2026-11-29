@@ -92,15 +92,619 @@ export type Database = {
         }
         Relationships: []
       }
+      suivi_affectations: {
+        Row: {
+          site_id: string
+          user_id: string
+        }
+        Insert: {
+          site_id: string
+          user_id: string
+        }
+        Update: {
+          site_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_affectations_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_affectations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_blocages: {
+        Row: {
+          cause: string
+          chantier_id: string
+          critique: boolean
+          decide_le: string | null
+          decide_par: string | null
+          decision: string | null
+          decision_attendue: string
+          echeance_decision: string
+          id: string
+          leve_commentaire: string | null
+          leve_le: string | null
+          leve_par: string | null
+          signale_le: string
+          signale_par: string
+          statut: Database["public"]["Enums"]["suivi_blocage_statut"]
+          tache_id: string | null
+        }
+        Insert: {
+          cause: string
+          chantier_id: string
+          critique?: boolean
+          decide_le?: string | null
+          decide_par?: string | null
+          decision?: string | null
+          decision_attendue: string
+          echeance_decision: string
+          id?: string
+          leve_commentaire?: string | null
+          leve_le?: string | null
+          leve_par?: string | null
+          signale_le?: string
+          signale_par: string
+          statut?: Database["public"]["Enums"]["suivi_blocage_statut"]
+          tache_id?: string | null
+        }
+        Update: {
+          cause?: string
+          chantier_id?: string
+          critique?: boolean
+          decide_le?: string | null
+          decide_par?: string | null
+          decision?: string | null
+          decision_attendue?: string
+          echeance_decision?: string
+          id?: string
+          leve_commentaire?: string | null
+          leve_le?: string | null
+          leve_par?: string | null
+          signale_le?: string
+          signale_par?: string
+          statut?: Database["public"]["Enums"]["suivi_blocage_statut"]
+          tache_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_blocages_chantier_id_fkey"
+            columns: ["chantier_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_chantiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_blocages_decide_par_fkey"
+            columns: ["decide_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_blocages_leve_par_fkey"
+            columns: ["leve_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_blocages_signale_par_fkey"
+            columns: ["signale_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_blocages_tache_id_fkey"
+            columns: ["tache_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_taches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_bovins: {
+        Row: {
+          boucle: string
+          categorie: string
+          date_entree: string | null
+          id: string
+          lot_id: string | null
+          poids_entree_kg: number | null
+          site_id: string
+        }
+        Insert: {
+          boucle: string
+          categorie?: string
+          date_entree?: string | null
+          id?: string
+          lot_id?: string | null
+          poids_entree_kg?: number | null
+          site_id: string
+        }
+        Update: {
+          boucle?: string
+          categorie?: string
+          date_entree?: string | null
+          id?: string
+          lot_id?: string | null
+          poids_entree_kg?: number | null
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_bovins_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_bovins_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_chantier_sites: {
+        Row: {
+          chantier_id: string
+          site_id: string
+        }
+        Insert: {
+          chantier_id: string
+          site_id: string
+        }
+        Update: {
+          chantier_id?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_chantier_sites_chantier_id_fkey"
+            columns: ["chantier_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_chantiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_chantier_sites_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_chantiers: {
+        Row: {
+          created_at: string
+          directeur_id: string | null
+          id: string
+          nom: string
+          objectif: string
+        }
+        Insert: {
+          created_at?: string
+          directeur_id?: string | null
+          id?: string
+          nom: string
+          objectif?: string
+        }
+        Update: {
+          created_at?: string
+          directeur_id?: string | null
+          id?: string
+          nom?: string
+          objectif?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_chantiers_directeur_id_fkey"
+            columns: ["directeur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_journal: {
+        Row: {
+          at: string
+          auteur_id: string | null
+          chantier_id: string
+          id: number
+          texte: string
+          type: string
+        }
+        Insert: {
+          at?: string
+          auteur_id?: string | null
+          chantier_id: string
+          id?: never
+          texte: string
+          type: string
+        }
+        Update: {
+          at?: string
+          auteur_id?: string | null
+          chantier_id?: string
+          id?: never
+          texte?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_journal_auteur_id_fkey"
+            columns: ["auteur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_journal_chantier_id_fkey"
+            columns: ["chantier_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_chantiers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_lots: {
+        Row: {
+          chantier_id: string | null
+          code: string
+          id: string
+          libelle: string
+          site_id: string
+        }
+        Insert: {
+          chantier_id?: string | null
+          code: string
+          id?: string
+          libelle: string
+          site_id: string
+        }
+        Update: {
+          chantier_id?: string | null
+          code?: string
+          id?: string
+          libelle?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_lots_chantier_id_fkey"
+            columns: ["chantier_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_chantiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_lots_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_pesees: {
+        Row: {
+          auteur_id: string
+          bovin_id: string
+          date_pesee: string
+          id: string
+          poids_kg: number
+          recue_le: string
+          saisie_le: string
+          site_id: string
+        }
+        Insert: {
+          auteur_id: string
+          bovin_id: string
+          date_pesee: string
+          id: string
+          poids_kg: number
+          recue_le?: string
+          saisie_le?: string
+          site_id: string
+        }
+        Update: {
+          auteur_id?: string
+          bovin_id?: string
+          date_pesee?: string
+          id?: string
+          poids_kg?: number
+          recue_le?: string
+          saisie_le?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_pesees_auteur_id_fkey"
+            columns: ["auteur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_pesees_bovin_id_fkey"
+            columns: ["bovin_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_bovins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_pesees_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_points: {
+        Row: {
+          auteur_id: string
+          avance: string
+          bloque: string
+          chantier_id: string
+          cree_le: string
+          date_point: string
+          id: string
+          tache_id: string | null
+          tenable: Database["public"]["Enums"]["suivi_tenable"]
+        }
+        Insert: {
+          auteur_id: string
+          avance?: string
+          bloque?: string
+          chantier_id: string
+          cree_le?: string
+          date_point?: string
+          id?: string
+          tache_id?: string | null
+          tenable: Database["public"]["Enums"]["suivi_tenable"]
+        }
+        Update: {
+          auteur_id?: string
+          avance?: string
+          bloque?: string
+          chantier_id?: string
+          cree_le?: string
+          date_point?: string
+          id?: string
+          tache_id?: string | null
+          tenable?: Database["public"]["Enums"]["suivi_tenable"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_points_auteur_id_fkey"
+            columns: ["auteur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_points_chantier_id_fkey"
+            columns: ["chantier_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_chantiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_points_tache_id_fkey"
+            columns: ["tache_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_taches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_profils: {
+        Row: {
+          created_at: string
+          fonction: string
+          id: string
+          nom: string
+        }
+        Insert: {
+          created_at?: string
+          fonction?: string
+          id: string
+          nom: string
+        }
+        Update: {
+          created_at?: string
+          fonction?: string
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
+      suivi_roles: {
+        Row: {
+          role: Database["public"]["Enums"]["suivi_role"]
+          user_id: string
+        }
+        Insert: {
+          role: Database["public"]["Enums"]["suivi_role"]
+          user_id: string
+        }
+        Update: {
+          role?: Database["public"]["Enums"]["suivi_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_roles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_sites: {
+        Row: {
+          activite: string
+          code: string
+          id: string
+          nom: string
+        }
+        Insert: {
+          activite?: string
+          code: string
+          id?: string
+          nom: string
+        }
+        Update: {
+          activite?: string
+          code?: string
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
+      suivi_taches: {
+        Row: {
+          avancement: number
+          chantier_id: string
+          critique: boolean
+          echeance: string
+          id: string
+          livrable: string
+          maj_le: string | null
+          maj_par: string | null
+          nom: string
+          ordre: number
+          responsable: string
+          validee: boolean
+        }
+        Insert: {
+          avancement?: number
+          chantier_id: string
+          critique?: boolean
+          echeance: string
+          id?: string
+          livrable?: string
+          maj_le?: string | null
+          maj_par?: string | null
+          nom: string
+          ordre?: number
+          responsable?: string
+          validee?: boolean
+        }
+        Update: {
+          avancement?: number
+          chantier_id?: string
+          critique?: boolean
+          echeance?: string
+          id?: string
+          livrable?: string
+          maj_le?: string | null
+          maj_par?: string | null
+          nom?: string
+          ordre?: number
+          responsable?: string
+          validee?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_taches_chantier_id_fkey"
+            columns: ["chantier_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_chantiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_taches_maj_par_fkey"
+            columns: ["maj_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      suivi_a_role: {
+        Args: { p_role: Database["public"]["Enums"]["suivi_role"] }
+        Returns: boolean
+      }
+      suivi_chantiers: { Args: never; Returns: Json }
+      suivi_decider: {
+        Args: { p_blocage: string; p_decision: string }
+        Returns: Json
+      }
+      suivi_dirige: { Args: { p_chantier: string }; Returns: boolean }
+      suivi_enregistrer_pesee: {
+        Args: {
+          p_boucle: string
+          p_date: string
+          p_id: string
+          p_poids: number
+          p_saisie_le?: string
+          p_site: string
+        }
+        Returns: Json
+      }
+      suivi_est_chef_de: { Args: { p_site: string }; Returns: boolean }
+      suivi_journaliser: {
+        Args: { p_chantier: string; p_texte: string; p_type: string }
+        Returns: undefined
+      }
+      suivi_lever_blocage: {
+        Args: { p_blocage: string; p_commentaire?: string }
+        Returns: Json
+      }
+      suivi_moi: { Args: never; Returns: Json }
+      suivi_pesees_lot: {
+        Args: { p_au: string; p_du: string; p_lot: string }
+        Returns: Json
+      }
+      suivi_point_chantier: {
+        Args: {
+          p_avance?: string
+          p_avancement: number
+          p_cause?: string
+          p_chantier: string
+          p_decision_attendue?: string
+          p_echeance_decision?: string
+          p_tache: string
+          p_tenable: Database["public"]["Enums"]["suivi_tenable"]
+          p_validee: boolean
+        }
+        Returns: Json
+      }
+      suivi_site: { Args: { p_site: string }; Returns: Json }
+      suivi_voit_bovin: { Args: { p_bovin: string }; Returns: boolean }
+      suivi_voit_chantier: { Args: { p_chantier: string }; Returns: boolean }
+      suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
+      suivi_voit_site: { Args: { p_site: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      suivi_blocage_statut: "ouvert" | "decide" | "leve"
+      suivi_role: "chef_site" | "directeur" | "dg"
+      suivi_tenable: "vert" | "orange" | "rouge"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -227,6 +831,10 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      suivi_blocage_statut: ["ouvert", "decide", "leve"],
+      suivi_role: ["chef_site", "directeur", "dg"],
+      suivi_tenable: ["vert", "orange", "rouge"],
+    },
   },
 } as const

@@ -15,6 +15,13 @@
       "when": 1795984292429,
       "tag": "0001_shared_settings_and_reference_allocation",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795988017995,
+      "tag": "0002_suivi_chantiers_pesees",
+      "breakpoints": true
     }
   ]
 }

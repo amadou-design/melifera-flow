@@ -14,3 +14,4 @@
 - Persist the policy snapshot with each request so later settings edits do not silently change its required approvals.
 - Store document contents and stage-specific dossier fields with the existing request JSON to preserve its current access model without adding a separate authentication system.
 - Financial authority assignments are operational configuration, not security roles; the existing selectable-persona mode is not production authentication.
+- Keep the public Suivi demo flag in Vite environment configuration, not project secrets, because the VITE_ prefix is reserved and the flag is consumed by the browser.
