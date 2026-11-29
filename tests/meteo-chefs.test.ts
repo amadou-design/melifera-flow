@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { addDays, isoDay } from "../src/lib/suivi/dates";
 import {
   explicationChef,
+  meteoParActivite,
+  totalParMeteo,
   niveauDeScore,
   syntheseMeteo,
   type MeteoChefsConfig,
@@ -193,5 +195,31 @@ describe("Météo des chefs de chantier", () => {
     const s = syntheseMeteo([vert("A"), orange("B")], new Date(), cfg);
     expect(s.chefs[0]!.score).toBe(80);
     expect(s.niveau).toBe("soleil");
+  });
+});
+
+describe("Météo par activité", () => {
+  test("classe les chantiers par activité et calcule le score de chaque activité", () => {
+    const nommer = (c: Chantier, nom: string): Chantier => ({ ...c, nom });
+    const s = syntheseMeteo([
+      nommer(vert("a"), "Engraissement des veaux, lot V1"),
+      {
+        ...nommer(orange("b", IBRA), "Engraissement des bœufs, lot B2"),
+        objectif: "Finir les 5 bœufs du lot B2 pour l'abattoir de Sandiara",
+      },
+      nommer(rougeCritique("c"), "Mise aux normes des chambres froides de l'abattoir"),
+      nommer(vert("d"), "Ouverture de la boucherie Mellifera"),
+      nommer(vert("e"), "Chantier sans mot-clé"),
+    ]);
+    const acts = meteoParActivite(s);
+    const par = Object.fromEntries(acts.map((a) => [a.id, a]));
+    expect(par["embouche"]!.score).toBe(75);
+    expect(par["embouche"]!.niveau).toBe("soleil");
+    expect(par["abattoir"]!.score).toBe(0);
+    expect(par["abattoir"]!.alertes).toHaveLength(1);
+    expect(par["ventes"]!.total).toBe(1);
+    expect(par["autres"]!.total).toBe(1);
+    expect(acts[0]!.id).toBe("abattoir");
+    expect(totalParMeteo(s)).toEqual({ vert: 3, orange: 1, rouge: 1, gris: 0 });
   });
 });

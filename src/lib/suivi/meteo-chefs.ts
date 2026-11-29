@@ -263,3 +263,100 @@ export function seuilTexte(n: Niveau, cfg: MeteoChefsConfig = METEO_CHEFS_CONFIG
 export function couverture(renseignes: number, total: number): string {
   return `${renseignes} chantier${renseignes > 1 ? "s" : ""} renseigné${renseignes > 1 ? "s" : ""} sur ${total}`;
 }
+
+// ---------------------------------------------------------------------
+// Météo par activité (diagrammes en cercle)
+// ---------------------------------------------------------------------
+
+/**
+ * Activités de Mellifera et mots-clés qui rattachent un chantier à l'une d'elles
+ * (cherchés dans le nom du chantier, puis dans son objectif ; dans chaque texte
+ * la première activité qui correspond l'emporte). À remplacer par un champ « activité » sur la fiche
+ * chantier quand il existera.
+ */
+export const ACTIVITES: { id: string; nom: string; motsCles: string[] }[] = [
+  { id: "ensilage", nom: "Ensilage", motsCles: ["ensilage", "sorgho", "fourrage"] },
+  {
+    id: "abattoir",
+    nom: "Abattoir et stock froid",
+    motsCles: ["abattoir", "chambre froide", "chambres froides", "stock froid", "frigo"],
+  },
+  { id: "ventes", nom: "Boucherie et ventes", motsCles: ["boucherie", "vente", "magasin"] },
+  { id: "aviculture", nom: "Aviculture", motsCles: ["volaille", "poulet", "avicult", "poussin"] },
+  { id: "foncier", nom: "Foncier", motsCles: ["foncier", "terrain", "parcelle"] },
+  {
+    id: "embouche",
+    nom: "Embouche bovine",
+    motsCles: ["engraissement", "embouche", "veau", "bœuf", "boeuf", "bovin", "pesée"],
+  },
+];
+export const AUTRES_ACTIVITES = { id: "autres", nom: "Autres activités" };
+
+export function activiteDe(c: Pick<Chantier, "nom" | "objectif">): { id: string; nom: string } {
+  // Le nom du chantier prime ; l'objectif ne sert que s'il ne dit rien
+  // (« Finir les bœufs pour l'abattoir » reste de l'embouche).
+  for (const texte of [c.nom.toLowerCase(), c.objectif.toLowerCase()]) {
+    const a = ACTIVITES.find((x) => x.motsCles.some((m) => texte.includes(m)));
+    if (a) return a;
+  }
+  return AUTRES_ACTIVITES;
+}
+
+export interface ActiviteMeteo extends ChefMeteo {
+  id: string;
+}
+
+/** Regroupe les chantiers actifs de la synthèse par activité, même convention de score. */
+export function meteoParActivite(
+  s: SyntheseMeteo,
+  cfg: MeteoChefsConfig = METEO_CHEFS_CONFIG,
+): ActiviteMeteo[] {
+  const groupes = new Map<string, ActiviteMeteo>();
+  for (const x of s.chefs.flatMap((c) => c.chantiers)) {
+    const a = activiteDe(x.c);
+    let g = groupes.get(a.id);
+    if (!g) {
+      g = {
+        id: a.id,
+        nom: a.nom,
+        chantiers: [],
+        counts: { vert: 0, orange: 0, rouge: 0, gris: 0 },
+        renseignes: 0,
+        total: 0,
+        score: null,
+        niveau: "a_renseigner",
+        alertes: [],
+      };
+      groupes.set(a.id, g);
+    }
+    g.chantiers.push(x);
+    g.counts[x.w.k] += 1;
+    g.total += 1;
+    if (x.alerte) g.alertes.push(x.alerte);
+  }
+  const ordre = [...ACTIVITES.map((a) => a.id), AUTRES_ACTIVITES.id];
+  const liste = [...groupes.values()];
+  for (const g of liste) {
+    const notes = g.chantiers
+      .filter((x) => x.w.k !== "gris")
+      .map((x) => cfg.points[x.w.k as Exclude<MeteoCle, "gris">]);
+    g.renseignes = notes.length;
+    g.score = moyenne(notes);
+    g.niveau = niveauDeScore(g.score, cfg);
+    g.chantiers.sort((a, b) => a.w.rank - b.w.rank || a.c.nom.localeCompare(b.c.nom));
+  }
+  // Activités avec un chantier critique rouge d'abord, puis score le plus bas.
+  return liste.sort(
+    (a, b) =>
+      b.alertes.length - a.alertes.length ||
+      (a.score ?? Infinity) - (b.score ?? Infinity) ||
+      ordre.indexOf(a.id) - ordre.indexOf(b.id),
+  );
+}
+
+/** Répartition de tous les chantiers actifs par météo. */
+export function totalParMeteo(s: SyntheseMeteo): Record<MeteoCle, number> {
+  const t: Record<MeteoCle, number> = { vert: 0, orange: 0, rouge: 0, gris: 0 };
+  for (const c of s.chefs) for (const k of SEGMENTS) t[k] += c.counts[k];
+  return t;
+}

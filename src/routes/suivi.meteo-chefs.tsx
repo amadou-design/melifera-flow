@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Info, Radio, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { DirectionTabs } from "@/components/suivi/DirectionTabs";
+import { DonutMeteo } from "@/components/suivi/DonutMeteo";
 import { MeteoBadge, MeteoScene, METEO_TEXT } from "@/components/suivi/Meteo";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { dueText, fmtDateTime, fmtDay, isoDay } from "@/lib/suivi/dates";
@@ -13,6 +14,8 @@ import {
   fmtScore,
   METEO_CHEFS_CONFIG,
   meteoDeNiveau,
+  meteoParActivite,
+  totalParMeteo,
   NIVEAU_LABEL,
   SEGMENT_LABEL,
   SEGMENTS,
@@ -27,6 +30,7 @@ import { cn } from "@/lib/utils";
 
 type Search = {
   chef?: string | undefined;
+  activite?: string | undefined;
   meteo?: MeteoCle | undefined;
   vue?: "critiques" | undefined;
 };
@@ -36,6 +40,7 @@ const CLES: MeteoCle[] = ["vert", "orange", "rouge", "gris"];
 export const Route = createFileRoute("/suivi/meteo-chefs")({
   validateSearch: (s: Record<string, unknown>): Search => ({
     chef: typeof s["chef"] === "string" && s["chef"] ? s["chef"] : undefined,
+    activite: typeof s["activite"] === "string" && s["activite"] ? s["activite"] : undefined,
     meteo: CLES.includes(s["meteo"] as MeteoCle) ? (s["meteo"] as MeteoCle) : undefined,
     vue: s["vue"] === "critiques" ? "critiques" : undefined,
   }),
@@ -104,6 +109,7 @@ function MeteoChefs() {
       ) : (
         <>
           <VueEnsemble s={s} updatedAt={updatedAt} />
+          <Activites s={s} />
           <Selection s={s} search={search} />
           <Diagramme s={s} />
           <Convention />
@@ -220,6 +226,162 @@ function VueEnsemble({ s, updatedAt }: { s: SyntheseMeteo; updatedAt: Date | nul
   );
 }
 
+const CHIP_PART: Record<MeteoCle, string> = {
+  vert: "border-wx-ok/40 bg-wx-ok-bg text-wx-ok",
+  orange: "border-wx-warn/40 bg-wx-warn-bg text-wx-warn",
+  rouge: "border-wx-bad/40 bg-wx-bad-bg text-wx-bad",
+  gris: "border-wx-gray/40 bg-wx-gray-bg text-wx-gray",
+};
+
+/** Grand cercle de toutes les météos, puis un cercle par activité. */
+function Activites({ s }: { s: SyntheseMeteo }) {
+  const navigate = useNavigate();
+  const acts = meteoParActivite(s);
+  const total = totalParMeteo(s);
+  const wg = meteoDeNiveau(s.niveau);
+  const ouvrir = (search: Search) => void navigate({ to: "/suivi/meteo-chefs", search });
+  return (
+    <section className="mb-6" data-testid="meteo-activites">
+      <h2 className="mb-1 text-lg font-extrabold">Météo par activité</h2>
+      <p className="mb-3 text-sm text-muted-foreground">
+        Touchez une part du cercle pour ouvrir ces chantiers, ou une activité pour tous ses
+        chantiers.
+      </p>
+      <div className="grid gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-4">
+          <p className="self-start text-xs font-bold tracking-wider text-muted-foreground uppercase">
+            Tous les chantiers actifs
+          </p>
+          <DonutMeteo
+            counts={total}
+            size={280}
+            epaisseur={34}
+            libelle="Répartition de tous les chantiers par météo"
+            onSegment={(k) => ouvrir({ meteo: k })}
+            testid="donut-global"
+            centre={
+              <>
+                <MeteoScene meteo={wg} size={104} />
+                <span className={cn("mt-1 text-xl font-extrabold", METEO_TEXT[wg.k])}>
+                  {NIVEAU_LABEL[s.niveau]}
+                </span>
+                <span className="text-sm font-semibold">{pluriel(s.nbChantiers, "chantier")}</span>
+              </>
+            }
+          />
+          <PartsChips counts={total} lien={(k) => ({ meteo: k })} />
+        </div>
+        <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-3">
+          {acts.map((a, i) => {
+            const w = meteoDeNiveau(a.niveau);
+            return (
+              <li
+                key={a.id}
+                className={cn(
+                  "flex flex-col items-center gap-2 rounded-2xl border bg-card p-3 text-center",
+                  a.alertes.length ? "border-wx-bad/50" : "border-border",
+                )}
+                data-testid="activite"
+                data-activite={a.id}
+              >
+                <Link
+                  to="/suivi/meteo-chefs"
+                  search={{ activite: a.id }}
+                  className="min-h-[44px] font-extrabold hover:underline"
+                  data-testid="activite-nom"
+                >
+                  {a.nom}
+                </Link>
+                <DonutMeteo
+                  counts={a.counts}
+                  size={170}
+                  epaisseur={22}
+                  libelle={`Météo de l'activité ${a.nom}`}
+                  onSegment={(k) => ouvrir({ activite: a.id, meteo: k })}
+                  testid={`donut-${a.id}`}
+                  centre={
+                    <Link
+                      to="/suivi/meteo-chefs"
+                      search={{ activite: a.id }}
+                      aria-label={`${a.nom} : ${NIVEAU_LABEL[a.niveau]}. Ouvrir ses chantiers.`}
+                      className="flex flex-col items-center"
+                    >
+                      <MeteoScene meteo={w} size={76} delay={-((i * 0.87) % 5)} />
+                      <span className={cn("mt-0.5 text-sm font-extrabold", METEO_TEXT[w.k])}>
+                        {NIVEAU_LABEL[a.niveau]}
+                      </span>
+                    </Link>
+                  }
+                />
+                <p className="text-[13px] text-muted-foreground" data-testid="activite-score">
+                  {a.score !== null ? `Score ${fmtScore(a.score)} · ` : ""}
+                  {a.renseignes === 0 ? "À renseigner" : couverture(a.renseignes, a.total)}
+                </p>
+                {a.alertes.length ? (
+                  <Link
+                    to="/suivi/meteo-chefs"
+                    search={{ activite: a.id, meteo: "rouge" }}
+                    className="flex min-h-[36px] items-center gap-1.5 rounded-full border border-wx-bad/40 bg-wx-bad-bg px-3 text-[13px] font-extrabold text-wx-bad"
+                  >
+                    <TriangleAlert className="size-3.5" />
+                    {pluriel(a.alertes.length, "chantier critique", "chantiers critiques")}
+                  </Link>
+                ) : null}
+                <PartsChips
+                  counts={a.counts}
+                  lien={(k) => ({ activite: a.id, meteo: k })}
+                  compact
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        L'activité d'un chantier est déduite de son nom (engraissement, abattoir, boucherie…) en
+        attendant un champ « activité » sur la fiche chantier.
+      </p>
+    </section>
+  );
+}
+
+function PartsChips({
+  counts,
+  lien,
+  compact,
+}: {
+  counts: Record<MeteoCle, number>;
+  lien: (k: MeteoCle) => Search;
+  compact?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap justify-center gap-1.5">
+      {SEGMENTS.filter((k) => counts[k] > 0 || !compact).map((k) =>
+        counts[k] > 0 ? (
+          <Link
+            key={k}
+            to="/suivi/meteo-chefs"
+            search={lien(k)}
+            className={cn(
+              "inline-flex min-h-[36px] items-center rounded-full border px-3 text-[13px] font-bold",
+              CHIP_PART[k],
+            )}
+          >
+            {counts[k]} {SEGMENT_LABEL[k].toLowerCase()}
+          </Link>
+        ) : (
+          <span
+            key={k}
+            className="inline-flex min-h-[36px] items-center rounded-full border border-dashed border-border px-3 text-[13px] text-muted-foreground"
+          >
+            0 {SEGMENT_LABEL[k].toLowerCase()}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
 function Kpi({ label, value, testid }: { label: string; value: string; testid: string }) {
   return (
     <div className="rounded-xl bg-muted/40 p-3">
@@ -234,9 +396,9 @@ function Kpi({ label, value, testid }: { label: string; value: string; testid: s
 /** Dossiers ouverts par un clic sur un segment ou sur le nombre de critiques. */
 function Selection({ s, search }: { s: SyntheseMeteo; search: Search }) {
   const ref = useRef<HTMLElement>(null);
-  const key = `${search.vue ?? ""}|${search.chef ?? ""}|${search.meteo ?? ""}`;
+  const key = `${search.vue ?? ""}|${search.chef ?? ""}|${search.activite ?? ""}|${search.meteo ?? ""}`;
   useEffect(() => {
-    if (key !== "||") ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (key !== "|||") ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [key]);
 
   let titre: string;
@@ -274,6 +436,31 @@ function Selection({ s, search }: { s: SyntheseMeteo; search: Search }) {
         <FicheChef chef={chef} />
       </section>
     );
+  } else if (search.activite) {
+    const act = meteoParActivite(s).find((a) => a.id === search.activite);
+    if (!act) return null;
+    const list = search.meteo ? act.chantiers.filter((x) => x.w.k === search.meteo) : act.chantiers;
+    titre = `${act.nom}${search.meteo ? ` · ${SEGMENT_LABEL[search.meteo]}` : ""} (${list.length})`;
+    rows = list.map((x) => ({
+      id: x.c.id,
+      nom: x.c.nom,
+      w: x.w,
+      detail: detailChantier(x.w),
+      alerte: x.alerte,
+      chef: x.c.directeur.nom ?? "Sans chef désigné",
+    }));
+  } else if (!search.chef && search.meteo) {
+    const k = search.meteo;
+    const list = s.chefs.flatMap((c) => c.chantiers).filter((x) => x.w.k === k);
+    titre = `Tous les chantiers · ${SEGMENT_LABEL[k]} (${list.length})`;
+    rows = list.map((x) => ({
+      id: x.c.id,
+      nom: x.c.nom,
+      w: x.w,
+      detail: detailChantier(x.w),
+      alerte: x.alerte,
+      chef: x.c.directeur.nom ?? "Sans chef désigné",
+    }));
   } else if (search.chef && search.meteo) {
     const chef = s.chefs.find((c) => chefKey(c.id) === search.chef);
     if (!chef) return null;
