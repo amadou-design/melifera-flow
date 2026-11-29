@@ -107,6 +107,8 @@ export interface ChefMeteo {
 
 export interface SyntheseMeteo {
   chefs: ChefMeteo[];
+  /** Grandes zones (sites), même calcul que les chefs. */
+  zones: ChefMeteo[];
   /** Chefs désignés (hors « Sans chef désigné »). */
   nbChefs: number;
   nbChefsRenseignes: number;
@@ -117,6 +119,7 @@ export interface SyntheseMeteo {
 }
 
 const SANS_CHEF = "Sans chef désigné";
+const SANS_SITE = "Sans site";
 
 /**
  * Un chantier rouge est critique s'il est en retard sur un livrable critique,
@@ -159,57 +162,82 @@ export function moyenne(valeurs: number[]): number | null {
   return valeurs.reduce((a, b) => a + b, 0) / valeurs.length;
 }
 
-export function syntheseMeteo(
+type Cle = { id: string | null; nom: string };
+
+/**
+ * Regroupe les chantiers actifs (par chef, par zone…) et calcule pour chaque
+ * groupe la répartition, la moyenne des chantiers renseignés et les alertes.
+ * Un chantier rattaché à plusieurs groupes compte dans chacun.
+ */
+function regrouper(
   chantiers: Chantier[],
-  now: Date = new Date(),
-  cfg: MeteoChefsConfig = METEO_CHEFS_CONFIG,
-): SyntheseMeteo {
-  const parChef = new Map<string, ChefMeteo>();
+  now: Date,
+  cfg: MeteoChefsConfig,
+  cles: (c: Chantier) => Cle[],
+): ChefMeteo[] {
+  const groupes = new Map<string, ChefMeteo>();
   for (const c of chantiers) {
     if (!estActif(c)) continue;
     const w = meteo(c, now);
-    const key = c.directeur.id ?? "";
-    let chef = parChef.get(key);
-    if (!chef) {
-      chef = {
-        id: c.directeur.id,
-        nom: c.directeur.nom ?? SANS_CHEF,
-        chantiers: [],
-        counts: { vert: 0, orange: 0, rouge: 0, gris: 0 },
-        renseignes: 0,
-        total: 0,
-        score: null,
-        niveau: "a_renseigner",
-        alertes: [],
-      };
-      parChef.set(key, chef);
-    }
     const alerte = alerteCritique(c, w, now);
-    chef.chantiers.push({ c, w, alerte });
-    chef.counts[w.k] += 1;
-    chef.total += 1;
-    if (alerte) chef.alertes.push(alerte);
+    for (const k of cles(c)) {
+      const key = k.id ?? "";
+      let g = groupes.get(key);
+      if (!g) {
+        g = {
+          id: k.id,
+          nom: k.nom,
+          chantiers: [],
+          counts: { vert: 0, orange: 0, rouge: 0, gris: 0 },
+          renseignes: 0,
+          total: 0,
+          score: null,
+          niveau: "a_renseigner",
+          alertes: [],
+        };
+        groupes.set(key, g);
+      }
+      g.chantiers.push({ c, w, alerte });
+      g.counts[w.k] += 1;
+      g.total += 1;
+      if (alerte) g.alertes.push(alerte);
+    }
   }
 
-  const chefs = [...parChef.values()];
-  for (const chef of chefs) {
-    const notes = chef.chantiers
+  const liste = [...groupes.values()];
+  for (const g of liste) {
+    const notes = g.chantiers
       .filter((x) => x.w.k !== "gris")
       .map((x) => cfg.points[x.w.k as Exclude<MeteoCle, "gris">]);
-    chef.renseignes = notes.length;
-    chef.score = moyenne(notes);
-    chef.niveau = niveauDeScore(chef.score, cfg);
-    chef.chantiers.sort((a, b) => a.w.rank - b.w.rank || a.c.nom.localeCompare(b.c.nom));
+    g.renseignes = notes.length;
+    g.score = moyenne(notes);
+    g.niveau = niveauDeScore(g.score, cfg);
+    g.chantiers.sort((a, b) => a.w.rank - b.w.rank || a.c.nom.localeCompare(b.c.nom));
   }
 
-  // En tête : chefs avec un chantier critique rouge, puis score le plus bas,
-  // puis chefs sans aucun chantier renseigné.
-  chefs.sort(
+  // En tête : groupes avec un chantier critique rouge, puis score le plus bas,
+  // puis groupes sans aucun chantier renseigné ; « sans chef / sans site » en dernier.
+  liste.sort(
     (a, b) =>
       Number(a.id === null) - Number(b.id === null) ||
       b.alertes.length - a.alertes.length ||
       (a.score ?? Infinity) - (b.score ?? Infinity) ||
       a.nom.localeCompare(b.nom),
+  );
+  return liste;
+}
+
+export function syntheseMeteo(
+  chantiers: Chantier[],
+  now: Date = new Date(),
+  cfg: MeteoChefsConfig = METEO_CHEFS_CONFIG,
+): SyntheseMeteo {
+  const chefs = regrouper(chantiers, now, cfg, (c) => [
+    { id: c.directeur.id, nom: c.directeur.nom ?? SANS_CHEF },
+  ]);
+  // Grandes zones = sites de rattachement du chantier.
+  const zones = regrouper(chantiers, now, cfg, (c) =>
+    c.sites.length ? c.sites.map((s) => ({ id: s, nom: s })) : [{ id: null, nom: SANS_SITE }],
   );
 
   const designes = chefs.filter((c) => c.id !== null);
@@ -217,6 +245,7 @@ export function syntheseMeteo(
   const score = moyenne(scores);
   return {
     chefs,
+    zones,
     nbChefs: designes.length,
     nbChefsRenseignes: scores.length,
     nbChantiers: chefs.reduce((n, c) => n + c.total, 0),

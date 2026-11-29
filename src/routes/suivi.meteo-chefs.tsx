@@ -25,7 +25,9 @@ import {
 import { useChantiers } from "@/lib/suivi/use-chantiers";
 import { cn } from "@/lib/utils";
 
+type Par = "chef" | "zone";
 type Search = {
+  par?: Par | undefined;
   chef?: string | undefined;
   meteo?: MeteoCle | undefined;
   vue?: "critiques" | undefined;
@@ -35,6 +37,7 @@ const CLES: MeteoCle[] = ["vert", "orange", "rouge", "gris"];
 
 export const Route = createFileRoute("/suivi/meteo-chefs")({
   validateSearch: (s: Record<string, unknown>): Search => ({
+    par: s["par"] === "zone" ? "zone" : undefined,
     chef: typeof s["chef"] === "string" && s["chef"] ? s["chef"] : undefined,
     meteo: CLES.includes(s["meteo"] as MeteoCle) ? (s["meteo"] as MeteoCle) : undefined,
     vue: s["vue"] === "critiques" ? "critiques" : undefined,
@@ -105,7 +108,7 @@ function MeteoChefs() {
         <>
           <VueEnsemble s={s} updatedAt={updatedAt} />
           <Selection s={s} search={search} />
-          <Diagramme s={s} />
+          <Diagramme s={s} par={search.par ?? "chef"} />
           <Convention />
         </>
       )}
@@ -235,6 +238,7 @@ function Kpi({ label, value, testid }: { label: string; value: string; testid: s
 function Selection({ s, search }: { s: SyntheseMeteo; search: Search }) {
   const ref = useRef<HTMLElement>(null);
   const key = `${search.vue ?? ""}|${search.chef ?? ""}|${search.meteo ?? ""}`;
+  const par: Par = search.par ?? "chef";
   useEffect(() => {
     if (key !== "||") ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [key]);
@@ -263,7 +267,8 @@ function Selection({ s, search }: { s: SyntheseMeteo; search: Search }) {
         })),
     );
   } else if (search.chef && search.meteo) {
-    const chef = s.chefs.find((c) => chefKey(c.id) === search.chef);
+    const groupes = par === "zone" ? s.zones : s.chefs;
+    const chef = groupes.find((c) => chefKey(c.id) === search.chef);
     if (!chef) return null;
     const list = chef.chantiers.filter((x) => x.w.k === search.meteo);
     titre = `${chef.nom} · ${SEGMENT_LABEL[search.meteo]} (${list.length})`;
@@ -273,7 +278,7 @@ function Selection({ s, search }: { s: SyntheseMeteo; search: Search }) {
       w: x.w,
       detail: detailChantier(x.w),
       alerte: x.alerte,
-      chef: chef.nom,
+      chef: x.c.directeur.nom ?? "Sans chef désigné",
     }));
   } else {
     return null;
@@ -291,7 +296,7 @@ function Selection({ s, search }: { s: SyntheseMeteo; search: Search }) {
         </h2>
         <Link
           to="/suivi/meteo-chefs"
-          search={{}}
+          search={par === "zone" ? { par } : {}}
           className="flex size-11 flex-none items-center justify-center rounded-xl border border-input"
           aria-label="Fermer la sélection"
         >
@@ -350,11 +355,38 @@ function AlerteTexte({ a }: { a: AlerteCritique }) {
   );
 }
 
-function Diagramme({ s }: { s: SyntheseMeteo }) {
+function Diagramme({ s, par }: { s: SyntheseMeteo; par: Par }) {
+  const groupes = par === "zone" ? s.zones : s.chefs;
   return (
     <section className="mb-6">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-lg font-extrabold">Par chef de chantier</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex rounded-xl border border-input bg-card p-1"
+          role="tablist"
+          aria-label="Regrouper la météo"
+        >
+          {(
+            [
+              ["chef", "Par chef de chantier"],
+              ["zone", "Par grande zone"],
+            ] as const
+          ).map(([k, label]) => (
+            <Link
+              key={k}
+              to="/suivi/meteo-chefs"
+              search={k === "zone" ? { par: "zone" } : {}}
+              role="tab"
+              aria-selected={par === k}
+              className={cn(
+                "flex min-h-[40px] items-center rounded-lg px-3 text-sm font-bold",
+                par === k ? "bg-forest text-white" : "text-muted-foreground hover:text-ink",
+              )}
+              data-testid={`regrouper-${k}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground">
           {SEGMENTS.map((k) => (
             <li key={k} className="flex items-center gap-1.5">
@@ -366,21 +398,32 @@ function Diagramme({ s }: { s: SyntheseMeteo }) {
           ))}
         </ul>
       </div>
-      {s.chefs.length === 0 ? (
+      {par === "zone" ? (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Une zone regroupe les chantiers rattachés à ce site. Même calcul que pour les chefs :
+          moyenne des chantiers renseignés de la zone. Un chantier sur plusieurs sites compte dans
+          chacun.
+        </p>
+      ) : null}
+      {groupes.length === 0 ? (
         <p className="rounded-2xl border border-border bg-card p-5 text-muted-foreground">
-          Aucun chantier actif avec un chef désigné.
+          Aucun chantier actif.
         </p>
       ) : null}
       <ol className="flex flex-col gap-3" data-testid="diagramme">
-        {s.chefs.map((c, i) => (
-          <LigneChef key={chefKey(c.id)} chef={c} i={i} />
+        {groupes.map((c, i) => (
+          <LigneChef key={`${par}-${chefKey(c.id)}`} chef={c} i={i} par={par} />
         ))}
       </ol>
     </section>
   );
 }
 
-function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
+function LigneChef({ chef, i, par }: { chef: ChefMeteo; i: number; par: Par }) {
+  const chefsZone =
+    par === "zone"
+      ? [...new Set(chef.chantiers.map((x) => x.c.directeur.nom ?? "Sans chef désigné"))]
+      : [];
   const [open, setOpen] = useState(false);
   const w = meteoDeNiveau(chef.niveau);
   const key = chefKey(chef.id);
@@ -390,7 +433,7 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
         "rounded-2xl border bg-card p-3.5 md:p-4",
         chef.alertes.length ? "border-wx-bad/50" : "border-border",
       )}
-      data-testid="ligne-chef"
+      data-testid={par === "zone" ? "ligne-zone" : "ligne-chef"}
       data-chef={chef.nom}
     >
       <div className="flex flex-col gap-3 md:grid md:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] md:items-center md:gap-5">
@@ -423,6 +466,11 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
               {pluriel(chef.total, "chantier")} ·{" "}
               {chef.renseignes === 0 ? "À renseigner" : couverture(chef.renseignes, chef.total)}
             </span>
+            {chefsZone.length ? (
+              <span className="block text-[13px] text-muted-foreground" data-testid="zone-chefs">
+                {chefsZone.length > 1 ? "Chefs" : "Chef"} : {chefsZone.join(", ")}
+              </span>
+            ) : null}
           </span>
         </button>
 
@@ -436,7 +484,7 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
               <Link
                 key={k}
                 to="/suivi/meteo-chefs"
-                search={{ chef: key, meteo: k }}
+                search={par === "zone" ? { par, chef: key, meteo: k } : { chef: key, meteo: k }}
                 className={cn(
                   "flex min-w-[36px] items-center justify-center text-sm font-extrabold transition-[flex-grow] duration-500 hover:brightness-110",
                   SEG_BG[k],
@@ -455,7 +503,7 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
                 <Link
                   key={k}
                   to="/suivi/meteo-chefs"
-                  search={{ chef: key, meteo: k }}
+                  search={par === "zone" ? { par, chef: key, meteo: k } : { chef: key, meteo: k }}
                   className={cn(
                     "inline-flex min-h-[36px] items-center rounded-full border px-3 text-[13px] font-bold",
                     SEG_CHIP[k],

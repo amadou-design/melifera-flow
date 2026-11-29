@@ -195,3 +195,28 @@ describe("Météo des chefs de chantier", () => {
     expect(s.niveau).toBe("soleil");
   });
 });
+
+describe("Météo par grande zone", () => {
+  const surSite = (c: Chantier, ...sites: string[]): Chantier => ({ ...c, sites });
+  test("regroupe par site, même calcul, chantier multi-sites compté dans chaque zone", () => {
+    const s = syntheseMeteo([
+      surSite(vert("A"), "Jolofira"),
+      surSite(orange("B", IBRA), "Jolofira"),
+      surSite(rougeCritique("C"), "Sandiara"),
+      surSite(vert("D", IBRA), "Sandiara", "Ngazobil"),
+      gris("E"),
+    ]);
+    const z = Object.fromEntries(s.zones.map((g) => [g.nom, g]));
+    expect(z["Jolofira"]!.score).toBe(75);
+    expect(z["Jolofira"]!.niveau).toBe("soleil");
+    expect(z["Sandiara"]!.score).toBe(50);
+    expect(z["Sandiara"]!.alertes).toHaveLength(1);
+    expect(z["Ngazobil"]!.total).toBe(1);
+    expect(z["Sans site"]!.niveau).toBe("a_renseigner");
+    // Zone avec chantier critique en tête, « Sans site » en dernier.
+    expect(s.zones[0]!.nom).toBe("Sandiara");
+    expect(s.zones.at(-1)!.nom).toBe("Sans site");
+    // La météo globale reste celle des chefs.
+    expect(s.nbChefs).toBe(2);
+  });
+});

@@ -163,6 +163,26 @@ async function attendre(fn, timeout = 30000) {
 
   check("Aucun rechargement de la page Direction pendant le test", chargements === 0, `${chargements} chargement(s) complet(s)`);
 
+  // --- Vue par grande zone (sites) ----------------------------------------
+  for (const [p, label] of [[dg, "ordinateur"], [dgTel, "téléphone"]]) {
+    await p.goto(`${APP}/suivi/meteo-chefs`);
+    await p.getByTestId("regrouper-zone").click();
+    await p.getByTestId("ligne-zone").first().waitFor();
+    const zones = await p.getByTestId("ligne-zone").getByTestId("chef-nom").allInnerTexts();
+    check(`Zones (${label}) · une ligne par site, zone critique en tête`, zones[0] === "Sandiara" && ["Jolofira", "Ngazobil", "Sandiara"].every((z) => zones.includes(z)), zones.join(", "));
+    const san = p.getByTestId("ligne-zone").filter({ has: p.getByTestId("chef-nom").getByText("Sandiara", { exact: true }) });
+    const seg = san.getByTestId("segment-rouge");
+    if (p === dgTel) await seg.tap();
+    else await seg.click();
+    await p.getByTestId("selection").waitFor();
+    const titre = await p.getByTestId("selection-titre").innerText();
+    const items = await p.getByTestId("selection-chantier").allInnerTexts();
+    check(`Zones (${label}) · le segment rouge de Sandiara n'ouvre que ses chantiers rouges`, titre.startsWith("Sandiara · Bloqués ou en retard (1)") && items.length === 1 && items[0].includes("chambres froides"), titre);
+    if (p === dgTel) await p.getByTestId("ligne-zone").first().scrollIntoViewIfNeeded();
+    await p.screenshot({ path: `${SHOTS}/meteo-zones-${label}.png`, fullPage: true });
+  }
+
+
   await browser.close();
   const ko = results.filter((r) => !r.ok);
   console.log(`\n${results.length - ko.length}/${results.length} vérifications réussies`);
