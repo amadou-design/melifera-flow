@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 
+import { DirectionTabs } from "@/components/suivi/DirectionTabs";
 import { MeteoBadge, MeteoScene, METEO_TEXT } from "@/components/suivi/Meteo";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { dueText, fmtDay } from "@/lib/suivi/dates";
@@ -42,6 +43,7 @@ function VueDirection() {
 
   return (
     <SuiviShell>
+      <DirectionTabs />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-extrabold md:text-[30px]">Vue d'ensemble</h1>

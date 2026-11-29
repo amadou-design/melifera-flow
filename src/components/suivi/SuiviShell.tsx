@@ -1,7 +1,7 @@
 // Coque mobile du module Suivi Projets : barre verte, navigation basse sur
 // téléphone/tablette, bascule de rôle pour les personnes qui en cumulent.
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Building2, ClipboardList, Home, LogOut, Scale, WifiOff } from "lucide-react";
+import { Building2, ClipboardList, CloudSun, Home, LogOut, Scale, WifiOff } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { homeForRole, SUIVI_DEMO, useSuiviAuth } from "@/lib/suivi/auth";
@@ -16,7 +16,10 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/pesee", label: "Peser", icon: Scale },
   ],
   directeur: [{ to: "/suivi/chantiers", label: "Mes chantiers", icon: ClipboardList }],
-  dg: [{ to: "/suivi/direction", label: "Vue d'ensemble", icon: Building2 }],
+  dg: [
+    { to: "/suivi/direction", label: "Vue d'ensemble", icon: Building2 },
+    { to: "/suivi/meteo-chefs", label: "Météo des chefs", icon: CloudSun },
+  ],
 };
 
 export function useOnline(): boolean {

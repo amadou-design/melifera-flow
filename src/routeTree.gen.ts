@@ -22,6 +22,7 @@ import { Route as RequetesCorbeilleRouteImport } from './routes/requetes.corbeil
 import { Route as SuiviIndexRouteImport } from './routes/suivi.index'
 import { Route as SuiviConnexionRouteImport } from './routes/suivi.connexion'
 import { Route as SuiviDirectionRouteImport } from './routes/suivi.direction'
+import { Route as SuiviMeteoChefsRouteImport } from './routes/suivi.meteo-chefs'
 import { Route as SuiviPeseeRouteImport } from './routes/suivi.pesee'
 import { Route as SuiviSiteRouteImport } from './routes/suivi.site'
 import { Route as SuiviChantiersIndexRouteImport } from './routes/suivi.chantiers.index'
@@ -93,6 +94,11 @@ const SuiviDirectionRoute = SuiviDirectionRouteImport.update({
   path: '/direction',
   getParentRoute: () => SuiviRoute,
 } as any)
+const SuiviMeteoChefsRoute = SuiviMeteoChefsRouteImport.update({
+  id: '/meteo-chefs',
+  path: '/meteo-chefs',
+  getParentRoute: () => SuiviRoute,
+} as any)
 const SuiviPeseeRoute = SuiviPeseeRouteImport.update({
   id: '/pesee',
   path: '/pesee',
@@ -131,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
+  '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
+  '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes': typeof RequetesIndexRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
+  '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/requetes/corbeille'
     | '/suivi/connexion'
     | '/suivi/direction'
+    | '/suivi/meteo-chefs'
     | '/suivi/pesee'
     | '/suivi/site'
     | '/requetes/'
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
     | '/requetes/corbeille'
     | '/suivi/connexion'
     | '/suivi/direction'
+    | '/suivi/meteo-chefs'
     | '/suivi/pesee'
     | '/suivi/site'
     | '/requetes'
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '/requetes/corbeille'
     | '/suivi/connexion'
     | '/suivi/direction'
+    | '/suivi/meteo-chefs'
     | '/suivi/pesee'
     | '/suivi/site'
     | '/requetes/'
@@ -347,6 +359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviDirectionRouteImport
       parentRoute: typeof SuiviRoute
     }
+    '/suivi/meteo-chefs': {
+      id: '/suivi/meteo-chefs'
+      path: '/meteo-chefs'
+      fullPath: '/suivi/meteo-chefs'
+      preLoaderRoute: typeof SuiviMeteoChefsRouteImport
+      parentRoute: typeof SuiviRoute
+    }
     '/suivi/pesee': {
       id: '/suivi/pesee'
       path: '/pesee'
@@ -388,6 +407,7 @@ declare module '@tanstack/react-router' {
 interface SuiviRouteChildren {
   SuiviConnexionRoute: typeof SuiviConnexionRoute
   SuiviDirectionRoute: typeof SuiviDirectionRoute
+  SuiviMeteoChefsRoute: typeof SuiviMeteoChefsRoute
   SuiviPeseeRoute: typeof SuiviPeseeRoute
   SuiviSiteRoute: typeof SuiviSiteRoute
   SuiviIndexRoute: typeof SuiviIndexRoute
@@ -399,6 +419,7 @@ interface SuiviRouteChildren {
 const SuiviRouteChildren: SuiviRouteChildren = {
   SuiviConnexionRoute: SuiviConnexionRoute,
   SuiviDirectionRoute: SuiviDirectionRoute,
+  SuiviMeteoChefsRoute: SuiviMeteoChefsRoute,
   SuiviPeseeRoute: SuiviPeseeRoute,
   SuiviSiteRoute: SuiviSiteRoute,
   SuiviIndexRoute: SuiviIndexRoute,

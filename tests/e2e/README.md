@@ -21,3 +21,20 @@ Trois niveaux, tous sur données fictives.
 `fake-supabase.ts` remplace uniquement la couche HTTP de Supabase (connexion et appels
 de fonctions). Les droits sont appliqués par PostgreSQL lui-même. Il reste donc à
 rejouer ces parcours sur la vraie base Lovable Cloud une fois la migration appliquée.
+
+## Météo des chefs de chantier
+
+Test d'acceptation entre sessions séparées (Direction sur ordinateur et téléphone,
+chef de test, Moussa) avec les données de `supabase/seed/suivi_test_meteo_chefs.sql` :
+
+```bash
+tests/db/reset.sh
+psql -h /var/tmp/pgsuivi -p 54329 -U postgres -d suivi_test \
+  -f supabase/migrations/20261129230000_suivi_temps_reel.sql -f supabase/seed/suivi_test_meteo_chefs.sql
+# doublure + application comme ci-dessus, puis :
+node tests/e2e/meteo-chefs.cjs
+```
+
+La doublure n'émule pas Supabase Realtime : en local, les mises à jour arrivent par la
+relecture automatique (20 s au plus). Sur Lovable Cloud, avec la migration temps réel,
+elles arrivent en direct. Les tests RLS (`tests/db`) supposent la base sans ces données de test.
