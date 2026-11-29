@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { useHydrated } from "@/lib/suivi/use-hydrated";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import { useSuiviAuth } from "@/lib/suivi/auth";
@@ -45,6 +46,7 @@ const input =
   "min-h-[52px] w-full rounded-xl border bg-card px-3.5 text-base focus:border-forest focus:outline-3 focus:outline-forest-soft";
 
 function PointChantier() {
+  const hydrated = useHydrated();
   const { id } = Route.useParams();
   const { moi } = useSuiviAuth();
   const navigate = useNavigate();
@@ -319,7 +321,7 @@ function PointChantier() {
 
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || !hydrated}
           className="min-h-[52px] w-full rounded-xl bg-forest px-5 text-[15px] font-bold text-white hover:bg-forest-dark disabled:opacity-60"
         >
           {busy

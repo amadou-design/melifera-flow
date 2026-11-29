@@ -1,3 +1,4 @@
+import { useHydrated } from "@/lib/suivi/use-hydrated";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/suivi/connexion")({
 });
 
 function ConnexionPage() {
+  const hydrated = useHydrated();
   const { ready, session, moi, role, signIn, signOut } = useSuiviAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -97,7 +99,7 @@ function ConnexionPage() {
           />
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || !hydrated}
             className="min-h-[52px] w-full rounded-xl bg-forest text-[15px] font-bold text-white hover:bg-forest-dark disabled:opacity-60"
           >
             {busy ? "Connexion…" : "Se connecter"}
@@ -118,7 +120,7 @@ function ConnexionPage() {
                 <button
                   key={a.email}
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !hydrated}
                   onClick={() => void testProfile(a.email)}
                   className="flex min-h-[60px] items-center gap-3 rounded-2xl border border-border bg-card px-3 text-left hover:border-forest disabled:opacity-60"
                 >

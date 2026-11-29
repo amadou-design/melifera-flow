@@ -144,7 +144,7 @@ function FicheChantier() {
                       />
                     </span>
                     <span
-                      className="w-10 text-right font-semibold"
+                      className="w-12 text-right font-semibold whitespace-nowrap"
                       data-testid={`avancement-${t.nom}`}
                     >
                       {t.avancement} %

@@ -113,7 +113,7 @@ export function meteo(
     scene: "soleil",
     rank: 3,
     phrase: n
-      ? `Point du ${fmtDay(p.date)} : « ${n.livrable || n.nom} » prévu le ${fmtDay(n.echeance)}.`
+      ? `Point du ${fmtDay(p.date)} : « ${n.livrable || n.nom} » prévu le ${fmtDay(n.echeance)}`
       : "Tous les livrables sont validés.",
     blocage: null,
   };

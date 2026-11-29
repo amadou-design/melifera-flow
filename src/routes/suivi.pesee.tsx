@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, CloudOff } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 
+import { useHydrated } from "@/lib/suivi/use-hydrated";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { useSuiviAuth } from "@/lib/suivi/auth";
 import { fmtDay, fmtKg, isoDay } from "@/lib/suivi/dates";
@@ -27,6 +28,7 @@ const field =
   "min-h-[52px] w-full rounded-xl border bg-card px-3.5 text-base focus:border-forest focus:outline-3 focus:outline-forest-soft";
 
 function PeserUnBovin() {
+  const hydrated = useHydrated();
   const { moi } = useSuiviAuth();
   const search = Route.useSearch();
   const site = moi?.sites.find((s) => s.id === search.site) ?? moi?.sites[0] ?? null;
@@ -266,7 +268,7 @@ function PeserUnBovin() {
         <div className="flex flex-wrap gap-2.5">
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || !hydrated}
             className="min-h-[52px] flex-1 rounded-xl bg-forest px-5 text-[15px] font-bold text-white hover:bg-forest-dark disabled:opacity-60"
           >
             {busy ? "Enregistrement…" : "Enregistrer la pesée"}
