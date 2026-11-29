@@ -114,6 +114,11 @@ export interface Chantier {
   id: string;
   nom: string;
   objectif: string;
+  /** Activité choisie par la DG (vide pour les chantiers créés avant ce champ). */
+  activite?: string | null;
+  date_fin?: string | null;
+  livrables?: string;
+  site_ids?: string[];
   directeur: { id: string | null; nom: string | null };
   sites: string[];
   lots: { id: string; code: string; libelle: string; tetes: number }[];

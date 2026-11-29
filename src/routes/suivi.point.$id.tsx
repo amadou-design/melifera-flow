@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -93,6 +93,18 @@ function PointChantier() {
     return (
       <SuiviShell>
         <p>Seul le directeur de ce chantier peut faire le point.</p>
+      </SuiviShell>
+    );
+
+  if (c.taches.length === 0)
+    return (
+      <SuiviShell back={{ to: `/suivi/chantiers/${c.id}`, label: c.nom }}>
+        <p className="rounded-2xl border border-border bg-card p-6">
+          Ce chantier n'a pas encore de grande tâche.{" "}
+          <Link to="/suivi/tache/$id" params={{ id: c.id }} className="font-bold text-forest underline">
+            Ajouter la première tâche
+          </Link>
+        </p>
       </SuiviShell>
     );
 

@@ -10,6 +10,7 @@ import { homeForRole, useSuiviAuth } from "@/lib/suivi/auth";
 import { addDays, dueText, fmtDateTime, fmtDay, fmtKg, isoDay } from "@/lib/suivi/dates";
 import { avancement, meteo } from "@/lib/suivi/meteo";
 import type { Blocage, Chantier, PeseesLot } from "@/lib/suivi/types";
+import { activiteDe } from "@/lib/suivi/meteo-chefs";
 import { useChantiers } from "@/lib/suivi/use-chantiers";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,8 @@ function FicheChantier() {
     c && moi && c.directeur.id === moi.id && moi.roles.includes("directeur"),
   );
   const isDg = Boolean(moi?.roles.includes("dg"));
+  // Le directeur définit les grandes tâches ; la DG peut corriger (la base vérifie).
+  const peutTaches = isDirecteur || (isDg && role === "dg");
   const back =
     role === "dg"
       ? { to: "/suivi/direction", label: "Vue d'ensemble" }
@@ -83,7 +86,7 @@ function FicheChantier() {
             </div>
           </header>
 
-          {isDirecteur ? (
+          {isDirecteur && c.taches.length > 0 ? (
             <Link
               to="/suivi/point/$id"
               params={{ id: c.id }}
@@ -115,6 +118,13 @@ function FicheChantier() {
                 {pr.done}/{pr.total} livrables validés
               </span>
             </div>
+            {c.taches.length === 0 ? (
+              <p className="mt-2 text-muted-foreground" data-testid="aucune-tache">
+                {isDirecteur
+                  ? "Aucune grande tâche pour l'instant. Ajoutez-les : responsable, livrable vérifiable, échéance."
+                  : "Aucune grande tâche pour l'instant : le directeur du chantier doit les définir."}
+              </p>
+            ) : null}
             <ul>
               {c.taches.map((t) => (
                 <li
@@ -122,7 +132,20 @@ function FicheChantier() {
                   className="flex flex-col gap-1.5 border-t border-border py-3.5 first:border-t-0"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <span className="font-bold">{t.nom}</span>
+                    <span className="font-bold">
+                      {t.nom}
+                      {peutTaches && !t.validee ? (
+                        <Link
+                          to="/suivi/tache/$id"
+                          params={{ id: c.id }}
+                          search={{ tache: t.id }}
+                          className="ml-2 text-sm font-semibold text-forest underline"
+                          aria-label={`Modifier la tâche ${t.nom}`}
+                        >
+                          Modifier
+                        </Link>
+                      ) : null}
+                    </span>
                     <span
                       className={cn(
                         "rounded-lg px-2 py-0.5 text-xs font-bold whitespace-nowrap",
@@ -161,13 +184,60 @@ function FicheChantier() {
                 </li>
               ))}
             </ul>
+            {peutTaches ? (
+              <Link
+                to="/suivi/tache/$id"
+                params={{ id: c.id }}
+                className="mt-3 flex min-h-[48px] items-center justify-center rounded-xl border-[1.5px] border-forest px-4 font-bold text-forest hover:bg-forest-soft"
+              >
+                + Ajouter une grande tâche
+              </Link>
+            ) : null}
           </section>
         </div>
 
         <aside className="flex flex-col gap-5">
           <section className="rounded-2xl border border-border bg-card p-5">
-            <h2 className="text-lg font-extrabold">Objectif</h2>
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-extrabold">Objectif</h2>
+              {isDg && role === "dg" ? (
+                <Link
+                  to="/suivi/nouveau-chantier"
+                  search={{ chantier: c.id }}
+                  className="text-sm font-semibold text-forest underline"
+                >
+                  Modifier la fiche
+                </Link>
+              ) : null}
+            </div>
             <p className="mt-1">{c.objectif}</p>
+            <dl className="mt-3 grid gap-1 text-sm">
+              <div>
+                <dt className="inline text-muted-foreground">Activité : </dt>
+                <dd className="inline font-semibold">{activiteDe(c).nom}</dd>
+              </div>
+              {c.date_fin ? (
+                <div>
+                  <dt className="inline text-muted-foreground">Date finale : </dt>
+                  <dd className="inline font-semibold">
+                    {c.date_fin.split("-").reverse().join("/")}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            {c.livrables ? (
+              <>
+                <h3 className="mt-3 font-bold">Livrables clés</h3>
+                <ul className="mt-1 list-disc pl-5 text-sm">
+                  {c.livrables
+                    .split("\n")
+                    .filter((l) => l.trim())
+                    .map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                </ul>
+              </>
+            ) : null}
           </section>
           {leves.length ? (
             <section className="rounded-2xl border border-border bg-card p-5">

@@ -154,7 +154,11 @@ Bun.serve({
           return q.unsafe(
             call,
             keys.map((k) =>
-              args[k] === null || args[k] === undefined ? null : String(args[k]),
+              args[k] === null || args[k] === undefined
+                ? null
+                : Array.isArray(args[k])
+                  ? `{${(args[k] as unknown[]).map(String).join(",")}}`
+                  : String(args[k]),
             ) as never[],
           );
         });

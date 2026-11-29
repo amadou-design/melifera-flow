@@ -5,6 +5,23 @@ import { supabase } from "@/integrations/supabase/client";
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
 import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
 
+export interface ChantierForm {
+  nom: string;
+  objectif: string;
+  activite: string;
+  directeurId: string;
+  dateFin: string;
+  livrables: string;
+  siteIds: string[];
+}
+export interface TacheForm {
+  nom: string;
+  responsable: string;
+  livrable: string;
+  echeance: string;
+  critique: boolean;
+}
+
 export class SuiviError extends Error {
   constructor(
     message: string,
@@ -57,6 +74,51 @@ export const suiviApi = {
       p_decision_attendue: args.decisionAttendue,
       p_echeance_decision: args.echeanceDecision,
     }),
+  referentiel: () =>
+    call<{ directeurs: { id: string; nom: string }[]; sites: { id: string; nom: string }[] }>(
+      "suivi_referentiel",
+    ),
+  creerChantier: (f: ChantierForm) =>
+    call<string>("suivi_creer_chantier", {
+      p_nom: f.nom,
+      p_objectif: f.objectif,
+      p_activite: f.activite,
+      p_directeur: f.directeurId,
+      p_date_fin: f.dateFin,
+      p_livrables: f.livrables,
+      p_sites: f.siteIds,
+    }),
+  modifierChantier: (id: string, f: ChantierForm) =>
+    call<{ ok: boolean }>("suivi_modifier_chantier", {
+      p_chantier: id,
+      p_nom: f.nom,
+      p_objectif: f.objectif,
+      p_activite: f.activite,
+      p_directeur: f.directeurId,
+      p_date_fin: f.dateFin,
+      p_livrables: f.livrables,
+      p_sites: f.siteIds,
+    }),
+  ajouterTache: (chantierId: string, f: TacheForm) =>
+    call<string>("suivi_ajouter_tache", {
+      p_chantier: chantierId,
+      p_nom: f.nom,
+      p_responsable: f.responsable,
+      p_livrable: f.livrable,
+      p_echeance: f.echeance,
+      p_critique: f.critique,
+    }),
+  modifierTache: (tacheId: string, f: TacheForm) =>
+    call<{ ok: boolean }>("suivi_modifier_tache", {
+      p_tache: tacheId,
+      p_nom: f.nom,
+      p_responsable: f.responsable,
+      p_livrable: f.livrable,
+      p_echeance: f.echeance,
+      p_critique: f.critique,
+    }),
+  retirerTache: (tacheId: string) =>
+    call<{ ok: boolean }>("suivi_retirer_tache", { p_tache: tacheId }),
   decider: (blocageId: string, decision: string) =>
     call<{ ok: boolean }>("suivi_decider", { p_blocage: blocageId, p_decision: decision }),
   leverBlocage: (blocageId: string, commentaire: string) =>

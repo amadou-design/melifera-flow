@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { addDays, isoDay } from "../src/lib/suivi/dates";
 import {
+  activiteDe,
   explicationChef,
   meteoParActivite,
   totalParMeteo,
@@ -221,5 +222,13 @@ describe("Météo par activité", () => {
     expect(par["autres"]!.total).toBe(1);
     expect(acts[0]!.id).toBe("abattoir");
     expect(totalParMeteo(s)).toEqual({ vert: 3, orange: 1, rouge: 1, gris: 0 });
+  });
+
+  test("l'activité choisie par la DG sur la fiche prime sur les mots-clés du nom", () => {
+    const base = { nom: "Engraissement des veaux", objectif: "" };
+    expect(activiteDe(base).id).toBe("embouche");
+    expect(activiteDe({ ...base, activite: "ensilage" }).id).toBe("ensilage");
+    expect(activiteDe({ ...base, activite: "autres" }).id).toBe("autres");
+    expect(activiteDe({ ...base, activite: null }).id).toBe("embouche");
   });
 });

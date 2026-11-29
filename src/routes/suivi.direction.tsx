@@ -52,6 +52,13 @@ function VueDirection() {
             {counts.gris} à renseigner
           </p>
         </div>
+        <div className="flex gap-2">
+        <Link
+          to="/suivi/nouveau-chantier"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-white hover:bg-forest-dark"
+        >
+          + Nouveau chantier
+        </Link>
         <button
           type="button"
           onClick={() => void reload()}
@@ -59,6 +66,7 @@ function VueDirection() {
         >
           <RefreshCw className="size-4" /> Actualiser
         </button>
+        </div>
       </div>
       {error ? <p className="mb-4 rounded-xl bg-wx-bad-bg p-3 text-wx-bad">{error}</p> : null}
 

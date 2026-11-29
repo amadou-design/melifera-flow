@@ -23,11 +23,13 @@ import { Route as SuiviIndexRouteImport } from './routes/suivi.index'
 import { Route as SuiviConnexionRouteImport } from './routes/suivi.connexion'
 import { Route as SuiviDirectionRouteImport } from './routes/suivi.direction'
 import { Route as SuiviMeteoChefsRouteImport } from './routes/suivi.meteo-chefs'
+import { Route as SuiviNouveauChantierRouteImport } from './routes/suivi.nouveau-chantier'
 import { Route as SuiviPeseeRouteImport } from './routes/suivi.pesee'
 import { Route as SuiviSiteRouteImport } from './routes/suivi.site'
 import { Route as SuiviChantiersIndexRouteImport } from './routes/suivi.chantiers.index'
 import { Route as SuiviChantiersIdRouteImport } from './routes/suivi.chantiers.$id'
 import { Route as SuiviPointIdRouteImport } from './routes/suivi.point.$id'
+import { Route as SuiviTacheIdRouteImport } from './routes/suivi.tache.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -99,6 +101,11 @@ const SuiviMeteoChefsRoute = SuiviMeteoChefsRouteImport.update({
   path: '/meteo-chefs',
   getParentRoute: () => SuiviRoute,
 } as any)
+const SuiviNouveauChantierRoute = SuiviNouveauChantierRouteImport.update({
+  id: '/nouveau-chantier',
+  path: '/nouveau-chantier',
+  getParentRoute: () => SuiviRoute,
+} as any)
 const SuiviPeseeRoute = SuiviPeseeRouteImport.update({
   id: '/pesee',
   path: '/pesee',
@@ -124,6 +131,11 @@ const SuiviPointIdRoute = SuiviPointIdRouteImport.update({
   path: '/point/$id',
   getParentRoute: () => SuiviRoute,
 } as any)
+const SuiviTacheIdRoute = SuiviTacheIdRouteImport.update({
+  id: '/tache/$id',
+  path: '/tache/$id',
+  getParentRoute: () => SuiviRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -138,12 +150,14 @@ export interface FileRoutesByFullPath {
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
+  '/suivi/nouveau-chantier': typeof SuiviNouveauChantierRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
   '/suivi/point/$id': typeof SuiviPointIdRoute
+  '/suivi/tache/$id': typeof SuiviTacheIdRoute
   '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -158,12 +172,14 @@ export interface FileRoutesByTo {
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
+  '/suivi/nouveau-chantier': typeof SuiviNouveauChantierRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes': typeof RequetesIndexRoute
   '/suivi': typeof SuiviIndexRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
   '/suivi/point/$id': typeof SuiviPointIdRoute
+  '/suivi/tache/$id': typeof SuiviTacheIdRoute
   '/suivi/chantiers': typeof SuiviChantiersIndexRoute
 }
 export interface FileRoutesById {
@@ -180,12 +196,14 @@ export interface FileRoutesById {
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
+  '/suivi/nouveau-chantier': typeof SuiviNouveauChantierRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
   '/suivi/point/$id': typeof SuiviPointIdRoute
+  '/suivi/tache/$id': typeof SuiviTacheIdRoute
   '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
 }
 export interface FileRouteTypes {
@@ -203,12 +221,14 @@ export interface FileRouteTypes {
     | '/suivi/connexion'
     | '/suivi/direction'
     | '/suivi/meteo-chefs'
+    | '/suivi/nouveau-chantier'
     | '/suivi/pesee'
     | '/suivi/site'
     | '/requetes/'
     | '/suivi/'
     | '/suivi/chantiers/$id'
     | '/suivi/point/$id'
+    | '/suivi/tache/$id'
     | '/suivi/chantiers/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -223,12 +243,14 @@ export interface FileRouteTypes {
     | '/suivi/connexion'
     | '/suivi/direction'
     | '/suivi/meteo-chefs'
+    | '/suivi/nouveau-chantier'
     | '/suivi/pesee'
     | '/suivi/site'
     | '/requetes'
     | '/suivi'
     | '/suivi/chantiers/$id'
     | '/suivi/point/$id'
+    | '/suivi/tache/$id'
     | '/suivi/chantiers'
   id:
     | '__root__'
@@ -244,12 +266,14 @@ export interface FileRouteTypes {
     | '/suivi/connexion'
     | '/suivi/direction'
     | '/suivi/meteo-chefs'
+    | '/suivi/nouveau-chantier'
     | '/suivi/pesee'
     | '/suivi/site'
     | '/requetes/'
     | '/suivi/'
     | '/suivi/chantiers/$id'
     | '/suivi/point/$id'
+    | '/suivi/tache/$id'
     | '/suivi/chantiers/'
   fileRoutesById: FileRoutesById
 }
@@ -366,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviMeteoChefsRouteImport
       parentRoute: typeof SuiviRoute
     }
+    '/suivi/nouveau-chantier': {
+      id: '/suivi/nouveau-chantier'
+      path: '/nouveau-chantier'
+      fullPath: '/suivi/nouveau-chantier'
+      preLoaderRoute: typeof SuiviNouveauChantierRouteImport
+      parentRoute: typeof SuiviRoute
+    }
     '/suivi/pesee': {
       id: '/suivi/pesee'
       path: '/pesee'
@@ -401,6 +432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviPointIdRouteImport
       parentRoute: typeof SuiviRoute
     }
+    '/suivi/tache/$id': {
+      id: '/suivi/tache/$id'
+      path: '/tache/$id'
+      fullPath: '/suivi/tache/$id'
+      preLoaderRoute: typeof SuiviTacheIdRouteImport
+      parentRoute: typeof SuiviRoute
+    }
   }
 }
 
@@ -408,11 +446,13 @@ interface SuiviRouteChildren {
   SuiviConnexionRoute: typeof SuiviConnexionRoute
   SuiviDirectionRoute: typeof SuiviDirectionRoute
   SuiviMeteoChefsRoute: typeof SuiviMeteoChefsRoute
+  SuiviNouveauChantierRoute: typeof SuiviNouveauChantierRoute
   SuiviPeseeRoute: typeof SuiviPeseeRoute
   SuiviSiteRoute: typeof SuiviSiteRoute
   SuiviIndexRoute: typeof SuiviIndexRoute
   SuiviChantiersIdRoute: typeof SuiviChantiersIdRoute
   SuiviPointIdRoute: typeof SuiviPointIdRoute
+  SuiviTacheIdRoute: typeof SuiviTacheIdRoute
   SuiviChantiersIndexRoute: typeof SuiviChantiersIndexRoute
 }
 
@@ -420,11 +460,13 @@ const SuiviRouteChildren: SuiviRouteChildren = {
   SuiviConnexionRoute: SuiviConnexionRoute,
   SuiviDirectionRoute: SuiviDirectionRoute,
   SuiviMeteoChefsRoute: SuiviMeteoChefsRoute,
+  SuiviNouveauChantierRoute: SuiviNouveauChantierRoute,
   SuiviPeseeRoute: SuiviPeseeRoute,
   SuiviSiteRoute: SuiviSiteRoute,
   SuiviIndexRoute: SuiviIndexRoute,
   SuiviChantiersIdRoute: SuiviChantiersIdRoute,
   SuiviPointIdRoute: SuiviPointIdRoute,
+  SuiviTacheIdRoute: SuiviTacheIdRoute,
   SuiviChantiersIndexRoute: SuiviChantiersIndexRoute,
 }
 
