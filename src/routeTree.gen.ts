@@ -13,11 +13,20 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MesActionsRouteImport } from './routes/mes-actions'
 import { Route as NouvelleRequeteRouteImport } from './routes/nouvelle-requete'
 import { Route as ParametresRouteImport } from './routes/parametres'
+import { Route as SuiviRouteImport } from './routes/suivi'
 import { Route as TableauDeBordRouteImport } from './routes/tableau-de-bord'
 import { Route as ValidationsRouteImport } from './routes/validations'
 import { Route as RequetesIndexRouteImport } from './routes/requetes.index'
 import { Route as RequetesIdRouteImport } from './routes/requetes.$id'
 import { Route as RequetesCorbeilleRouteImport } from './routes/requetes.corbeille'
+import { Route as SuiviIndexRouteImport } from './routes/suivi.index'
+import { Route as SuiviConnexionRouteImport } from './routes/suivi.connexion'
+import { Route as SuiviDirectionRouteImport } from './routes/suivi.direction'
+import { Route as SuiviPeseeRouteImport } from './routes/suivi.pesee'
+import { Route as SuiviSiteRouteImport } from './routes/suivi.site'
+import { Route as SuiviChantiersIndexRouteImport } from './routes/suivi.chantiers.index'
+import { Route as SuiviChantiersIdRouteImport } from './routes/suivi.chantiers.$id'
+import { Route as SuiviPointIdRouteImport } from './routes/suivi.point.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,6 +46,11 @@ const NouvelleRequeteRoute = NouvelleRequeteRouteImport.update({
 const ParametresRoute = ParametresRouteImport.update({
   id: '/parametres',
   path: '/parametres',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuiviRoute = SuiviRouteImport.update({
+  id: '/suivi',
+  path: '/suivi',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TableauDeBordRoute = TableauDeBordRouteImport.update({
@@ -64,17 +78,66 @@ const RequetesCorbeilleRoute = RequetesCorbeilleRouteImport.update({
   path: '/requetes/corbeille',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SuiviIndexRoute = SuiviIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviConnexionRoute = SuiviConnexionRouteImport.update({
+  id: '/connexion',
+  path: '/connexion',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviDirectionRoute = SuiviDirectionRouteImport.update({
+  id: '/direction',
+  path: '/direction',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviPeseeRoute = SuiviPeseeRouteImport.update({
+  id: '/pesee',
+  path: '/pesee',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviSiteRoute = SuiviSiteRouteImport.update({
+  id: '/site',
+  path: '/site',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviChantiersIndexRoute = SuiviChantiersIndexRouteImport.update({
+  id: '/chantiers/',
+  path: '/chantiers/',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviChantiersIdRoute = SuiviChantiersIdRouteImport.update({
+  id: '/chantiers/$id',
+  path: '/chantiers/$id',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviPointIdRoute = SuiviPointIdRouteImport.update({
+  id: '/point/$id',
+  path: '/point/$id',
+  getParentRoute: () => SuiviRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/mes-actions': typeof MesActionsRoute
   '/nouvelle-requete': typeof NouvelleRequeteRoute
   '/parametres': typeof ParametresRoute
+  '/suivi': typeof SuiviRouteWithChildren
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
+  '/suivi/connexion': typeof SuiviConnexionRoute
+  '/suivi/direction': typeof SuiviDirectionRoute
+  '/suivi/pesee': typeof SuiviPeseeRoute
+  '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
+  '/suivi/': typeof SuiviIndexRoute
+  '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
+  '/suivi/point/$id': typeof SuiviPointIdRoute
+  '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -85,7 +148,15 @@ export interface FileRoutesByTo {
   '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
+  '/suivi/connexion': typeof SuiviConnexionRoute
+  '/suivi/direction': typeof SuiviDirectionRoute
+  '/suivi/pesee': typeof SuiviPeseeRoute
+  '/suivi/site': typeof SuiviSiteRoute
   '/requetes': typeof RequetesIndexRoute
+  '/suivi': typeof SuiviIndexRoute
+  '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
+  '/suivi/point/$id': typeof SuiviPointIdRoute
+  '/suivi/chantiers': typeof SuiviChantiersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -93,11 +164,20 @@ export interface FileRoutesById {
   '/mes-actions': typeof MesActionsRoute
   '/nouvelle-requete': typeof NouvelleRequeteRoute
   '/parametres': typeof ParametresRoute
+  '/suivi': typeof SuiviRouteWithChildren
   '/tableau-de-bord': typeof TableauDeBordRoute
   '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
+  '/suivi/connexion': typeof SuiviConnexionRoute
+  '/suivi/direction': typeof SuiviDirectionRoute
+  '/suivi/pesee': typeof SuiviPeseeRoute
+  '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
+  '/suivi/': typeof SuiviIndexRoute
+  '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
+  '/suivi/point/$id': typeof SuiviPointIdRoute
+  '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -106,11 +186,20 @@ export interface FileRouteTypes {
     | '/mes-actions'
     | '/nouvelle-requete'
     | '/parametres'
+    | '/suivi'
     | '/tableau-de-bord'
     | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
+    | '/suivi/connexion'
+    | '/suivi/direction'
+    | '/suivi/pesee'
+    | '/suivi/site'
     | '/requetes/'
+    | '/suivi/'
+    | '/suivi/chantiers/$id'
+    | '/suivi/point/$id'
+    | '/suivi/chantiers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -121,18 +210,35 @@ export interface FileRouteTypes {
     | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
+    | '/suivi/connexion'
+    | '/suivi/direction'
+    | '/suivi/pesee'
+    | '/suivi/site'
     | '/requetes'
+    | '/suivi'
+    | '/suivi/chantiers/$id'
+    | '/suivi/point/$id'
+    | '/suivi/chantiers'
   id:
     | '__root__'
     | '/'
     | '/mes-actions'
     | '/nouvelle-requete'
     | '/parametres'
+    | '/suivi'
     | '/tableau-de-bord'
     | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
+    | '/suivi/connexion'
+    | '/suivi/direction'
+    | '/suivi/pesee'
+    | '/suivi/site'
     | '/requetes/'
+    | '/suivi/'
+    | '/suivi/chantiers/$id'
+    | '/suivi/point/$id'
+    | '/suivi/chantiers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -140,6 +246,7 @@ export interface RootRouteChildren {
   MesActionsRoute: typeof MesActionsRoute
   NouvelleRequeteRoute: typeof NouvelleRequeteRoute
   ParametresRoute: typeof ParametresRoute
+  SuiviRoute: typeof SuiviRouteWithChildren
   TableauDeBordRoute: typeof TableauDeBordRoute
   ValidationsRoute: typeof ValidationsRoute
   RequetesIdRoute: typeof RequetesIdRoute
@@ -177,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ParametresRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/suivi': {
+      id: '/suivi'
+      path: '/suivi'
+      fullPath: '/suivi'
+      preLoaderRoute: typeof SuiviRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tableau-de-bord': {
       id: '/tableau-de-bord'
       path: '/tableau-de-bord'
@@ -212,14 +326,95 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RequetesCorbeilleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/suivi/': {
+      id: '/suivi/'
+      path: '/'
+      fullPath: '/suivi/'
+      preLoaderRoute: typeof SuiviIndexRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/connexion': {
+      id: '/suivi/connexion'
+      path: '/connexion'
+      fullPath: '/suivi/connexion'
+      preLoaderRoute: typeof SuiviConnexionRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/direction': {
+      id: '/suivi/direction'
+      path: '/direction'
+      fullPath: '/suivi/direction'
+      preLoaderRoute: typeof SuiviDirectionRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/pesee': {
+      id: '/suivi/pesee'
+      path: '/pesee'
+      fullPath: '/suivi/pesee'
+      preLoaderRoute: typeof SuiviPeseeRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/site': {
+      id: '/suivi/site'
+      path: '/site'
+      fullPath: '/suivi/site'
+      preLoaderRoute: typeof SuiviSiteRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/chantiers/': {
+      id: '/suivi/chantiers/'
+      path: '/chantiers'
+      fullPath: '/suivi/chantiers/'
+      preLoaderRoute: typeof SuiviChantiersIndexRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/chantiers/$id': {
+      id: '/suivi/chantiers/$id'
+      path: '/chantiers/$id'
+      fullPath: '/suivi/chantiers/$id'
+      preLoaderRoute: typeof SuiviChantiersIdRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/point/$id': {
+      id: '/suivi/point/$id'
+      path: '/point/$id'
+      fullPath: '/suivi/point/$id'
+      preLoaderRoute: typeof SuiviPointIdRouteImport
+      parentRoute: typeof SuiviRoute
+    }
   }
 }
+
+interface SuiviRouteChildren {
+  SuiviConnexionRoute: typeof SuiviConnexionRoute
+  SuiviDirectionRoute: typeof SuiviDirectionRoute
+  SuiviPeseeRoute: typeof SuiviPeseeRoute
+  SuiviSiteRoute: typeof SuiviSiteRoute
+  SuiviIndexRoute: typeof SuiviIndexRoute
+  SuiviChantiersIdRoute: typeof SuiviChantiersIdRoute
+  SuiviPointIdRoute: typeof SuiviPointIdRoute
+  SuiviChantiersIndexRoute: typeof SuiviChantiersIndexRoute
+}
+
+const SuiviRouteChildren: SuiviRouteChildren = {
+  SuiviConnexionRoute: SuiviConnexionRoute,
+  SuiviDirectionRoute: SuiviDirectionRoute,
+  SuiviPeseeRoute: SuiviPeseeRoute,
+  SuiviSiteRoute: SuiviSiteRoute,
+  SuiviIndexRoute: SuiviIndexRoute,
+  SuiviChantiersIdRoute: SuiviChantiersIdRoute,
+  SuiviPointIdRoute: SuiviPointIdRoute,
+  SuiviChantiersIndexRoute: SuiviChantiersIndexRoute,
+}
+
+const SuiviRouteWithChildren = SuiviRoute._addFileChildren(SuiviRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   MesActionsRoute: MesActionsRoute,
   NouvelleRequeteRoute: NouvelleRequeteRoute,
   ParametresRoute: ParametresRoute,
+  SuiviRoute: SuiviRouteWithChildren,
   TableauDeBordRoute: TableauDeBordRoute,
   ValidationsRoute: ValidationsRoute,
   RequetesIdRoute: RequetesIdRoute,
