@@ -47,6 +47,8 @@ export const Route = createFileRoute("/requetes/")({
         property: "og:description",
         content: "Toutes les requêtes internes MELIFERA, filtrables et triables.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (

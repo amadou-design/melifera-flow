@@ -96,6 +96,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   opexCategories: DEFAULT_OPEX_CATEGORIES,
   /** Seuil au-delà duquel le circuit Projet est proposé automatiquement. */
   projectThreshold: 5_000_000,
+  authorityUsers: { BU: [], RAF: [], DG: [], PRESIDENT: [] },
 };
 
 /** Fusionne des réglages partiels avec les valeurs par défaut. */
@@ -108,11 +109,12 @@ export function mergeSettings(partial: Partial<AppSettings> | null | undefined):
     opexCategories: partial.opexCategories?.length
       ? partial.opexCategories
       : DEFAULT_OPEX_CATEGORIES,
+    authorityUsers: { ...DEFAULT_SETTINGS.authorityUsers, ...partial.authorityUsers },
   };
 }
 
 export function tierForAmount(settings: AppSettings, amount: number | null): AmountTier | null {
-  if (amount === null || amount === undefined || Number.isNaN(amount)) return null;
+  if (amount === null || amount === undefined || !Number.isFinite(amount) || amount < 0) return null;
   return (
     settings.tiers.find((t) => amount >= t.min && (t.max === null || amount <= t.max)) ?? null
   );
@@ -295,16 +297,24 @@ export function urgencyRegularisationOverdue(request: Request, settings: AppSett
 
 /** Le paiement est-il autorisé ? (validations obligatoires terminées) */
 export function canMarkPayment(request: Request): { ok: boolean; reason?: string } {
+  if (request.cancelledAt || request.deletedAt || request.status === "cloturee" || request.status === "rejetee_ajournee")
+    return { ok: false, reason: "Ce dossier n'est plus actif." };
   if (request.validationAdministrative !== "validee")
     return { ok: false, reason: "La validation administrative n'est pas finalisée." };
   if (request.finance?.avis !== "favorable" && request.finance?.avis !== "favorable_conditions")
     return { ok: false, reason: "L'avis Finance n'est pas favorable." };
+  if (!request.finance.budgetDisponible || !request.finance.conformiteActivite || !request.finance.absenceDoublon || !request.finance.coherencePrix || !request.finance.engagementsPris)
+    return { ok: false, reason: "Les cinq contrôles Finance doivent être finalisés." };
+  const required = request.requiredValidators ?? validationRule(request.policySnapshot ?? DEFAULT_SETTINGS, request).validators;
+  if (required.some((authority) => !request.approvals?.some((a) => a.authority === authority && a.decision === "approuvee" && (authority === "BU" || a.userId !== request.requesterId))))
+    return { ok: false, reason: "Les autorisations obligatoires de la matrice ne sont pas terminées." };
   return { ok: true };
 }
 
 /** La clôture exige une preuve de réception ou une justification écrite. */
 export function canClose(request: Request): { ok: boolean; reason?: string } {
-  const hasReception = request.documents.some((d) => d.category === "reception");
+  if (request.cancelledAt || request.deletedAt || request.status === "rejetee_ajournee") return { ok: false, reason: "Ce dossier n'est plus actif." };
+  const hasReception = request.documents.some((d) => d.category === "reception" && Boolean(d.dataUrl));
   if (hasReception || request.closureJustification?.trim()) return { ok: true };
   return {
     ok: false,

@@ -28,6 +28,7 @@ import {
   canEditOpinions,
   canReviewFinance,
   canValidateRequest,
+  canViewRequest,
 } from "./permissions";
 import {
   canClose,
@@ -45,7 +46,7 @@ import {
   fetchRequests,
   insertRequest,
   nextReference,
-  updateRequest,
+  updateRequest as persistRequest,
 } from "./requests-repo";
 import { fetchSettings, saveSettings as persistSettings } from "./settings-repo";
 import type {
@@ -64,6 +65,8 @@ import type {
   StatusId,
 } from "./types";
 import { STATUS_MAP } from "./workflow";
+import { canApproveAuthority, pendingAuthorities, validateFinance, validateProjectStep, validateSettings, validateSubmission, validateTransition } from "./procedure-rules";
+import type { ValidatorRole } from "./types";
 
 
 export type MutationResult = { ok: boolean; error?: string };
@@ -111,7 +114,9 @@ interface StoreValue {
     decision: "valider" | "complement" | "rejeter",
     motif?: string,
   ) => Promise<MutationResult>;
-  /** Suppression définitive réservée aux brouillons (Administrateur). */
+  approveAuthority: (id: string, authority: ValidatorRole, decision: "approuvee" | "rejetee", comment?: string) => Promise<MutationResult>;
+  amendRequest: (id: string, patch: Pick<Request, "context" | "amountHT" | "amountTTC" | "vatRate">) => Promise<MutationResult>;
+  /** Suppression logique réservée aux brouillons (Administrateur). */
   deleteRequest: (id: string, motif?: string) => Promise<MutationResult>;
   /** Restauration depuis la Corbeille (Administrateur uniquement). */
   restoreRequest: (id: string) => Promise<MutationResult>;
@@ -135,7 +140,7 @@ interface StoreValue {
   /** Ajout d'une pièce justificative classée. */
   addDocument: (
     id: string,
-    doc: { name: string; category: DocumentCategory; version?: string; comment?: string },
+    doc: { name: string; category: DocumentCategory; version?: string; comment?: string; dataUrl?: string; projectStepKey?: number },
   ) => Promise<MutationResult>;
   removeDocument: (id: string, documentId: string) => Promise<MutationResult>;
   /** Validation a posteriori d'une urgence (régularisation documentaire). */
@@ -172,7 +177,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     try {
       const [rows, loadedSettings] = await Promise.all([
         fetchRequests(),
-        fetchSettings().catch(() => DEFAULT_SETTINGS),
+        fetchSettings(),
       ]);
       if (!mounted.current) return;
       setRequests(rows);
@@ -193,14 +198,19 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     mounted.current = true;
     void reload();
     const channel = supabase
-      .channel("melifera-requests")
+      .channel(`melifera-requests-${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "requests" }, () => {
         void reload();
       })
       .subscribe();
+    const settingsChannel = supabase.channel(`melifera-settings-${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_settings", filter: "key=eq.melifera" }, () => { void reload(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "app_settings", filter: "key=eq.melifera" }, () => { void reload(); })
+      .subscribe();
     return () => {
       mounted.current = false;
       void supabase.removeChannel(channel);
+      void supabase.removeChannel(settingsChannel);
     };
   }, [reload]);
 
@@ -243,7 +253,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     (id: string | null) => (id ? USERS.find((u) => u.id === id) : undefined),
     [],
   );
-  const getBusinessUnit = useCallback((id: string) => BUSINESS_UNITS.find((b) => b.id === id), []);
+  const getBusinessUnit = useCallback((id: string) => (settings.businessUnits ?? BUSINESS_UNITS).find((b) => b.id === id), [settings]);
 
   const applyLocal = useCallback((next: Request) => {
     setRequests((prev) => {
@@ -253,6 +263,12 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const author = currentUser?.name ?? "Utilisateur de test";
+
+  const updateRequest: typeof persistRequest = (id, transform, guard) => persistRequest(id, (r) => {
+    if (!currentUser || !activeRole || (!canViewRequest(r, currentUser, activeRole) && !(r.deletedAt && activeRole === "admin"))) throw new Error("Action refusée pour ce dossier.");
+    if (r.cancelledAt) throw new Error("Ce dossier est annulé et reste en lecture seule.");
+    return transform(r);
+  }, guard);
 
   const appendAudit = (request: Request, entry: Omit<AuditEntry, "id" | "date">): AuditEntry[] => [
     ...request.audit,
@@ -267,16 +283,19 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         activeRole === "admin" ||
         activeRole === "validateur" ||
         (activeRole === "demandeur" &&
-          target?.requester === currentUser?.name &&
-          target?.status === "complements_demandes" &&
-          toStatus === "a_verifier");
+          target?.requesterId === currentUser?.id &&
+          ((target?.status === "complements_demandes" && toStatus === "a_verifier") || (target?.status === "brouillon" && toStatus === "soumise")));
       if (!allowed) return { ok: false, error: "Action refusée pour votre rôle." };
       try {
         const next = await updateRequest(id, (r) => {
+          const refusal = validateTransition(r, toStatus, options.motif);
+          if (refusal) throw new Error(refusal);
+          if (toStatus === "soumise") { const invalid = validateSubmission(r); if (invalid) throw new Error(invalid); }
           const def = STATUS_MAP[toStatus];
-          const due = def.targetDays
-            ? new Date(Date.now() + def.targetDays * 86_400_000).toISOString()
-            : null;
+          const targetDays = settings.statusTargetDays?.[toStatus] ?? validationRule(r.policySnapshot ?? settings, r).targetDays;
+          const due = settings.statusTargetDays?.[toStatus] !== undefined
+            ? new Date(Date.now() + targetDays * 86_400_000).toISOString()
+            : r.dueDate ?? new Date(new Date(r.createdAt).getTime() + targetDays * 86_400_000).toISOString();
           const nextOwner =
             options.ownerId !== undefined ? options.ownerId : resolveOwner(toStatus, r);
           return {
@@ -284,9 +303,12 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
             status: toStatus,
             statusSince: new Date().toISOString(),
             ownerId: nextOwner,
-            nextAction: options.nextAction || def.defaultNextAction,
+            nextAction: options.nextAction || (r.circuit !== "projet" && toStatus === "autorisee" ? "Préparer le paiement" : def.defaultNextAction),
             dueDate: due,
             blocked: false,
+            ...((r.status === "complements_demandes" && toStatus === "a_verifier") || toStatus === "soumise" ? { validationAdministrative: "en_attente" as const, validatedBy: null, validatedAt: null } : {}),
+            ...(toStatus === "soumise" && r.requiredValidators?.includes("BU") && currentUser ? { approvals: [...(r.approvals ?? []).filter((a) => a.authority !== "BU"), { authority: "BU" as const, userId: currentUser.id, author, date: new Date().toISOString(), decision: "approuvee" as const, comment: "Visa BU à la soumission" }] } : {}),
+            ...(toStatus === "autorisee" ? { authorisedAt: new Date().toISOString() } : {}),
             ...(options.motif ? { decisionMotif: options.motif } : {}),
             audit: appendAudit(r, {
               author,
@@ -303,7 +325,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: errorMessage(e) };
       }
     },
-    [currentUser, activeRole, requests, author, applyLocal],
+    [currentUser, activeRole, requests, author, applyLocal, settings],
   );
 
   const decideValidation = useCallback<StoreValue["decideValidation"]>(
@@ -351,9 +373,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
               validatedAt: nowIso,
               ownerId: decision === "valider" ? resolveOwner(toStatus, r) : r.ownerId,
               nextAction: def.defaultNextAction,
-              dueDate: def.targetDays
-                ? new Date(Date.now() + def.targetDays * 86_400_000).toISOString()
-                : null,
+              dueDate: r.dueDate, 
               blocked: false,
               ...(motif ? { decisionMotif: motif } : {}),
               audit: appendAudit(r, {
@@ -440,7 +460,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       // Contrôle : seul le Responsable de BU crée une requête.
       if (!canCreateRequest(activeRole)) return null;
       // Aucune valeur par défaut silencieuse : le rattachement BU est obligatoire.
-      if (!draft.businessUnitId) return null;
+      if (!draft.businessUnitId || validateSubmission(draft)) return null;
       const nowIso = new Date().toISOString();
       try {
         const reference = await nextReference();
@@ -519,6 +539,13 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         const rule = validationRule(settings, { ...request, circuit });
         request.circuit = circuit;
         request.requiredValidators = rule.validators;
+        request.policySnapshot = structuredClone(settings);
+        request.procedureVersion = 2;
+        if (request.status === "brouillon") {
+          request.audit = request.audit.filter((a) => a.action === "Création de la requête");
+          request.nextAction = "Compléter et soumettre la requête";
+        }
+        request.approvals = request.status !== "brouillon" && rule.validators.includes("BU") && currentUser ? [{ authority: "BU", userId: currentUser.id, author, date: nowIso, decision: "approuvee", comment: "Visa BU : soumission de la demande par son responsable." }] : [];
         request.dueDate = new Date(Date.now() + rule.targetDays * 86_400_000).toISOString();
         if (circuit === "projet" && !request.projectSteps) {
           request.projectSteps = emptyProjectSteps();
@@ -552,6 +579,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
       try {
         const next = await updateRequest(id, (r) => {
+          if (r.status !== "brouillon") throw new Error("Suppression réservée aux brouillons.");
           if (r.deletedAt) throw new Error("Requête déjà supprimée.");
           return {
             ...r,
@@ -606,6 +634,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
     async (next) => {
       if (activeRole !== "admin")
         return { ok: false, error: "Paramétrage réservé à l'Administrateur." };
+      const invalid = validateSettings(next);
+      if (invalid) return { ok: false, error: invalid };
       try {
         await persistSettings(next);
         setSettings(next);
@@ -658,12 +688,18 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: "Seul un Administrateur peut confirmer le circuit." };
       try {
         const next = await updateRequest(id, (r) => {
+          if (r.paidAt || r.status === "cloturee") throw new Error("Le circuit ne peut plus être modifié après paiement ou clôture.");
+          if (circuit === "urgence" && !r.urgence?.active) throw new Error("L'urgence doit être déclarée avec les quatre informations obligatoires.");
           const rule = validationRule(settings, { ...r, circuit });
           return {
             ...r,
             circuit,
             circuitConfirmedBy: author,
             requiredValidators: rule.validators,
+            policySnapshot: structuredClone(settings),
+            approvals: r.approvals?.filter((a) => a.authority === "BU"),
+            authorisedAt: null,
+            dueDate: new Date(new Date(r.createdAt).getTime() + rule.targetDays * 86_400_000).toISOString(),
             projectSteps:
               circuit === "projet" && !r.projectSteps?.length ? emptyProjectSteps() : r.projectSteps,
             audit: appendAudit(r, {
@@ -690,10 +726,14 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
         !review.commentaire.trim()
       )
         return { ok: false, error: "Un commentaire est obligatoire pour cet avis financier." };
+      const invalid = validateFinance(review);
+      if (invalid) return { ok: false, error: invalid };
       const nowIso = new Date().toISOString();
       try {
         const next = await updateRequest(id, (r) => ({
           ...r,
+          approvals: r.approvals?.filter((a) => a.authority === "BU"),
+          authorisedAt: null,
           finance: { ...review, author, date: nowIso },
           audit: appendAudit(r, {
             author,
@@ -712,12 +752,17 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
   const updateProjectStep = useCallback<StoreValue["updateProjectStep"]>(
     async (id, stepKey, patch) => {
-      if (activeRole === "demandeur")
+      if (activeRole !== "admin" && activeRole !== "validateur")
         return { ok: false, error: "Suivi projet réservé aux administrateurs et validateurs." };
       const nowIso = new Date().toISOString();
       try {
         const next = await updateRequest(id, (r) => {
-          const steps = (r.projectSteps?.length ? r.projectSteps : emptyProjectSteps()).map((s) =>
+          if (r.circuit !== "projet") throw new Error("Ce dossier ne suit pas le circuit Projet.");
+          const source = r.projectSteps?.length ? r.projectSteps : emptyProjectSteps();
+          const invalid = validateProjectStep(source, stepKey, patch);
+          if (invalid) throw new Error(invalid);
+          if (stepKey === 3 && patch.status === "termine" && !canMarkPayment(r).ok) throw new Error("Finalisez les autorisations budgétaires avant de terminer cette étape.");
+          const steps = source.map((s) =>
             s.key === stepKey
               ? {
                   ...s,
@@ -738,7 +783,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
           );
           return {
             ...r,
-            projectSteps: steps,
+            projectSteps: steps.map((s) => s.key === stepKey + 1 && patch.status === "termine" && s.status === "a_venir" ? { ...s, status: "en_cours" as const, startDate: nowIso.slice(0, 10) } : s),
+            nextAction: r.validationAdministrative !== "validee" ? r.nextAction : patch.status === "termine" ? (PROJECT_STEP_LABEL[stepKey + 1] ?? "Clôturer le dossier") : patch.status === "en_cours" ? (PROJECT_STEP_LABEL[stepKey] ?? r.nextAction) : r.nextAction,
             audit: appendAudit(r, {
               author,
               action: `Étape projet ${stepKey} — ${PROJECT_STEP_LABEL[stepKey] ?? ""} mise à jour`,
@@ -772,6 +818,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
               author,
               ...(doc.version ? { version: doc.version } : {}),
               ...(doc.comment ? { comment: doc.comment } : {}),
+              ...(doc.dataUrl ? { dataUrl: doc.dataUrl } : {}),
+              ...(doc.projectStepKey ? { projectStepKey: doc.projectStepKey } : {}),
             },
           ],
           audit: appendAudit(r, { author, action: `Ajout du document « ${doc.name} »` }),
@@ -791,6 +839,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       try {
         const next = await updateRequest(id, (r) => {
           const doc = r.documents.find((d) => d.id === documentId);
+          if (activeRole !== "admin" && doc?.author !== author) throw new Error("Seul l'Administrateur ou l'auteur peut retirer ce document.");
           return {
             ...r,
             documents: r.documents.filter((d) => d.id !== documentId),
@@ -817,6 +866,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       try {
         const next = await updateRequest(id, (r) => {
           if (!r.urgence?.active) throw new Error("Cette requête n'est pas une urgence.");
+          if (!r.documents.some((d) => d.category === "urgence" && d.dataUrl) || pendingAuthorities(r).length) throw new Error("Ajoutez la pièce urgence et terminez les autorisations requises.");
           return {
             ...r,
             urgence: { ...r.urgence, regularisedAt: nowIso, regularisedBy: author },
@@ -838,7 +888,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
   const markPaid = useCallback<StoreValue["markPaid"]>(
     async (id) => {
-      if (activeRole === "demandeur")
+      if (activeRole !== "admin" && activeRole !== "validateur")
         return { ok: false, error: "Le paiement est enregistré par l'Administration." };
       const target = requests.find((r) => r.id === id);
       if (target) {
@@ -848,13 +898,17 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       const nowIso = new Date().toISOString();
       try {
         const next = await updateRequest(id, (r) => {
+          if (r.paidAt) throw new Error("Le paiement est déjà enregistré.");
           const check = canMarkPayment(r);
           if (!check.ok) throw new Error(check.reason ?? "Paiement bloqué.");
           return {
             ...r,
             paidAt: nowIso,
+            authorisedAt: r.authorisedAt ?? nowIso,
+            status: "paiement_traitement" as StatusId,
+            statusSince: nowIso,
             nextAction: "Réception / clôture",
-            audit: appendAudit(r, { author, action: "Paiement marqué comme effectué" }),
+            audit: appendAudit(r, { author, action: "Paiement marqué comme effectué", fromStatus: r.status, toStatus: "paiement_traitement" }),
           };
         });
         applyLocal(next);
@@ -868,7 +922,7 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
   const closeRequest = useCallback<StoreValue["closeRequest"]>(
     async (id, justification) => {
-      if (activeRole === "demandeur")
+      if (activeRole !== "admin" && activeRole !== "validateur")
         return { ok: false, error: "La clôture est prononcée par l'Administration." };
       const nowIso = new Date().toISOString();
       try {
@@ -903,14 +957,41 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
 
 
 
+  const approveAuthority = useCallback<StoreValue["approveAuthority"]>(async (id, authority, decision, comment = "") => {
+    if (decision === "rejetee" && !comment.trim()) return { ok: false, error: "Un motif est obligatoire pour refuser une autorisation." };
+    try {
+      const next = await updateRequest(id, (r) => {
+        if (!canApproveAuthority(r, authority, currentUser, activeRole, settings)) throw new Error("Cette autorisation n'attend pas votre action ou votre autorité n'est pas configurée.");
+        if (decision === "approuvee" && authority !== "BU" && (!r.finance || !["favorable", "favorable_conditions"].includes(r.finance.avis))) throw new Error("Enregistrez d'abord l'avis Finance favorable.");
+        if (!currentUser) throw new Error("Profil absent.");
+        const date = new Date().toISOString();
+        return { ...r, approvals: [...(r.approvals ?? []).filter((a) => a.authority !== authority), { authority, userId: currentUser.id, author, date, decision, comment }], audit: appendAudit(r, { author, action: `Autorisation ${authority} : ${decision}`, ...(comment ? { motif: comment } : {}) }) };
+      });
+      applyLocal(next); return { ok: true };
+    } catch (e) { return { ok: false, error: errorMessage(e) }; }
+  }, [currentUser, activeRole, settings, author, applyLocal]);
+
+  const amendRequest = useCallback<StoreValue["amendRequest"]>(async (id, patch) => {
+    try {
+      const next = await updateRequest(id, (r) => {
+        if (activeRole !== "admin" && !(activeRole === "demandeur" && r.requesterId === currentUser?.id && ["brouillon", "complements_demandes"].includes(r.status))) throw new Error("Modification réservée au demandeur en brouillon ou complément et à l'Administrateur.");
+        const amountChanged = patch.amountTTC !== r.amountTTC || patch.amountHT !== r.amountHT;
+        if (patch.amountTTC === null || patch.amountTTC < 0) throw new Error("Montant valide obligatoire.");
+        const rule = validationRule(settings, { ...r, ...patch });
+        return { ...r, ...patch, ...(amountChanged ? { requiredValidators: rule.validators, policySnapshot: structuredClone(settings), approvals: [], authorisedAt: null, finance: undefined, paidAt: null, dueDate: new Date(new Date(r.createdAt).getTime() + rule.targetDays * 86_400_000).toISOString() } : {}), audit: appendAudit(r, { author, action: amountChanged ? `Montant modifié : ${r.amountTTC} → ${patch.amountTTC} FCFA ; autorisations à renouveler` : "Compléments du demandeur enregistrés" }) };
+      });
+      applyLocal(next); return { ok: true };
+    } catch (e) { return { ok: false, error: errorMessage(e) }; }
+  }, [currentUser, activeRole, settings, author, applyLocal]);
+
   const value = useMemo<StoreValue>(
     () => ({
       requests,
       loading,
       error,
       reload,
-      users: USERS,
-      businessUnits: BUSINESS_UNITS,
+      users: USERS.map((u) => ({ ...u, businessUnitId: settings.userBusinessUnits?.[u.id] || u.businessUnitId })),
+      businessUnits: settings.businessUnits ?? BUSINESS_UNITS,
       currentUser,
       setCurrentUser,
       role: activeRole,
@@ -936,6 +1017,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       regulariseUrgency,
       markPaid,
       closeRequest,
+      approveAuthority,
+      amendRequest,
 
     }),
     [
@@ -968,6 +1051,8 @@ export function MeliferaProvider({ children }: { children: ReactNode }) {
       regulariseUrgency,
       markPaid,
       closeRequest,
+      approveAuthority,
+      amendRequest,
 
     ],
   );

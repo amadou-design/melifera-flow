@@ -47,6 +47,7 @@ export type Database = {
           reference: string
           requester_id: string | null
           requester_name: string
+          revision: number
           status: string
           updated_at: string
           validated_at: string | null
@@ -64,6 +65,7 @@ export type Database = {
           reference: string
           requester_id?: string | null
           requester_name: string
+          revision?: number
           status?: string
           updated_at?: string
           validated_at?: string | null
@@ -81,6 +83,7 @@ export type Database = {
           reference?: string
           requester_id?: string | null
           requester_name?: string
+          revision?: number
           status?: string
           updated_at?: string
           validated_at?: string | null

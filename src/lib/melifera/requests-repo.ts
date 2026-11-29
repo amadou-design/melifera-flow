@@ -24,6 +24,7 @@ type Row = {
   deleted_by: string | null;
   data: Record<string, unknown>;
   created_at: string;
+  revision: number;
 };
 
 /** Reconstitue une requête métier à partir d'une ligne de base. */
@@ -34,6 +35,7 @@ export function rowToRequest(row: Row): Request {
     id: row.id,
     reference: row.reference,
     createdAt: row.created_at,
+    revision: row.revision,
     requesterId: row.requester_id,
     requester: row.requester_name,
     businessUnitId: row.business_unit_id,
@@ -70,12 +72,14 @@ function requestToRow(request: Request): Record<string, unknown> {
 }
 
 export async function fetchRequests(): Promise<Request[]> {
-  const { data, error } = await supabase
-    .from("requests")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data as unknown as Row[]).map(rowToRequest);
+  const rows: Request[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from("requests").select("*").order("created_at", { ascending: false }).order("id").range(offset, offset + 499);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as unknown as Row[];
+    rows.push(...page.map(rowToRequest));
+    if (page.length < 500) return rows;
+  }
 }
 
 export async function fetchRequest(id: string): Promise<Request | null> {
@@ -105,7 +109,7 @@ export async function insertRequest(request: Request): Promise<Request> {
 
 export class ConcurrentDecisionError extends Error {
   constructor() {
-    super("Ce dossier a déjà été traité par un autre administrateur.");
+    super("Ce dossier a été modifié par un autre utilisateur. Rechargez-le avant de réessayer.");
     this.name = "ConcurrentDecisionError";
   }
 }
@@ -132,7 +136,8 @@ export async function updateRequest(
   let query = supabase
     .from("requests")
     .update(requestToRow(next) as never)
-    .eq("id", id);
+    .eq("id", id)
+    .eq("revision", current.revision ?? 0);
   if (guard?.validationAdministrative) {
     query = query.eq("validation_administrative", guard.validationAdministrative);
   }
@@ -140,5 +145,7 @@ export async function updateRequest(
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as unknown as Row[];
   if (rows.length === 0) throw new ConcurrentDecisionError();
-  return rowToRequest(rows[0]!);
+  const row = rows[0];
+  if (!row) throw new ConcurrentDecisionError();
+  return rowToRequest(row);
 }

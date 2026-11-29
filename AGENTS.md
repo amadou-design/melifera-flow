@@ -8,3 +8,9 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep procurement rules in browser-safe pure modules and test manual amount boundaries; screens must not duplicate approval guards.
+- Preserve existing request JSON and append audit entries; database triggers and revision compare-and-set protect submitted dossiers and concurrent decisions.
+- Persist the policy snapshot with each request so later settings edits do not silently change its required approvals.
+- Store document contents and stage-specific dossier fields with the existing request JSON to preserve its current access model without adding a separate authentication system.
+- Financial authority assignments are operational configuration, not security roles; the existing selectable-persona mode is not production authentication.

@@ -3,6 +3,10 @@ import { ArrowLeft, Paperclip, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { AuthorityApprovals } from "@/components/melifera/AuthorityApprovals";
+import { DocumentComposer } from "@/components/melifera/DocumentComposer";
+import { ProjectDossierFields } from "@/components/melifera/ProjectDossierFields";
+import { nextStatuses } from "@/lib/melifera/procedure-rules";
 import { AppShell } from "@/components/melifera/AppShell";
 import { AccessDenied, RequireUser } from "@/components/melifera/Guard";
 import { AlertTag, PhaseTag, StatusBadge, UrgencyTag } from "@/components/melifera/StatusBadge";
@@ -97,6 +101,8 @@ export const Route = createFileRoute("/requetes/$id")({
         property: "og:description",
         content: "Statut, responsable, prochaine action et historique complet d'une requête.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
@@ -133,6 +139,8 @@ function RequestDetailPage() {
     setFinanceReview,
     updateProjectStep,
     addDocument,
+    removeDocument,
+    amendRequest,
     regulariseUrgency,
     markPaid,
     closeRequest,
@@ -175,7 +183,9 @@ function RequestDetailPage() {
   const canEdit = canEditOpinions(role);
   const canDelete = canDeleteRequest(role) && request.status === "brouillon";
   const canCancel = canCancelRequest(role) && !request.cancelledAt && request.status !== "brouillon";
-  const pendingValidation = request.validationAdministrative === "en_attente";
+  const pendingValidation = !request.cancelledAt && request.status !== "brouillon" && request.validationAdministrative === "en_attente";
+  const next = nextStatuses(request);
+  const editable = !request.cancelledAt && request.status !== "cloturee";
   const circuit: CircuitId = request.circuit ?? "achat_courant";
   const rule = validationRule(settings, request);
   const requiredValidators = request.requiredValidators?.length
@@ -209,7 +219,7 @@ function RequestDetailPage() {
           className={`mb-4 rounded-md border px-4 py-3 text-sm ${
             urgenceOverdue
               ? "border-destructive/60 bg-destructive/10 text-destructive"
-              : "border-[#C49A4A]/50 bg-[#C49A4A]/10"
+              : "border-gold/50 bg-gold/10"
           }`}
         >
           <span className="font-semibold">
@@ -245,7 +255,7 @@ function RequestDetailPage() {
       ) : null}
 
       {pendingValidation ? (
-        <div className="mb-4 rounded-md border border-[#C49A4A]/50 bg-[#C49A4A]/10 px-4 py-3 text-sm">
+        <div className="mb-4 rounded-md border border-gold/50 bg-gold/10 px-4 py-3 text-sm">
           <span className="font-semibold text-primary">Validation administrative en attente</span>{" "}
           — ce dossier figure dans la file commune « À valider » de tous les administrateurs.
         </div>
@@ -347,7 +357,7 @@ function RequestDetailPage() {
               </span>
             </p>
           </div>
-          {isAdmin ? (
+          {isAdmin && editable ? (
             <div className="flex flex-wrap gap-2">
               {pendingValidation ? (
                 <Button
@@ -376,7 +386,7 @@ function RequestDetailPage() {
               <Button size="sm" variant="destructive" onClick={() => setAction("rejeter")}>
                 Rejeter
               </Button>
-              <Button size="sm" onClick={() => setAction("avancer")} disabled={def.next.length === 0}>
+              <Button size="sm" onClick={() => setAction("avancer")} disabled={next.length === 0}>
                 Passer à l'étape suivante
               </Button>
               <Button
@@ -424,7 +434,7 @@ function RequestDetailPage() {
               ) : null}
             </div>
 
-          ) : canResubmit ? (
+          ) : request.status === "brouillon" && role === "demandeur" ? <Button onClick={async () => { const res = await changeStatus(request.id, "soumise"); if (res.ok) toast.success("Requête soumise."); else toast.error(res.error); }}>Soumettre le brouillon</Button> : canResubmit ? (
             <Button
               size="sm"
               onClick={async () => {
@@ -448,8 +458,8 @@ function RequestDetailPage() {
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <Tabs defaultValue="synthese">
-          <TabsList>
+        <Tabs defaultValue="synthese" className="min-w-0">
+          <TabsList className="h-auto flex flex-wrap justify-start">
             <TabsTrigger value="synthese">Synthèse</TabsTrigger>
             <TabsTrigger value="instruction">Instruction</TabsTrigger>
             <TabsTrigger value="finance">Finance</TabsTrigger>
@@ -460,6 +470,7 @@ function RequestDetailPage() {
 
 
           <TabsContent value="synthese">
+            {editable && (isAdmin || canResubmit || (role === "demandeur" && request.status === "brouillon")) ? <AmendRequestForm context={request.context} amount={request.amountTTC} onSave={async (context, amount) => { const res = await amendRequest(request.id, { context, amountTTC: amount, amountHT: request.amountHT, vatRate: request.vatRate }); if (res.ok) toast.success("Modifications enregistrées."); else toast.error(res.error); }} /> : null}
             <div className="grid gap-6 rounded-md border border-border bg-card p-5 sm:grid-cols-2">
               <Field label="Date de création" value={formatDate(request.createdAt)} />
               <Field label="Catégorie" value={request.category} />
@@ -515,7 +526,7 @@ function RequestDetailPage() {
                   comment={o.comment}
                   author={o.author}
                   date={o.date}
-                  readOnly={!canEdit}
+                  readOnly={!canEdit || !editable}
                   onSave={async (v, c) => {
                     // Double protection : l'appel est refusé côté magasin d'état si le
                     // rôle actif n'est ni Administrateur ni Validateur.
@@ -530,9 +541,10 @@ function RequestDetailPage() {
           </TabsContent>
 
           <TabsContent value="finance">
+            <AuthorityApprovals request={request} />
             <FinanceBlock
               review={request.finance}
-              readOnly={!canReviewFinance(role)}
+              readOnly={!canReviewFinance(role) || !editable}
               onSave={async (r) => {
                 const res = await setFinanceReview(request.id, r);
                 if (res.ok) toast.success("Contrôles Finance enregistrés.");
@@ -557,9 +569,13 @@ function RequestDetailPage() {
                       status={step?.status ?? "a_venir"}
                       owner={step?.owner ?? ""}
                       targetDate={step?.targetDate ?? ""}
+                      startDate={step?.startDate ?? ""}
+                      details={step?.details ?? {}}
+                      history={step?.history ?? []}
+                      documents={request.documents.filter((d) => d.projectStepKey === s.key)}
                       comment={step?.comment ?? ""}
                       decision={step?.decision ?? ""}
-                      readOnly={role === "demandeur"}
+                      readOnly={role === "demandeur" || !editable}
                       onSave={async (patch) => {
                         const res = await updateProjectStep(request.id, s.key, patch);
                         if (res.ok) toast.success(`Étape ${s.key} mise à jour.`);
@@ -573,7 +589,7 @@ function RequestDetailPage() {
           ) : null}
 
           <TabsContent value="documents">
-            <div className="rounded-md border border-border bg-card">
+            <div className="overflow-x-auto rounded-md border border-border bg-card">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-secondary/60 text-left text-xs tracking-wide text-muted-foreground uppercase">
@@ -589,7 +605,8 @@ function RequestDetailPage() {
                     <tr key={d.id}>
                       <td className="flex items-center gap-2 px-4 py-3">
                         <Paperclip className="size-4 text-muted-foreground" />
-                        {d.name}
+                        {d.dataUrl ? <a href={d.dataUrl} download={d.name} className="text-primary underline">{d.name}</a> : d.name}
+                        {editable && (isAdmin || currentUser?.name === d.author) ? <Button size="icon" variant="ghost" aria-label={`Retirer ${d.name}`} title="Retirer le document" onClick={async () => { const res = await removeDocument(request.id, d.id); if (res.ok) toast.success("Document retiré et suppression journalisée."); else toast.error(res.error); }}><Trash2 className="size-4" /></Button> : null}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
                         {d.category ? DOCUMENT_CATEGORY_LABEL[d.category] : d.type}
@@ -610,13 +627,14 @@ function RequestDetailPage() {
                   ) : null}
                 </tbody>
               </table>
-              <AddDocumentForm
+              {editable ? <DocumentComposer project={circuit === "projet"}
                 onAdd={async (doc) => {
                   const res = await addDocument(request.id, doc);
                   if (res.ok) toast.success("Document ajouté.");
                   else toast.error(res.error ?? "Ajout refusé.");
+                  return res.ok;
                 }}
-              />
+              /> : null}
             </div>
           </TabsContent>
 
@@ -812,7 +830,8 @@ function RequestDetailPage() {
       <ActionDialog
         kind={action}
         onClose={() => setAction(null)}
-        nextStatuses={def.next}
+        key={action ?? "closed"}
+        nextStatuses={next}
         users={users.map((u) => ({ id: u.id, name: u.name, jobTitle: u.jobTitle }))}
         onSubmit={async (payload) => {
           const notify = (res: { ok: boolean; error?: string }, message: string) =>
@@ -963,7 +982,7 @@ function ActionDialog({
   const [ownerId, setOwnerId] = useState<string>(NO_OWNER);
   const [toStatus, setToStatus] = useState<StatusId | "">(nextStatuses[0] ?? "");
 
-  const requiresMotif = kind === "complement" || kind === "rejeter" || kind === "ajourner";
+  const requiresMotif = kind === "complement" || kind === "rejeter" || kind === "ajourner" || kind === "approuver_conditions";
   const titles: Record<ActionKind, string> = {
     complement: "Demander un complément",
     affecter: "Affecter un responsable",
@@ -1192,6 +1211,10 @@ function ProjectStepRow({
   status,
   owner,
   targetDate,
+  startDate,
+  details,
+  history,
+  documents,
   comment,
   decision,
   readOnly,
@@ -1202,6 +1225,10 @@ function ProjectStepRow({
   status: ProjectStepStatus;
   owner: string;
   targetDate: string;
+  startDate: string;
+  details: Record<string, string>;
+  history: { date: string; author: string; action: string }[];
+  documents: { id: string; name: string; dataUrl?: string | undefined }[];
   comment: string;
   decision: string;
   readOnly: boolean;
@@ -1209,26 +1236,29 @@ function ProjectStepRow({
     status?: ProjectStepStatus;
     owner?: string;
     targetDate?: string | null;
+    startDate?: string | null;
+    details?: Record<string, string>;
     comment?: string;
     decision?: string;
   }) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState({ status, owner, targetDate: targetDate ?? "", comment, decision });
+  const [state, setState] = useState({ status, owner, targetDate: targetDate ?? "", startDate, details, comment, decision });
 
   return (
     <div className="px-5 py-3">
-      <button
+      <Button
+        variant="ghost"
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-3 text-left"
+        className="flex h-auto w-full items-start gap-3 whitespace-normal text-left"
       >
         <span className="w-6 text-xs text-muted-foreground">{index}</span>
-        <span className="flex-1 text-sm font-medium">{PROJECT_STEP_LABEL[index] ?? label}</span>
+        <span className="min-w-0 flex-1 break-words text-sm font-medium">{PROJECT_STEP_LABEL[index] ?? label}</span>
         <span className="rounded-sm border border-border px-2 py-0.5 text-xs text-muted-foreground">
           {PROJECT_STEP_STATUS_LABEL[status]}
         </span>
-      </button>
+      </Button>
       {open ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
@@ -1259,6 +1289,7 @@ function ProjectStepRow({
               onChange={(e) => setState((s) => ({ ...s, owner: e.target.value }))}
             />
           </div>
+          <div><Label className="text-xs text-muted-foreground">Date de début</Label><Input aria-label={`Date de début étape ${index}`} type="date" disabled={readOnly} value={state.startDate.slice(0, 10)} onChange={(e) => setState((s) => ({ ...s, startDate: e.target.value }))} /></div>
           <div>
             <Label className="text-xs text-muted-foreground">Date cible</Label>
             <Input
@@ -1288,6 +1319,9 @@ function ProjectStepRow({
               onChange={(e) => setState((s) => ({ ...s, comment: e.target.value }))}
             />
           </div>
+          <ProjectDossierFields step={index} details={state.details} onChange={(details) => setState((s) => ({ ...s, details }))} readOnly={readOnly} />
+          <div className="sm:col-span-2"><h4 className="text-xs font-semibold">Pièces de cette étape</h4>{documents.length ? documents.map((d) => <p key={d.id} className="text-xs">{d.dataUrl ? <a href={d.dataUrl} download={d.name} className="text-primary underline">{d.name}</a> : d.name}</p>) : <p className="text-xs text-muted-foreground">Aucune pièce associée.</p>}</div>
+          <ul className="sm:col-span-2 space-y-1">{history.map((h, i) => <li key={`${h.date}-${i}`} className="text-xs text-muted-foreground">{formatDateTime(h.date)} · {h.author} · {h.action}</li>)}</ul>
           {!readOnly ? (
             <div className="sm:col-span-2 flex justify-end">
               <Button
@@ -1298,6 +1332,8 @@ function ProjectStepRow({
                     status: state.status,
                     owner: state.owner,
                     targetDate: state.targetDate || null,
+                    startDate: state.startDate || null,
+                    details: state.details,
                     comment: state.comment,
                     decision: state.decision,
                   })
@@ -1313,48 +1349,9 @@ function ProjectStepRow({
   );
 }
 
-/** Ajout d'une pièce justificative classée par type. */
-function AddDocumentForm({
-  onAdd,
-}: {
-  onAdd: (doc: {
-    name: string;
-    category: DocumentCategory;
-    version?: string;
-    comment?: string;
-  }) => void;
-}) {
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState<DocumentCategory>("demande");
-  const [version, setVersion] = useState("");
 
-  return (
-    <div className="grid gap-3 border-t border-border p-4 sm:grid-cols-[1fr_200px_140px_auto]">
-      <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du document" />
-      <Select value={category} onValueChange={(v) => setCategory(v as DocumentCategory)}>
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {DOCUMENT_CATEGORIES.map((c) => (
-            <SelectItem key={c.id} value={c.id}>
-              {c.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Input value={version} onChange={(e) => setVersion(e.target.value)} placeholder="Version" />
-      <Button
-        variant="outline"
-        onClick={() => {
-          if (!name.trim()) return;
-          onAdd({ name, category, ...(version ? { version } : {}) });
-          setName("");
-          setVersion("");
-        }}
-      >
-        Ajouter
-      </Button>
-    </div>
-  );
+function AmendRequestForm({ context, amount, onSave }: { context: string; amount: number | null; onSave: (context: string, amount: number) => Promise<void> }) {
+  const [text, setText] = useState(context);
+  const [value, setValue] = useState(amount === null ? "" : String(amount));
+  return <div className="mb-4 grid gap-3 border-b border-border pb-4"><Label htmlFor="amend-context">Informations / compléments</Label><Textarea id="amend-context" value={text} onChange={(e) => setText(e.target.value)} /><Label htmlFor="amend-amount">Montant TTC révisé (FCFA)</Label><Input id="amend-amount" type="number" min="0" value={value} onChange={(e) => setValue(e.target.value)} /><div><Button variant="outline" disabled={!value} onClick={() => void onSave(text, Number(value))}>Enregistrer les modifications</Button></div></div>;
 }

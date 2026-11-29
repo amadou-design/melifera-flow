@@ -108,6 +108,9 @@ export interface RequestDocument {
   category?: DocumentCategory | undefined;
   version?: string | undefined;
   comment?: string | undefined;
+  /** Contenu réel de la pièce, partagé avec le dossier. */
+  dataUrl?: string | undefined;
+  projectStepKey?: number | undefined;
 }
 
 
@@ -211,6 +214,11 @@ export interface Request {
   /** Justification de clôture lorsqu'aucune pièce de réception n'existe. */
   closureJustification?: string | undefined;
   paidAt?: string | null | undefined;
+  procedureVersion?: number | undefined;
+  approvals?: AuthorityApproval[] | undefined;
+  authorisedAt?: string | null | undefined;
+  policySnapshot?: AppSettings | undefined;
+  revision?: number | undefined;
 
   documents: RequestDocument[];
   opinions: ServiceOpinion[];
@@ -247,6 +255,20 @@ export interface AppSettings {
   opexCategories: string[];
   /** Montant à partir duquel le circuit Projet est proposé. */
   projectThreshold: number;
+  /** Délai initial de la première tranche : non fixé par le manuel. */
+  authorityUsers: Record<ValidatorRole, string[]>;
+  businessUnits?: BusinessUnit[] | undefined;
+  userBusinessUnits?: Record<string, string> | undefined;
+  statusTargetDays?: Partial<Record<StatusId, number>> | undefined;
+}
+
+export interface AuthorityApproval {
+  authority: ValidatorRole;
+  userId: string;
+  author: string;
+  date: string;
+  decision: "approuvee" | "rejetee";
+  comment: string;
 }
 
 export type FinanceOpinionValue =
@@ -309,4 +331,7 @@ export interface ProjectStep {
   comment: string;
   decision: string;
   history: ProjectStepHistoryEntry[];
+  documentIds?: string[] | undefined;
+  /** Champs métier du dossier correspondant à cette étape. */
+  details?: Record<string, string> | undefined;
 }

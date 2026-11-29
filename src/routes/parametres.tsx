@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/melifera/AppShell";
@@ -8,8 +8,10 @@ import { PhaseTag } from "@/components/melifera/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CIRCUITS, CIRCUIT_IDS, formatTierRange, VALIDATOR_LABELS } from "@/lib/melifera/procurement";
+import { CIRCUITS, CIRCUIT_IDS, formatTierRange, VALIDATOR_LABELS, VALIDATOR_ROLES } from "@/lib/melifera/procurement";
 import { canAdminister } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 import type { AppSettings, RoleId } from "@/lib/melifera/types";
@@ -29,6 +31,8 @@ export const Route = createFileRoute("/parametres")({
         property: "og:description",
         content: "Business Units, utilisateurs, rôles, statuts et délais cibles à valider par MELIFERA.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
@@ -49,6 +53,8 @@ function SettingsPage() {
   const isAdmin = canAdminister(role);
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [dirty, setDirty] = useState(false);
+
+  useEffect(() => { if (!dirty) setDraft(settings); }, [settings, dirty]);
 
   const patch = (next: Partial<AppSettings>) => {
     setDraft((d) => ({ ...d, ...next }));
@@ -82,8 +88,8 @@ function SettingsPage() {
               {businessUnits.map((b) => (
                 <tr key={b.id}>
                   <td className="px-5 py-3 font-medium">{b.code}</td>
-                  <td className="px-5 py-3">{b.name}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{b.responsible}</td>
+                  <td className="px-5 py-3"><Input aria-label={`Intitulé BU ${b.code}`} value={(draft.businessUnits ?? businessUnits).find((item) => item.id === b.id)?.name ?? b.name} onChange={(e) => patch({ businessUnits: (draft.businessUnits ?? businessUnits).map((item) => item.id === b.id ? { ...item, name: e.target.value } : item) })} /></td>
+                  <td className="px-5 py-3"><Input aria-label={`Responsable BU ${b.code}`} value={(draft.businessUnits ?? businessUnits).find((item) => item.id === b.id)?.responsible ?? b.responsible} onChange={(e) => patch({ businessUnits: (draft.businessUnits ?? businessUnits).map((item) => item.id === b.id ? { ...item, responsible: e.target.value } : item) })} /></td>
                 </tr>
               ))}
             </tbody>
@@ -107,11 +113,7 @@ function SettingsPage() {
                     {u.roles.map((r) => ROLE_LABEL[r]).join(" · ")}
                   </td>
                   <td className="px-5 py-3 text-muted-foreground">
-                    {u.businessUnitId
-                      ? (getBusinessUnit(u.businessUnitId)?.name ?? "BU à associer")
-                      : u.roles.includes("demandeur")
-                        ? "BU à associer"
-                        : "Direction"}
+                    {u.roles.includes("demandeur") ? <Select value={draft.userBusinessUnits?.[u.id] || "non_associe"} onValueChange={(id) => patch({ userBusinessUnits: { ...draft.userBusinessUnits, [u.id]: id === "non_associe" ? "" : id } })}><SelectTrigger aria-label={`BU de ${u.name}`}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="non_associe">BU à associer</SelectItem>{businessUnits.map((b) => <SelectItem key={b.id} value={b.id}>{b.code}</SelectItem>)}</SelectContent></Select> : "Direction"}
                   </td>
                 </tr>
               ))}
@@ -168,7 +170,7 @@ function SettingsPage() {
                     />
                   </td>
                   <td className="px-5 py-3 text-muted-foreground">
-                    {t.validators.map((v) => VALIDATOR_LABELS[v]).join(" + ")}
+                    <div className="space-y-2">{VALIDATOR_ROLES.map((v) => <label key={v} className="flex items-center gap-2 text-xs"><Checkbox checked={t.validators.includes(v)} disabled={!isAdmin} onCheckedChange={(checked) => { const tiers = [...draft.tiers]; tiers[i] = { ...t, validators: checked ? [...t.validators, v] : t.validators.filter((a) => a !== v) }; patch({ tiers }); }} />{VALIDATOR_LABELS[v]}</label>)}</div>
                   </td>
                   <td className="px-5 py-3">
                     <Input
@@ -187,6 +189,8 @@ function SettingsPage() {
             </tbody>
           </table>
 
+          <div className="border-t border-border px-5 py-4"><p className="text-sm font-semibold">Autorités habilitées à valider</p><div className="mt-3 grid gap-4 sm:grid-cols-2">{VALIDATOR_ROLES.map((v) => <div key={v}><p className="mb-2 text-xs font-medium">{VALIDATOR_LABELS[v]}</p>{users.filter((u) => v === "BU" ? u.roles.includes("demandeur") : u.roles.includes("validateur")).map((u) => <label key={u.id} className="mb-2 flex items-center gap-2 text-sm"><Checkbox checked={draft.authorityUsers[v].includes(u.id)} onCheckedChange={(checked) => patch({ authorityUsers: { ...draft.authorityUsers, [v]: checked ? [...draft.authorityUsers[v], u.id] : draft.authorityUsers[v].filter((id) => id !== u.id) } })} />{u.name}</label>)}{!draft.authorityUsers[v].length ? <p className="text-xs text-warning-foreground">À associer{v === "BU" ? " — le visa du demandeur est enregistré à la soumission." : ""}</p> : null}</div>)}</div></div>
+          <div className="border-t border-border px-5 py-4"><p className="mb-3 text-sm font-semibold">Validateurs du circuit urgence</p><div className="flex flex-wrap gap-4">{VALIDATOR_ROLES.map((v) => <label key={v} className="flex items-center gap-2 text-sm"><Checkbox checked={draft.urgencyValidators.includes(v)} onCheckedChange={(checked) => patch({ urgencyValidators: checked ? [...draft.urgencyValidators, v] : draft.urgencyValidators.filter((a) => a !== v) })} />{VALIDATOR_LABELS[v]}</label>)}</div></div>
           <div className="grid gap-4 border-t border-border px-5 py-4 sm:grid-cols-3">
             <div>
               <Label className="text-xs text-muted-foreground">
@@ -299,7 +303,7 @@ function SettingsPage() {
                   <td className="px-5 py-3 font-medium">{s.label}</td>
                   <td className="px-5 py-3 text-muted-foreground">{s.defaultNextAction}</td>
                   <td className="px-5 py-3 text-muted-foreground">
-                    {s.targetDays ? `${s.targetDays} j` : "—"}
+                    <Input aria-label={`Délai ${s.label}`} type="number" min="1" value={draft.statusTargetDays?.[s.id] ?? s.targetDays} onChange={(e) => patch({ statusTargetDays: { ...draft.statusTargetDays, [s.id]: Number(e.target.value) } })} />
                   </td>
                   <td className="px-5 py-3 text-muted-foreground">
                     {s.defaultOwnerService === "demandeur"

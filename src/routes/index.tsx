@@ -21,6 +21,8 @@ export const Route = createFileRoute("/")({
         content:
           "Connaître instantanément l'état de chaque requête, le responsable actuel et la prochaine action.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LoginPage,
@@ -60,7 +62,7 @@ function LoginPage() {
 
   const choose = (user: AppUser) => {
     if (user.roles.length > 1) setPending(user);
-    else connect(user, user.roles[0]!);
+    else { const role = user.roles[0]; if (role) connect(user, role); }
   };
 
   return (

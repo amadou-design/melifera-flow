@@ -76,7 +76,7 @@ export const canDeleteRequest = (role: RoleId | null) => role === "admin";
 /** File commune « À valider » — identique pour tous les administrateurs. */
 export function pendingValidationRequests(requests: Request[]): Request[] {
   return requests
-    .filter((r) => !r.deletedAt && r.validationAdministrative === "en_attente")
+    .filter((r) => !r.deletedAt && !r.cancelledAt && r.status !== "brouillon" && r.validationAdministrative === "en_attente")
     .sort((a, b) => {
       const urgencyRank = { critique: 0, elevee: 1, normale: 2 } as const;
       const ua = urgencyRank[a.urgency] ?? 2;
@@ -106,7 +106,7 @@ export function visibleRequests(
     return requests.filter((r) => r.ownerId === user.id || hasPendingOpinion(r));
   }
   // Responsable de BU : uniquement les requêtes qu'il a lui-même créées.
-  return requests.filter((r) => r.requester === user.name);
+  return requests.filter((r) => r.requesterId ? r.requesterId === user.id : r.requester === user.name);
 }
 
 /** Requêtes supprimées, réservées à la Corbeille administrateur. */

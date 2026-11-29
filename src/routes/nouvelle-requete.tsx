@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, Paperclip } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { DocumentComposer, type DocumentInput } from "@/components/melifera/DocumentComposer";
+import { validateSubmission } from "@/lib/melifera/procedure-rules";
 import { AppShell } from "@/components/melifera/AppShell";
 import { RequireRole } from "@/components/melifera/Guard";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,8 @@ export const Route = createFileRoute("/nouvelle-requete")({
         property: "og:description",
         content: "Formulaire en 6 étapes pour soumettre une requête interne.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
@@ -68,11 +72,11 @@ function NewRequestPage() {
   const { businessUnits, createRequest, currentUser, settings } = useMelifera();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
-  const [files, setFiles] = useState<{ name: string; category: DocumentCategory }[]>([]);
+  const [files, setFiles] = useState<DocumentInput[]>([]);
 
   const [form, setForm] = useState({
     // Aucun rattachement BU présélectionné : le choix doit être explicite.
-    businessUnitId: currentUser?.businessUnitId ?? "",
+    businessUnitId: "",
     department: "",
     project: "",
     category: CATEGORIES[1] as string,
@@ -87,6 +91,7 @@ function NewRequestPage() {
     location: "",
     desiredDeadline: "",
     amountHT: "",
+    amountTTC: "",
     vatRate: "18",
     budgetLine: "",
     fundingSource: "",
@@ -119,7 +124,7 @@ function NewRequestPage() {
     setForm((f) => ({ ...f, [k]: v }) as typeof form);
 
   const ht = form.amountHT ? Number(form.amountHT) : null;
-  const ttc = ht !== null ? Math.round(ht * (1 + Number(form.vatRate || 0) / 100)) : null;
+  const ttc = form.amountTTC ? Number(form.amountTTC) : ht !== null ? Math.round(ht * (1 + Number(form.vatRate || 0) / 100)) : null;
 
   const suggested = suggestCircuit({
     urgence: form.urgenceActive,
@@ -128,7 +133,7 @@ function NewRequestPage() {
     amount: ttc ?? ht,
     settings,
   });
-  const circuit: CircuitId = form.circuitOverride || suggested;
+  const circuit: CircuitId = form.urgenceActive ? "urgence" : form.circuitOverride || suggested;
   const rule = validationRule(settings, {
     amountHT: ht,
     amountTTC: ttc,
@@ -164,16 +169,19 @@ function NewRequestPage() {
     return true;
   };
 
-  const submit = async () => {
+  const [submitting, setSubmitting] = useState(false);
+  const submit = async (asDraft = false) => {
+    if (submitting) return;
     if (!form.businessUnitId) {
       toast.error("Sélectionnez la Business Unit de rattachement.");
       return;
     }
-    if (form.urgenceActive && !form.urgenceMotif.trim()) {
+    if (!asDraft && form.urgenceActive && !form.urgenceMotif.trim()) {
       toast.error("Une urgence exige un motif, un risque, un justificatif et l'autorité.");
       return;
     }
-    const created = await createRequest({
+    const payload = {
+      status: asDraft ? "brouillon" as const : "soumise" as const,
       businessUnitId: form.businessUnitId,
       department: form.department,
       project: form.project,
@@ -234,8 +242,17 @@ function NewRequestPage() {
         category: f.category,
         date: new Date().toISOString(),
         author: currentUser?.name ?? "Démonstration",
+        ...(f.dataUrl ? { dataUrl: f.dataUrl } : {}),
+        version: f.version || "1",
+        comment: f.comment || "",
+        ...(f.projectStepKey ? { projectStepKey: f.projectStepKey } : {}),
       })),
-    });
+    };
+    const invalid = validateSubmission(payload);
+    if (invalid) { toast.error(invalid); return; }
+    setSubmitting(true);
+    const created = await createRequest(payload);
+    setSubmitting(false);
     if (!created) {
       toast.error(
         "Création refusée : seul un Responsable de BU peut soumettre une requête, ou l'enregistrement a échoué.",
@@ -243,7 +260,7 @@ function NewRequestPage() {
       return;
     }
     toast.success(
-      `Requête ${created.reference} soumise — en attente de validation administrative`,
+      asDraft ? `Brouillon ${created.reference} enregistré` : `Requête ${created.reference} soumise — en attente de validation administrative`,
     );
     navigate({ to: "/requetes/$id", params: { id: created.id } });
   };
@@ -257,7 +274,8 @@ function NewRequestPage() {
       <ol className="flex flex-wrap gap-2">
         {STEPS.map((s, i) => (
           <li key={s}>
-            <button
+            <Button
+              variant="outline"
               type="button"
               onClick={() => i <= step && setStep(i)}
               className={cn(
@@ -271,7 +289,7 @@ function NewRequestPage() {
             >
               {i < step ? <Check className="size-3.5" /> : <span>{i + 1}.</span>}
               {s}
-            </button>
+            </Button>
           </li>
         ))}
       </ol>
@@ -325,9 +343,10 @@ function NewRequestPage() {
             <FieldSelect
               label="Circuit (corriger si nécessaire)"
               value={form.circuitOverride || suggested}
-              onChange={(v) => set("circuitOverride", v)}
+              onChange={(v) => { set("circuitOverride", v); set("urgenceActive", v === "urgence"); }}
               options={CIRCUIT_IDS.map((c) => ({ value: c, label: CIRCUITS[c].label }))}
             />
+            {circuit === "opex" ? <>
             <FieldSelect
               label="Catégorie OPEX"
               value={form.opexCategory}
@@ -339,6 +358,7 @@ function NewRequestPage() {
             <FieldText label="Prix unitaire estimatif (FCFA)" value={form.unitPrice} onChange={(v) => set("unitPrice", v.replace(/\D/g, ""))} />
             <FieldText label="Fournisseur proposé (si connu)" value={form.supplier} onChange={(v) => set("supplier", v)} />
             <FieldText label="Centre de coût" value={form.costCenter} onChange={(v) => set("costCenter", v)} />
+            </> : null}
 
             {isLivestock ? (
               <div className="md:col-span-2 grid gap-5 rounded-sm border border-border p-4 md:grid-cols-2">
@@ -401,6 +421,7 @@ function NewRequestPage() {
         {step === 4 ? (
           <div className="grid gap-5 md:grid-cols-2">
             <FieldText label="Montant HT" value={form.amountHT} onChange={(v) => set("amountHT", v.replace(/\D/g, ""))} />
+            <FieldText label="Montant TTC (saisie directe, FCFA)" value={form.amountTTC} onChange={(v) => set("amountTTC", v.replace(/\D/g, ""))} />
             <FieldText label="Taux de TVA (%)" value={form.vatRate} onChange={(v) => set("vatRate", v.replace(/\D/g, ""))} />
             <div className="md:col-span-2 rounded-sm border border-border bg-secondary/50 px-4 py-3 text-sm">
               Montant TTC calculé : <strong>{ttc === null ? "Donnée manquante" : formatAmount(ttc)}</strong>
@@ -426,34 +447,10 @@ function NewRequestPage() {
 
         {step === 5 ? (
           <div>
-            <p className="text-sm text-muted-foreground">
-              Les pièces justificatives sont classées par type. Dans cet environnement de
-              démonstration, l'ajout est simulé.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {(
-                [
-                  { name: "Note de besoin.pdf", category: "demande" },
-                  { name: "Devis fournisseur.pdf", category: "devis" },
-                  { name: "Fiche technique.pdf", category: "technique" },
-                  { name: "Justificatif urgence.pdf", category: "urgence" },
-                ] as { name: string; category: DocumentCategory }[]
-              ).map((f) => (
-                <Button
-                  key={f.name}
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setFiles((prev) => (prev.some((p) => p.name === f.name) ? prev : [...prev, f]))
-                  }
-                >
-                  <Paperclip className="size-4" /> Joindre {f.name}
-                </Button>
-              ))}
-            </div>
+            <DocumentComposer project={circuit === "projet"} onAdd={async (doc) => { setFiles((prev) => [...prev, doc]); return true; }} />
             <ul className="mt-4 space-y-2 text-sm">
               {files.map((f) => (
-                <li key={f.name} className="flex items-center gap-2 rounded-sm border border-border px-3 py-2">
+                <li key={`${f.name}-${files.indexOf(f)}`} className="flex items-center gap-2 rounded-sm border border-border px-3 py-2">
                   <Paperclip className="size-4 text-muted-foreground" /> {f.name}
                   <span className="ml-auto text-xs text-muted-foreground">
                     {DOCUMENT_CATEGORY_LABEL[f.category]}
@@ -494,6 +491,7 @@ function NewRequestPage() {
         ) : null}
 
 
+        <div className="mt-5"><Button variant="outline" disabled={submitting || !form.businessUnitId || !form.subject.trim()} onClick={() => void submit(true)}>Enregistrer un brouillon</Button></div>
         <div className="mt-8 flex justify-between border-t border-border pt-5">
           <Button variant="outline" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>
             Précédent
@@ -511,7 +509,7 @@ function NewRequestPage() {
               Continuer
             </Button>
           ) : (
-            <Button onClick={submit}>Soumettre la requête</Button>
+            <Button onClick={() => void submit()} disabled={submitting}>{submitting ? "Enregistrement…" : "Soumettre la requête"}</Button>
           )}
         </div>
       </section>
@@ -532,10 +530,11 @@ function FieldText({
   className?: string;
   type?: string;
 }) {
+  const id = useId();
   return (
     <div className={className}>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Input className="mt-1.5" type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+      <Input id={id} className="mt-1.5" type={type} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -551,10 +550,11 @@ function FieldArea({
   onChange: (v: string) => void;
   className?: string;
 }) {
+  const id = useId();
   return (
     <div className={className}>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Textarea className="mt-1.5" rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+      <Textarea id={id} className="mt-1.5" rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -572,11 +572,12 @@ function FieldSelect({
   options: { value: string; label: string }[];
   placeholder?: string;
 }) {
+  const id = useId();
   return (
     <div>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="mt-1.5">
+        <SelectTrigger id={id} className="mt-1.5">
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>

@@ -16,7 +16,9 @@ import {
   formatTierRange,
   tierForAmount,
   urgencyRegularisationOverdue,
+  urgencyNeedsRegularisation,
 } from "@/lib/melifera/procurement";
+import { awaitsUserAction } from "@/lib/melifera/procedure-rules";
 import { useMelifera } from "@/lib/melifera/store";
 import type { Request } from "@/lib/melifera/types";
 import {
@@ -46,6 +48,8 @@ export const Route = createFileRoute("/tableau-de-bord")({
         property: "og:description",
         content: "Pilotage des requêtes internes MELIFERA par phase, retard et responsable.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
@@ -109,7 +113,7 @@ function DashboardPage() {
   const late = open.filter(isOverdue);
   const blocked = open.filter(isBlocked);
   const unassigned = open.filter((r) => !r.ownerId);
-  const mine = open.filter((r) => r.ownerId === currentUser?.id);
+  const mine = currentUser ? open.filter((r) => awaitsUserAction(r, currentUser, role, settings)) : [];
   const closedThisMonth = requests.filter((r) => {
     if (r.status !== "cloturee") return false;
     const d = new Date(r.statusSince);
@@ -117,14 +121,14 @@ function DashboardPage() {
     return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
   });
 
-  const urgencesOuvertes = open.filter((r) => r.urgence?.active && !r.urgence.regularisedAt);
-  const urgencesARegulariser = open.filter((r) => urgencyRegularisationOverdue(r, settings));
+  const urgencesOuvertes = open.filter((r) => r.urgence?.active);
+  const urgencesARegulariser = open.filter(urgencyNeedsRegularisation);
   const complements = open.filter((r) => r.status === "complements_demandes");
   const montantOuvert = open.reduce((s2, r) => s2 + (r.amountTTC ?? 0), 0);
   const montantApprouve = requests
     .filter((r) => {
-      if (!r.validatedAt) return false;
-      const d = new Date(r.validatedAt);
+      if (!r.authorisedAt || r.cancelledAt || r.validationAdministrative !== "validee") return false;
+      const d = new Date(r.authorisedAt);
       const n = new Date();
       return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
     })
@@ -158,6 +162,7 @@ function DashboardPage() {
       const rank = (r: Request) =>
         (urgencyRegularisationOverdue(r, settings) ? 1000 : 0) +
         (isOverdue(r) ? 500 : 0) +
+        (r.urgence?.active ? 250 : 0) +
         ageInStatus(r);
       return rank(b) - rank(a);
     })
@@ -203,7 +208,7 @@ function DashboardPage() {
       ) : null}
 
       {pendingValidation.length > 0 ? (
-        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-md border border-[#C49A4A]/50 bg-[#C49A4A]/10 px-4 py-3 text-sm">
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-md border border-gold/50 bg-gold/10 px-4 py-3 text-sm">
           <span>
             <strong>{pendingValidation.length}</strong> requête(s) en attente de validation
             administrative dans la file commune.
@@ -251,7 +256,7 @@ function DashboardPage() {
           value={urgencesARegulariser.length}
           icon={Siren}
           tone="danger"
-          hint={`Au-delà de ${settings.urgencyRegularisationHours} h`}
+          hint={`Régularisation sous ${settings.urgencyRegularisationHours} h`}
         />
         <Metric label="Compléments demandés" value={complements.length} icon={CircleSlash} tone="warn" />
         <Metric
@@ -284,7 +289,7 @@ function DashboardPage() {
         <section className="rounded-md border border-border bg-card lg:col-span-2">
           <header className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="text-sm font-semibold tracking-wide uppercase">
-              Requêtes nécessitant une action
+              À traiter maintenant
             </h2>
             <span className="text-xs text-muted-foreground">{priority.length} dossier(s)</span>
           </header>
@@ -358,13 +363,7 @@ function DashboardPage() {
         </ul>
       </section>
 
-      <p className="mt-6 text-xs text-muted-foreground">
-        Aucun montant agrégé n'est affiché : plusieurs requêtes sont encore dépourvues de chiffrage
-        validé.{" "}
-        <span className="font-medium">
-          Les BU concernées : {getBusinessUnit("bu-apic")?.code}, {getBusinessUnit("bu-trans")?.code}.
-        </span>
-      </p>
+
     </AppShell>
   );
 }

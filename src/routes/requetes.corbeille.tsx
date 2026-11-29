@@ -24,6 +24,8 @@ export const Route = createFileRoute("/requetes/corbeille")({
         property: "og:description",
         content: "Suppressions logiques conservées avec leur journal d'audit et restaurables.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
