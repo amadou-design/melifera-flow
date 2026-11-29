@@ -5,19 +5,26 @@ import { Button } from "@/components/ui/button";
 import { canAccessPath, homePathForRole, type AppPath } from "@/lib/melifera/permissions";
 import { useMelifera } from "@/lib/melifera/store";
 
-/** Garde de démonstration — sera remplacée par une authentification réelle. */
+/** Garde de connexion : les droits réels sont appliqués par la base. */
 export function RequireUser({ children }: { children: ReactNode }) {
-  const { currentUser } = useMelifera();
+  const { currentUser, authReady } = useMelifera();
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4 text-sm text-muted-foreground">
+        Vérification de la session…
+      </div>
+    );
+  }
   if (!currentUser) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
         <div className="max-w-sm rounded-md border border-border bg-card p-8 text-center">
-          <h1 className="text-lg font-semibold">Aucun rôle sélectionné</h1>
+          <h1 className="text-lg font-semibold">Connexion requise</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Choisissez un profil de démonstration pour accéder à l'application.
+            Connectez-vous avec votre compte pour accéder aux requêtes.
           </p>
           <Button asChild className="mt-5">
-            <Link to="/">Choisir un rôle</Link>
+            <Link to="/">Se connecter</Link>
           </Button>
         </div>
       </div>
@@ -43,7 +50,11 @@ export function RequireRole({ path, children }: { path: AppPath; children: React
 
   return (
     <RequireUser>
-      {allowed ? children : <AccessDenied targetLabel="cette page" fallback={homePathForRole(role)} />}
+      {allowed ? (
+        children
+      ) : (
+        <AccessDenied targetLabel="cette page" fallback={homePathForRole(role)} />
+      )}
     </RequireUser>
   );
 }

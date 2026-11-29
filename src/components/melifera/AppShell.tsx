@@ -56,7 +56,7 @@ export function AppShell({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const { currentUser, users, setCurrentUser, role, setActiveRole, requests } = useMelifera();
+  const { currentUser, signOut, isDemo, role, setActiveRole, requests } = useMelifera();
   // Compteur de la file commune : identique pour tous les administrateurs.
   const pendingCount = pendingValidationRequests(requests).length;
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -142,10 +142,10 @@ export function AppShell({
               >
                 <span className="leading-tight">
                   <span className="block text-sm font-medium">
-                    {currentUser?.name ?? "Choisir un rôle"}
+                    {currentUser?.name ?? "Non connecté"}
                   </span>
                   <span className="block text-[11px] text-sidebar-foreground/70">
-                    {role ? ROLE_LABEL[role] : "Mode démonstration"}
+                    {role ? ROLE_LABEL[role] : ""}
                   </span>
                 </span>
                 <ChevronDown className="size-4 opacity-70" />
@@ -166,21 +166,12 @@ export function AppShell({
                   <DropdownMenuSeparator />
                 </>
               ) : null}
-              <DropdownMenuLabel>Changer de profil</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {users.map((u) => (
-                <DropdownMenuItem key={u.id} onClick={() => setCurrentUser(u)}>
-                  <span className="flex flex-col">
-                    <span className="text-sm">{u.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {u.roles.map((r) => ROLE_LABEL[r]).join(" · ")}
-                    </span>
-                  </span>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link to="/">Retour à l'écran de connexion</Link>
+              <DropdownMenuItem
+                onClick={() => {
+                  void signOut().then(() => navigate({ to: "/" }));
+                }}
+              >
+                Se déconnecter
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -212,8 +203,9 @@ export function AppShell({
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 lg:px-8">{children}</main>
 
         <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
-          Mode test — profils non sécurisés (le contrôle d'accès réel reste à mettre en place).
-          Environnement de démonstration — requêtes fictives, profils d'organisation configurés.
+          {isDemo
+            ? "Compte de démonstration — requêtes fictives, séparées des vraies requêtes. "
+            : ""}
           Rôles, délais et seuils à valider par MELIFERA.
         </footer>
       </div>

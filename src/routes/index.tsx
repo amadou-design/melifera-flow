@@ -1,15 +1,19 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ShieldCheck, UserRound, ClipboardCheck, ArrowLeft } from "lucide-react";
-import { useState } from "react";
+import { ShieldCheck, UserRound, ClipboardCheck, LogOut } from "lucide-react";
+import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ACHATS_DEMO, ACHATS_DEMO_ACCOUNTS, ACHATS_DEMO_PASSWORD } from "@/lib/melifera/session";
 import { useMelifera } from "@/lib/melifera/store";
-import type { AppUser, RoleId } from "@/lib/melifera/types";
+import type { RoleId } from "@/lib/melifera/types";
+import { useHydrated } from "@/lib/suivi/use-hydrated";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MELIFERA Requêtes — Connexion de démonstration" },
+      { title: "MELIFERA Requêtes — Connexion" },
       {
         name: "description",
         content:
@@ -51,18 +55,31 @@ export const ROLE_INFO: Record<
 };
 
 function LoginPage() {
-  const { users, setCurrentUser } = useMelifera();
+  const { authReady, currentUser, accountWithoutProfile, isDemo, signIn, signOut, setActiveRole } =
+    useMelifera();
   const navigate = useNavigate();
-  const [pending, setPending] = useState<AppUser | null>(null);
+  const hydrated = useHydrated();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
-  const connect = (user: AppUser, role: RoleId) => {
-    setCurrentUser(user, role);
+  const go = (role: RoleId) => {
+    setActiveRole(role);
     navigate({ to: role === "validateur" ? "/mes-actions" : "/tableau-de-bord" });
   };
 
-  const choose = (user: AppUser) => {
-    if (user.roles.length > 1) setPending(user);
-    else { const role = user.roles[0]; if (role) connect(user, role); }
+  const submit = async (mail: string, pass: string) => {
+    setBusy(true);
+    setMessage(null);
+    const err = await signIn(mail, pass);
+    setBusy(false);
+    if (err) setMessage(err);
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit(email, password);
   };
 
   return (
@@ -81,27 +98,33 @@ function LoginPage() {
           <ul className="mt-8 space-y-2 text-sm text-primary-foreground/75">
             <li>• 5 phases, 26 statuts, journal d'audit immuable.</li>
             <li>• Alertes sur les dossiers en retard, bloqués ou sans responsable.</li>
-            <li>• Rôles, délais et seuils définitifs à valider par MELIFERA.</li>
+            <li>• Chacun ne voit que les requêtes qui le concernent.</li>
           </ul>
         </div>
 
         <div className="rounded-md border border-border bg-card p-6 shadow-sm lg:p-8">
-          {pending ? (
+          {!authReady ? (
+            <p className="text-sm text-muted-foreground">Vérification de la session…</p>
+          ) : currentUser ? (
             <>
-              <h2 className="text-lg font-semibold">Rôle actif — {pending.name}</h2>
+              <h2 className="text-lg font-semibold">Bonjour {currentUser.name}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Cette personne cumule plusieurs rôles. Choisissez le rôle avec lequel vous
-                travaillez maintenant.
+                {currentUser.roles.length > 1
+                  ? "Vous cumulez plusieurs rôles. Choisissez celui avec lequel vous travaillez maintenant."
+                  : "Vous êtes connecté."}
+                {isDemo
+                  ? " Compte de démonstration : seules les requêtes fictives sont visibles."
+                  : ""}
               </p>
               <div className="mt-6 space-y-3">
-                {pending.roles.map((role) => {
+                {currentUser.roles.map((role) => {
                   const info = ROLE_INFO[role];
                   return (
                     <Button
                       key={role}
                       variant="outline"
                       className="h-auto w-full justify-start gap-3 px-4 py-3 text-left"
-                      onClick={() => connect(pending, role)}
+                      onClick={() => go(role)}
                     >
                       <info.icon className="size-4 shrink-0 text-primary" />
                       <span className="flex flex-col">
@@ -114,40 +137,88 @@ function LoginPage() {
                   );
                 })}
               </div>
-              <Button variant="ghost" className="mt-5 px-0" onClick={() => setPending(null)}>
-                <ArrowLeft className="size-4" /> Choisir une autre personne
+              <Button variant="ghost" className="mt-5 px-0" onClick={() => void signOut()}>
+                <LogOut className="size-4" /> Se déconnecter
+              </Button>
+            </>
+          ) : accountWithoutProfile ? (
+            <>
+              <h2 className="text-lg font-semibold">Compte sans accès aux requêtes</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Ce compte n'est rattaché à aucun profil MELIFERA Requêtes. Demandez à
+                l'Administration d'enregistrer votre adresse.
+              </p>
+              <Button variant="outline" className="mt-5" onClick={() => void signOut()}>
+                <LogOut className="size-4" /> Se déconnecter
               </Button>
             </>
           ) : (
             <>
-              <h2 className="text-lg font-semibold">Connexion de démonstration</h2>
+              <h2 className="text-lg font-semibold">Connexion</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Sélectionnez votre profil. L'authentification réelle sera branchée ultérieurement.
+                Connectez-vous avec votre compte MELIFERA (le même que pour le Suivi Projets).
               </p>
+              <form className="mt-6 space-y-4" onSubmit={onSubmit}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="email">Adresse e-mail</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="password">Mot de passe</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+                {message ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {message}
+                  </p>
+                ) : null}
+                <Button type="submit" className="w-full" disabled={!hydrated || busy}>
+                  {busy ? "Connexion…" : "Se connecter"}
+                </Button>
+              </form>
 
-              <div className="mt-6 grid gap-2 sm:grid-cols-2">
-                {users.map((u) => (
-                  <Button
-                    key={u.id}
-                    variant="outline"
-                    className="h-auto justify-start px-3 py-3 text-left"
-                    onClick={() => choose(u)}
-                  >
-                    <span className="flex flex-col">
-                      <span className="text-sm font-medium">{u.name}</span>
-                      <span className="text-xs whitespace-normal text-muted-foreground">
-                        {u.roles.map((r) => ROLE_INFO[r].label).join(" · ")}
-                      </span>
-                    </span>
-                  </Button>
-                ))}
-              </div>
+              {ACHATS_DEMO ? (
+                <div className="mt-6 border-t border-border pt-4">
+                  <p className="text-sm font-medium">Tester un profil</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Comptes fictifs, séparés des vraies requêtes.
+                  </p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {ACHATS_DEMO_ACCOUNTS.map((a) => (
+                      <Button
+                        key={a.email}
+                        variant="outline"
+                        className="h-auto justify-start px-3 py-3 text-left"
+                        disabled={!hydrated || busy}
+                        onClick={() => void submit(a.email, ACHATS_DEMO_PASSWORD)}
+                      >
+                        <span className="flex flex-col">
+                          <span className="text-sm font-medium">{a.nom}</span>
+                          <span className="text-xs whitespace-normal text-muted-foreground">
+                            {a.role}
+                          </span>
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </>
           )}
-
-          <p className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
-            Environnement de démonstration — requêtes fictives, profils d'organisation configurés.
-          </p>
         </div>
       </div>
     </div>

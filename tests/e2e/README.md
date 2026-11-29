@@ -1,4 +1,4 @@
-# Tests Suivi Projets
+# Tests Suivi Projets et requêtes d'achat
 
 Trois niveaux, tous sur données fictives.
 
@@ -17,7 +17,13 @@ Trois niveaux, tous sur données fictives.
      VITE_SUIVI_DEMO=true bunx vite dev --port 8080 --host 127.0.0.1 &
    node tests/e2e/parcours.cjs
    ```
+4. **Requêtes d'achat** (connexion par compte, cloisonnement, Politique d'achat) : après
+   `tests/db/reset.sh` puis `bun test tests/db` (qui pose les données de départ), avec la
+   doublure et l'application lancées comme ci-dessus :
+   ```bash
+   node tests/e2e/achats.cjs
+   ```
 
-`fake-supabase.ts` remplace uniquement la couche HTTP de Supabase (connexion et appels
-de fonctions). Les droits sont appliqués par PostgreSQL lui-même. Il reste donc à
+`fake-supabase.ts` remplace uniquement la couche HTTP de Supabase (connexion, appels
+de fonctions et un sous-ensemble de l'accès direct aux tables). Les droits sont appliqués par PostgreSQL lui-même. Il reste donc à
 rejouer ces parcours sur la vraie base Lovable Cloud une fois la migration appliquée.
