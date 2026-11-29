@@ -90,9 +90,27 @@ async function attendre(fn, timeout = 30000) {
   check("Tri · le chef avec un chantier critique est en tête", premiers[0] === CHEF_TEST, premiers.join(", "));
   const kpi = await dg.getByTestId("nb-critiques").innerText();
   check("Vue d'ensemble · nombre de critiques bloqués ou en retard = 1", /\b1\b/.test(kpi), kpi.replace(/\n/g, " "));
-  await dg.getByTestId("chef-meteo").first().click();
+  await ligne(dg, CHEF_TEST).getByTestId("chef-meteo").click();
+  await dg.getByTestId("fiche-chef").waitFor();
   const expl = await dg.getByTestId("chef-explication").innerText();
-  check("Toucher · le calcul est expliqué", expl.includes("62,5") && expl.includes("Éclaircie"), expl);
+  check("Clic sur un chef · le calcul est expliqué", expl.includes("62,5") && expl.includes("Éclaircie"), expl);
+  const ficheTitre = await dg.getByTestId("selection-titre").innerText();
+  const ficheChantiers = await dg.getByTestId("fiche-chef-chantier").allInnerTexts();
+  check(
+    "Clic sur un chef · ce qu'il a à faire : ses 4 chantiers, tâches, dernier point, blocage",
+    ficheTitre === `Ce que ${CHEF_TEST} a à faire` && ficheChantiers.length === 4 &&
+      ficheChantiers.every((t) => t.includes("GRANDES TÂCHES") || t.includes("Grandes tâches")) &&
+      ficheChantiers.some((t) => t.includes("Installation du groupe froid") && t.includes("Valider le versement de l'acompte")) &&
+      ficheChantiers.every((t) => t.includes("Dernier point")),
+    `${ficheTitre} · ${ficheChantiers.length} chantiers`,
+  );
+  // Sur téléphone aussi.
+  await ligne(dgTel, CHEF_TEST).getByTestId("chef-meteo").tap();
+  await dgTel.getByTestId("fiche-chef").waitFor();
+  check("Clic sur un chef (téléphone) · la fiche s'ouvre", (await dgTel.getByTestId("fiche-chef-chantier").count()) === 4);
+  await dgTel.screenshot({ path: `${SHOTS}/meteo-chefs-telephone-fiche-chef.png`, fullPage: true });
+  await dg.screenshot({ path: `${SHOTS}/meteo-chefs-ordinateur-fiche-chef.png`, fullPage: true });
+  await dgTel.getByRole("link", { name: "Fermer la sélection" }).tap();
   await dg.getByTestId("meteo-globale").click();
   check("Toucher · la météo globale est expliquée", (await dg.getByTestId("explication-globale").innerText()).includes("même poids"));
   await dg.screenshot({ path: `${SHOTS}/meteo-chefs-ordinateur-depart.png`, fullPage: true });

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { DirectionTabs } from "@/components/suivi/DirectionTabs";
 import { MeteoBadge, MeteoScene, METEO_TEXT } from "@/components/suivi/Meteo";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
-import { dueText } from "@/lib/suivi/dates";
+import { dueText, fmtDateTime, fmtDay, isoDay } from "@/lib/suivi/dates";
 import type { MeteoCle } from "@/lib/suivi/meteo";
 import {
   couverture,
@@ -262,6 +262,18 @@ function Selection({ s, search }: { s: SyntheseMeteo; search: Search }) {
           chef: c.nom,
         })),
     );
+  } else if (search.chef && !search.meteo) {
+    const chef = s.chefs.find((c) => chefKey(c.id) === search.chef);
+    if (!chef) return null;
+    return (
+      <section
+        ref={ref}
+        className="mb-6 scroll-mt-20 rounded-2xl border-2 border-forest bg-card p-4"
+        data-testid="selection"
+      >
+        <FicheChef chef={chef} />
+      </section>
+    );
   } else if (search.chef && search.meteo) {
     const chef = s.chefs.find((c) => chefKey(c.id) === search.chef);
     if (!chef) return null;
@@ -350,11 +362,177 @@ function AlerteTexte({ a }: { a: AlerteCritique }) {
   );
 }
 
+const TENABLE_TXT = { vert: "tenable", orange: "menacé", rouge: "bloqué" } as const;
+
+/** Ce que le chef a à faire : ses chantiers, tâches, derniers points, blocages et actions. */
+function FicheChef({ chef }: { chef: ChefMeteo }) {
+  const w = meteoDeNiveau(chef.niveau);
+  return (
+    <div data-testid="fiche-chef">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <MeteoScene meteo={w} size={60} />
+          <div>
+            <h2 className="text-xl font-extrabold" data-testid="selection-titre">
+              Ce que {chef.nom} a à faire
+            </h2>
+            <p className={cn("font-extrabold", METEO_TEXT[w.k])}>
+              {NIVEAU_LABEL[chef.niveau]}
+              {chef.score !== null ? (
+                <span className="font-semibold text-ink"> · score {fmtScore(chef.score)}</span>
+              ) : null}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {pluriel(chef.total, "chantier actif", "chantiers actifs")} ·{" "}
+              {chef.renseignes === 0 ? "À renseigner" : couverture(chef.renseignes, chef.total)}
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/suivi/meteo-chefs"
+          search={{}}
+          className="flex size-11 flex-none items-center justify-center rounded-xl border border-input"
+          aria-label="Fermer la sélection"
+        >
+          <X className="size-5" />
+        </Link>
+      </div>
+      <p
+        className="mb-4 rounded-xl bg-forest-soft p-3 text-[14.5px]"
+        data-testid="chef-explication"
+      >
+        {explicationChef(chef)}
+      </p>
+      <ul className="flex flex-col gap-3">
+        {chef.chantiers.map(({ c, w: cw, alerte }, i) => {
+          const blk = cw.blocage;
+          const p = c.points[0];
+          return (
+            <li
+              key={c.id}
+              className={cn(
+                "rounded-xl border p-3",
+                alerte ? "border-wx-bad/50 bg-wx-bad-bg/30" : "border-border",
+              )}
+              data-testid="fiche-chef-chantier"
+            >
+              <div className="flex items-start gap-3">
+                <MeteoBadge meteo={cw} size={44} delay={-((i * 0.87) % 5)} />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to="/suivi/chantiers/$id"
+                    params={{ id: c.id }}
+                    className="flex items-center gap-1 font-extrabold hover:underline"
+                  >
+                    {c.nom} <ChevronRight className="size-4 flex-none" />
+                  </Link>
+                  {c.sites.length ? (
+                    <p className="text-sm text-muted-foreground">{c.sites.join(", ")}</p>
+                  ) : null}
+                  {alerte ? <AlerteTexte a={alerte} /> : null}
+                </div>
+              </div>
+              <h3 className="mt-3 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                Grandes tâches
+              </h3>
+              <ul className="mt-1 divide-y divide-border" data-testid="fiche-chef-taches">
+                {c.taches.map((t) => (
+                  <li
+                    key={t.id}
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-[14.5px]"
+                  >
+                    <span className="min-w-0">
+                      <span className="font-semibold">{t.nom}</span>
+                      {t.critique ? (
+                        <span className="ml-1.5 rounded bg-wx-bad-bg px-1.5 text-xs font-bold text-wx-bad">
+                          critique
+                        </span>
+                      ) : null}
+                      {t.livrable ? (
+                        <span className="block text-sm text-muted-foreground">{t.livrable}</span>
+                      ) : null}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-sm font-bold",
+                        t.validee
+                          ? "text-wx-ok"
+                          : t.echeance < isoDay()
+                            ? "text-wx-bad"
+                            : "text-ink",
+                      )}
+                    >
+                      {t.validee
+                        ? "Livrable validé"
+                        : `${t.avancement} % · échéance ${dueText(t.echeance).toLowerCase()}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2 grid gap-2 text-[14.5px] md:grid-cols-2">
+                <p className="rounded-lg bg-muted/40 p-2">
+                  <b>Dernier point :</b>{" "}
+                  {p ? (
+                    <>
+                      {fmtDay(p.date)} par {p.auteur}, {TENABLE_TXT[p.tenable]}
+                      {p.avance ? ` — ${p.avance}` : ""}
+                      {p.bloque ? ` — ${p.bloque}` : ""}
+                    </>
+                  ) : (
+                    "aucun point enregistré."
+                  )}
+                </p>
+                <p className="rounded-lg bg-muted/40 p-2">
+                  <b>Blocage :</b>{" "}
+                  {blk
+                    ? `${blk.cause} · ${
+                        blk.statut === "decide"
+                          ? `décidé (« ${blk.decision ?? ""} »), levée à confirmer par ${chef.nom}`
+                          : `décision attendue de la DG : ${blk.decision_attendue} (${dueText(blk.echeance_decision).toLowerCase()})`
+                      }`
+                    : "aucun blocage ouvert."}
+                </p>
+              </div>
+              {c.journal.length ? (
+                <details className="mt-2 text-[14px]">
+                  <summary className="cursor-pointer font-semibold text-forest">
+                    Dernières actions ({Math.min(c.journal.length, 5)})
+                  </summary>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {c.journal.slice(0, 5).map((j, n) => (
+                      <li key={n}>
+                        <span className="text-muted-foreground">{fmtDateTime(j.at)}</span> ·{" "}
+                        {j.texte}
+                        {j.auteur ? ` (${j.auteur})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function Diagramme({ s }: { s: SyntheseMeteo }) {
   return (
     <section className="mb-6">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-lg font-extrabold">Par chef de chantier</h2>
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-extrabold">
+            <span className="relative flex size-2.5" aria-hidden>
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-wx-ok opacity-60" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-wx-ok" />
+            </span>
+            Diagramme en direct des chefs de chantier
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Touchez un chef pour voir ce qu'il a à faire, ou un segment pour ouvrir ces chantiers.
+          </p>
+        </div>
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground">
           {SEGMENTS.map((k) => (
             <li key={k} className="flex items-center gap-1.5">
@@ -381,7 +559,6 @@ function Diagramme({ s }: { s: SyntheseMeteo }) {
 }
 
 function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
-  const [open, setOpen] = useState(false);
   const w = meteoDeNiveau(chef.niveau);
   const key = chefKey(chef.id);
   return (
@@ -394,12 +571,11 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
       data-chef={chef.nom}
     >
       <div className="flex flex-col gap-3 md:grid md:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] md:items-center md:gap-5">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-label={`${chef.nom} : ${NIVEAU_LABEL[chef.niveau]}, score ${fmtScore(chef.score)}. Afficher le calcul.`}
-          className="flex min-h-[44px] items-center gap-3 rounded-xl text-left"
+        <Link
+          to="/suivi/meteo-chefs"
+          search={{ chef: key }}
+          aria-label={`${chef.nom} : ${NIVEAU_LABEL[chef.niveau]}, score ${fmtScore(chef.score)}. Voir ce qu'il a à faire.`}
+          className="group flex min-h-[44px] items-center gap-3 rounded-xl text-left"
           data-testid="chef-meteo"
         >
           <MeteoScene meteo={w} size={52} delay={-((i * 0.87) % 5)} />
@@ -423,12 +599,15 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
               {pluriel(chef.total, "chantier")} ·{" "}
               {chef.renseignes === 0 ? "À renseigner" : couverture(chef.renseignes, chef.total)}
             </span>
+            <span className="mt-0.5 flex items-center text-[13px] font-bold text-forest group-hover:underline">
+              Voir ce qu'il a à faire <ChevronRight className="size-4" />
+            </span>
           </span>
-        </button>
+        </Link>
 
         <div>
           <div
-            className="flex h-10 w-full gap-[3px] overflow-hidden rounded-xl"
+            className="flex h-14 w-full gap-[3px] overflow-hidden rounded-xl"
             role="group"
             aria-label={`Répartition des chantiers de ${chef.nom}`}
           >
@@ -438,7 +617,7 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
                 to="/suivi/meteo-chefs"
                 search={{ chef: key, meteo: k }}
                 className={cn(
-                  "flex min-w-[36px] items-center justify-center text-sm font-extrabold transition-[flex-grow] duration-500 hover:brightness-110",
+                  "flex min-w-[44px] items-center justify-center text-base font-extrabold transition-[flex-grow] duration-500 hover:brightness-110",
                   SEG_BG[k],
                 )}
                 style={{ flexGrow: chef.counts[k], flexBasis: 0 }}
@@ -476,15 +655,6 @@ function LigneChef({ chef, i }: { chef: ChefMeteo; i: number }) {
           </div>
         </div>
       </div>
-
-      {open ? (
-        <p
-          className="mt-3 rounded-xl bg-forest-soft p-3 text-[14.5px]"
-          data-testid="chef-explication"
-        >
-          {explicationChef(chef)}
-        </p>
-      ) : null}
 
       {chef.alertes.length > 0 ? (
         <div
