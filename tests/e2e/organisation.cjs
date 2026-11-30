@@ -184,6 +184,34 @@ async function rpc(page, fn, args) {
     noms.join(", "),
   );
 
+  // 4. Compte supprimé (ancien compte de démonstration) : la session restée dans le
+  //    navigateur est fermée et la personne revient à la page de connexion.
+  const ancien = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await login(ancien, "president@demo.melifera.test");
+  db(`delete from suivi_profils where id = 'a0000000-0000-4000-8000-000000000006'`);
+  db(`delete from auth.users where id = 'a0000000-0000-4000-8000-000000000006'`);
+  await ancien.goto(`${APP}/suivi/president`);
+  await ancien.waitForURL(/\/suivi\/connexion$/, { timeout: 15000 });
+  check("un compte supprimé est déconnecté et renvoyé à la connexion", true, ancien.url());
+
+  // 5. Compte sans profil : le message propose de changer de compte.
+  db(`insert into auth.users (id, email, encrypted_password, email_confirmed_at)
+      values ('e2000000-0000-4000-8000-000000000002', 'sans.profil@exemple.test', crypt('Essai-2026!', gen_salt('bf')), now())
+      on conflict (id) do nothing`);
+  const sans = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await sans.goto(`${APP}/suivi/connexion`);
+  await sans.waitForSelector("button[type=submit]:not([disabled])");
+  await sans.fill("#email", "sans.profil@exemple.test");
+  await sans.fill("#password", "Essai-2026!");
+  await sans.click("button[type=submit]");
+  await sans.waitForFunction(() => Object.keys(localStorage).some((k) => k.endsWith("-auth-token")));
+  await sans.goto(`${APP}/suivi/chantiers`);
+  await sans.getByText("Profil introuvable").waitFor({ timeout: 15000 });
+  await sans.getByRole("button", { name: "Changer de compte" }).click();
+  await sans.waitForURL(/\/suivi\/connexion$/, { timeout: 15000 });
+  await sans.waitForSelector("#email");
+  check("sans profil : « Changer de compte » ramène à la connexion", true);
+
   await browser.close();
   const ko = results.filter((r) => !r.ok);
   console.log(`\n${results.length - ko.length}/${results.length} vérifications réussies.`);

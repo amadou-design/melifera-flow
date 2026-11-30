@@ -127,6 +127,12 @@ Bun.serve({
       if (!c) return json({ msg: "invalid JWT" }, 401);
       const [u] =
         await sql`select id, email, raw_user_meta_data from auth.users where id = ${c.sub as string}`;
+      // Comme Supabase : un compte supprimé rend la session invalide.
+      if (!u)
+        return json(
+          { code: "user_not_found", msg: "User from sub claim in JWT does not exist" },
+          403,
+        );
       return json({
         id: u!.id,
         aud: "authenticated",
