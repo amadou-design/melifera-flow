@@ -78,6 +78,13 @@
       "when": 1796039758946,
       "tag": "0010_achats_connexion_comptes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796043790278,
+      "tag": "0011_suivi_chefs_avant_connexion",
+      "breakpoints": true
     }
   ]
 }

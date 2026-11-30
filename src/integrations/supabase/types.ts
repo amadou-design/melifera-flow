@@ -799,6 +799,8 @@ export type Database = {
         Returns: boolean
       }
       suivi_activer_compte: { Args: never; Returns: boolean }
+      suivi_activer_comptes_en_attente: { Args: never; Returns: number }
+      suivi_activer_invitation: { Args: { p_uid: string }; Returns: boolean }
       suivi_activites_responsables: { Args: never; Returns: Json }
       suivi_ajouter_tache: {
         Args: {
