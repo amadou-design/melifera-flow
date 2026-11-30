@@ -131,7 +131,12 @@ export function SuiviAuthProvider({ children }: { children: ReactNode }) {
       try {
         let m = await suiviApi.moi();
         // Personne enregistrée à l'avance : son profil est créé à la 1re connexion.
-        if (!m && (await suiviApi.activerCompte().catch(() => false))) m = await suiviApi.moi();
+        if (!m) {
+          await suiviApi.activerCompte().catch(() => false);
+          // A concurrent session callback may have activated the profile.
+          // Always read it back, even when this activation returns false.
+          m = await suiviApi.moi();
+        }
         setMoiError(
           m
             ? null

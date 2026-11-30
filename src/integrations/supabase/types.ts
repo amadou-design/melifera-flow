@@ -92,6 +92,27 @@ export type Database = {
         }
         Relationships: []
       }
+      suivi_activites: {
+        Row: {
+          description: string
+          id: string
+          nom: string
+          ordre: number
+        }
+        Insert: {
+          description?: string
+          id: string
+          nom: string
+          ordre?: number
+        }
+        Update: {
+          description?: string
+          id?: string
+          nom?: string
+          ordre?: number
+        }
+        Relationships: []
+      }
       suivi_affectations: {
         Row: {
           site_id: string
@@ -292,27 +313,53 @@ export type Database = {
       }
       suivi_chantiers: {
         Row: {
+          activite: string | null
           created_at: string
+          cree_par: string | null
+          date_fin: string | null
           directeur_id: string | null
           id: string
+          livrables: string
           nom: string
           objectif: string
         }
         Insert: {
+          activite?: string | null
           created_at?: string
+          cree_par?: string | null
+          date_fin?: string | null
           directeur_id?: string | null
           id?: string
+          livrables?: string
           nom: string
           objectif?: string
         }
         Update: {
+          activite?: string | null
           created_at?: string
+          cree_par?: string | null
+          date_fin?: string | null
           directeur_id?: string | null
           id?: string
+          livrables?: string
           nom?: string
           objectif?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "suivi_chantiers_activite_fkey"
+            columns: ["activite"]
+            isOneToOne: false
+            referencedRelation: "suivi_activites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_chantiers_cree_par_fkey"
+            columns: ["cree_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "suivi_chantiers_directeur_id_fkey"
             columns: ["directeur_id"]
@@ -321,6 +368,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      suivi_invitations: {
+        Row: {
+          active_le: string | null
+          activites: string[]
+          email: string | null
+          fonction: string
+          id: string
+          nom: string
+          roles: string[]
+          sites: string[]
+          user_id: string | null
+        }
+        Insert: {
+          active_le?: string | null
+          activites?: string[]
+          email?: string | null
+          fonction?: string
+          id: string
+          nom: string
+          roles?: string[]
+          sites?: string[]
+          user_id?: string | null
+        }
+        Update: {
+          active_le?: string | null
+          activites?: string[]
+          email?: string | null
+          fonction?: string
+          id?: string
+          nom?: string
+          roles?: string[]
+          sites?: string[]
+          user_id?: string | null
+        }
+        Relationships: []
       }
       suivi_journal: {
         Row: {
@@ -518,18 +601,21 @@ export type Database = {
       }
       suivi_profils: {
         Row: {
+          activites: string[]
           created_at: string
           fonction: string
           id: string
           nom: string
         }
         Insert: {
+          activites?: string[]
           created_at?: string
           fonction?: string
           id: string
           nom: string
         }
         Update: {
+          activites?: string[]
           created_at?: string
           fonction?: string
           id?: string
@@ -650,7 +736,32 @@ export type Database = {
         Args: { p_role: Database["public"]["Enums"]["suivi_role"] }
         Returns: boolean
       }
+      suivi_activer_compte: { Args: never; Returns: boolean }
+      suivi_activites_responsables: { Args: never; Returns: Json }
+      suivi_ajouter_tache: {
+        Args: {
+          p_chantier: string
+          p_critique?: boolean
+          p_echeance: string
+          p_livrable: string
+          p_nom: string
+          p_responsable: string
+        }
+        Returns: string
+      }
       suivi_chantiers: { Args: never; Returns: Json }
+      suivi_creer_chantier: {
+        Args: {
+          p_activite: string
+          p_date_fin: string
+          p_directeur: string
+          p_livrables?: string
+          p_nom: string
+          p_objectif: string
+          p_sites?: string[]
+        }
+        Returns: string
+      }
       suivi_decider: {
         Args: { p_blocage: string; p_decision: string }
         Returns: Json
@@ -668,12 +779,37 @@ export type Database = {
         Returns: Json
       }
       suivi_est_chef_de: { Args: { p_site: string }; Returns: boolean }
+      suivi_est_president: { Args: never; Returns: boolean }
       suivi_journaliser: {
         Args: { p_chantier: string; p_texte: string; p_type: string }
         Returns: undefined
       }
       suivi_lever_blocage: {
         Args: { p_blocage: string; p_commentaire?: string }
+        Returns: Json
+      }
+      suivi_modifier_chantier: {
+        Args: {
+          p_activite: string
+          p_chantier: string
+          p_date_fin: string
+          p_directeur: string
+          p_livrables?: string
+          p_nom: string
+          p_objectif: string
+          p_sites?: string[]
+        }
+        Returns: Json
+      }
+      suivi_modifier_tache: {
+        Args: {
+          p_critique?: boolean
+          p_echeance: string
+          p_livrable: string
+          p_nom: string
+          p_responsable: string
+          p_tache: string
+        }
         Returns: Json
       }
       suivi_moi: { Args: never; Returns: Json }
@@ -695,12 +831,35 @@ export type Database = {
         }
         Returns: Json
       }
+      suivi_referentiel: { Args: never; Returns: Json }
+      suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
       suivi_site: { Args: { p_site: string }; Returns: Json }
+      suivi_verifier_chantier: {
+        Args: {
+          p_activite: string
+          p_date_fin: string
+          p_directeur: string
+          p_nom: string
+          p_sites: string[]
+        }
+        Returns: undefined
+      }
+      suivi_verifier_tache: {
+        Args: {
+          p_chantier: string
+          p_echeance: string
+          p_livrable: string
+          p_nom: string
+          p_responsable: string
+        }
+        Returns: undefined
+      }
       suivi_voit_bovin: { Args: { p_bovin: string }; Returns: boolean }
       suivi_voit_chantier: { Args: { p_chantier: string }; Returns: boolean }
       suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
       suivi_voit_profil: { Args: { p_profil: string }; Returns: boolean }
       suivi_voit_site: { Args: { p_site: string }; Returns: boolean }
+      suivi_voit_tout: { Args: never; Returns: boolean }
     }
     Enums: {
       suivi_blocage_statut: "ouvert" | "decide" | "leve"

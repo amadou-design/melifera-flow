@@ -36,6 +36,27 @@
       "when": 1795998901289,
       "tag": "0004_suivi_role_president",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795999059029,
+      "tag": "0005_suivi_creation_chantiers_taches",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795999102957,
+      "tag": "0006_suivi_organisation_reelle",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795999282626,
+      "tag": "0007_suivi_activation_concurrente",
+      "breakpoints": true
     }
   ]
 }

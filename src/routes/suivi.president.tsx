@@ -19,6 +19,10 @@ export const Route = createFileRoute("/suivi/president")({
     meta: [
       { title: "Vue Président — MELIFERA Suivi Projets" },
       { name: "description", content: "Toutes les activités de Melifera d'un coup d'œil." },
+      { property: "og:title", content: "Vue Président — MELIFERA Suivi Projets" },
+      { property: "og:description", content: "Toutes les activités de Melifera d'un coup d'œil." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (

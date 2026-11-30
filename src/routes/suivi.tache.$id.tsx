@@ -20,6 +20,10 @@ export const Route = createFileRoute("/suivi/tache/$id")({
         name: "description",
         content: "Définir une grande tâche : responsable, livrable vérifiable, échéance.",
       },
+      { property: "og:title", content: "Grande tâche — MELIFERA Suivi Projets" },
+      { property: "og:description", content: "Définir une grande tâche : responsable, livrable vérifiable, échéance." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   validateSearch: (s: Record<string, unknown>): { tache?: string } =>

@@ -21,6 +21,10 @@ export const Route = createFileRoute("/suivi/nouveau-chantier")({
         content:
           "Créer un chantier, nommer son directeur et fixer objectif, livrables et date finale.",
       },
+      { property: "og:title", content: "Fiche chantier — MELIFERA Suivi Projets" },
+      { property: "og:description", content: "Créer un chantier, nommer son directeur et fixer objectif, livrables et date finale." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   validateSearch: (s: Record<string, unknown>): { chantier?: string } =>
