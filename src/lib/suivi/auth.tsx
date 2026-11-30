@@ -20,45 +20,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { suiviApi } from "./api";
 import type { Moi, SuiviRole } from "./types";
 
-/** Le sélecteur « Tester un profil » n'existe que dans la version de démonstration. */
-export const SUIVI_DEMO = import.meta.env["VITE_SUIVI_DEMO"] === "true";
-export const DEMO_PASSWORD = SUIVI_DEMO
-  ? ((import.meta.env["VITE_SUIVI_DEMO_PASSWORD"] as string | undefined) ?? "Pilote-2026!")
-  : "";
-
-export const DEMO_ACCOUNTS = [
-  {
-    email: "ousmane.ba@demo.melifera.test",
-    nom: "Ousmane Ba",
-    role: "Chef de site Jolofira et directeur du lot B2",
-  },
-  {
-    email: "fatou.diallo@demo.melifera.test",
-    nom: "Fatou Diallo",
-    role: "Cheffe de site Ngazobil",
-  },
-  {
-    email: "ibrahima.faye@demo.melifera.test",
-    nom: "Ibrahima Faye",
-    role: "Directeur, engraissement des veaux V1",
-  },
-  {
-    email: "moussa.sarr@demo.melifera.test",
-    nom: "Moussa Sarr",
-    role: "Directeur, chambres froides et boucherie",
-  },
-  {
-    email: "dg@demo.melifera.test",
-    nom: "Direction générale",
-    role: "Vue d'ensemble et décisions",
-  },
-  {
-    email: "president@demo.melifera.test",
-    nom: "Présidence",
-    role: "Vue Président, en lecture seule",
-  },
-];
-
 interface SuiviAuthValue {
   ready: boolean;
   session: Session | null;

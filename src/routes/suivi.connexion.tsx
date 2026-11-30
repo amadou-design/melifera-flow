@@ -2,20 +2,14 @@ import { useHydrated } from "@/lib/suivi/use-hydrated";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 
-import {
-  DEMO_ACCOUNTS,
-  DEMO_PASSWORD,
-  homeForRole,
-  SUIVI_DEMO,
-  useSuiviAuth,
-} from "@/lib/suivi/auth";
+import { homeForRole, useSuiviAuth } from "@/lib/suivi/auth";
 
 export const Route = createFileRoute("/suivi/connexion")({
   head: () => ({ meta: [
     { title: 'Connexion — MELIFERA Suivi Projets' },
-    { name: "description", content: 'Connexion aux comptes personnels et profils fictifs de Suivi Projets.' },
+    { name: "description", content: 'Connexion aux comptes personnels de Suivi Projets.' },
     { property: "og:title", content: 'Connexion — MELIFERA Suivi Projets' },
-    { property: "og:description", content: 'Connexion aux comptes personnels et profils fictifs de Suivi Projets.' },
+    { property: "og:description", content: 'Connexion aux comptes personnels de Suivi Projets.' },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -24,7 +18,7 @@ export const Route = createFileRoute("/suivi/connexion")({
 
 function ConnexionPage() {
   const hydrated = useHydrated();
-  const { ready, session, moi, role, signIn, signOut } = useSuiviAuth();
+  const { ready, session, moi, role, signIn } = useSuiviAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,13 +37,6 @@ function ConnexionPage() {
     }
     setBusy(true);
     setError(await signIn(email, password));
-    setBusy(false);
-  };
-
-  const testProfile = async (address: string) => {
-    setBusy(true);
-    if (session) await signOut();
-    setError(await signIn(address, DEMO_PASSWORD));
     setBusy(false);
   };
 
@@ -114,40 +101,6 @@ function ConnexionPage() {
           </button>
         </form>
 
-        {SUIVI_DEMO ? (
-          <section className="mt-8" aria-labelledby="demo-title">
-            <h2 id="demo-title" className="text-lg font-extrabold">
-              Tester un profil
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Version de démonstration uniquement : comptes et données fictifs. Ce choix n'existe
-              pas dans la version pilote.
-            </p>
-            <div className="mt-3 grid gap-2">
-              {DEMO_ACCOUNTS.map((a) => (
-                <button
-                  key={a.email}
-                  type="button"
-                  disabled={busy || !hydrated}
-                  onClick={() => void testProfile(a.email)}
-                  className="flex min-h-[60px] items-center gap-3 rounded-2xl border border-border bg-card px-3 text-left hover:border-forest disabled:opacity-60"
-                >
-                  <span className="flex size-9 items-center justify-center rounded-full bg-forest text-xs font-extrabold text-white">
-                    {a.nom
-                      .split(" ")
-                      .map((w) => w[0])
-                      .slice(0, 2)
-                      .join("")}
-                  </span>
-                  <span>
-                    <span className="block font-bold">{a.nom}</span>
-                    <span className="block text-sm text-muted-foreground">{a.role}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
       </main>
     </div>
   );

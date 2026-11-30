@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi, type ChantierForm } from "@/lib/suivi/api";
 import { addDays, isoDay } from "@/lib/suivi/dates";
-import { ACTIVITES, AUTRES_ACTIVITES, activiteDe } from "@/lib/suivi/meteo-chefs";
+import { ACTIVITES, activiteDe } from "@/lib/suivi/meteo-chefs";
 import { useChantiers } from "@/lib/suivi/use-chantiers";
 import { useHydrated } from "@/lib/suivi/use-hydrated";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ type Errors = Partial<Record<keyof ChantierForm, string>>;
 const input =
   "min-h-[52px] w-full rounded-xl border bg-card px-3.5 text-base focus:border-forest focus:outline-3 focus:outline-forest-soft";
 
-const OPTIONS_ACTIVITE = [...ACTIVITES.map((a) => ({ id: a.id, nom: a.nom })), AUTRES_ACTIVITES];
+const OPTIONS_ACTIVITE = ACTIVITES.map((a) => ({ id: a.id, nom: a.nom }));
 
 function FicheChantierForm() {
   const hydrated = useHydrated();

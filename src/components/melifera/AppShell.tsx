@@ -145,7 +145,7 @@ export function AppShell({
                     {currentUser?.name ?? "Choisir un rôle"}
                   </span>
                   <span className="block text-[11px] text-sidebar-foreground/70">
-                    {role ? ROLE_LABEL[role] : "Mode démonstration"}
+                    {role ? ROLE_LABEL[role] : "Choisir un profil"}
                   </span>
                 </span>
                 <ChevronDown className="size-4 opacity-70" />
@@ -213,7 +213,6 @@ export function AppShell({
 
         <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
           Mode test — profils non sécurisés (le contrôle d'accès réel reste à mettre en place).
-          Environnement de démonstration — requêtes fictives, profils d'organisation configurés.
           Rôles, délais et seuils à valider par MELIFERA.
         </footer>
       </div>

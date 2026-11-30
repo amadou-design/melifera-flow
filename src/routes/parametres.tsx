@@ -72,7 +72,7 @@ function SettingsPage() {
   return (
     <AppShell
       title="Paramètres"
-      subtitle="Référentiels de la démonstration. Les valeurs définitives sont à valider par MELIFERA."
+      subtitle="Secteurs, personnes et seuils de MELIFERA."
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Business Units">

@@ -9,7 +9,7 @@ import type { AppUser, RoleId } from "@/lib/melifera/types";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MELIFERA Requêtes — Connexion de démonstration" },
+      { title: "MELIFERA Requêtes — Connexion" },
       {
         name: "description",
         content:
@@ -120,7 +120,7 @@ function LoginPage() {
             </>
           ) : (
             <>
-              <h2 className="text-lg font-semibold">Connexion de démonstration</h2>
+              <h2 className="text-lg font-semibold">Choisir votre profil</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Sélectionnez votre profil. L'authentification réelle sera branchée ultérieurement.
               </p>
@@ -146,7 +146,7 @@ function LoginPage() {
           )}
 
           <p className="mt-6 border-t border-border pt-4 text-xs text-muted-foreground">
-            Environnement de démonstration — requêtes fictives, profils d'organisation configurés.
+            Profils réels de l'organisation MELIFERA. Connexion par mot de passe à venir.
           </p>
         </div>
       </div>

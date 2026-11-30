@@ -14,7 +14,7 @@ Trois niveaux, tous sur données fictives.
    tests/db/reset.sh
    SUIVI_TEST_DB=postgres://postgres@localhost:54329/suivi_test bun tests/e2e/fake-supabase.ts &
    VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_local \
-     VITE_SUIVI_DEMO=true bunx vite dev --port 8080 --host 127.0.0.1 &
+     bunx vite dev --port 8080 --host 127.0.0.1 &
    node tests/e2e/parcours.cjs
    ```
 
