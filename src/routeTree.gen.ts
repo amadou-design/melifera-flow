@@ -30,8 +30,14 @@ import { Route as SuiviResultatsRouteImport } from './routes/suivi.resultats'
 import { Route as SuiviSiteRouteImport } from './routes/suivi.site'
 import { Route as SuiviChantiersIndexRouteImport } from './routes/suivi.chantiers.index'
 import { Route as SuiviChantiersIdRouteImport } from './routes/suivi.chantiers.$id'
+import { Route as SuiviElevageIndexRouteImport } from './routes/suivi.elevage.index'
+import { Route as SuiviElevageAlimentRouteImport } from './routes/suivi.elevage.aliment'
+import { Route as SuiviElevagePeseeRouteImport } from './routes/suivi.elevage.pesee'
+import { Route as SuiviElevageRegistreRouteImport } from './routes/suivi.elevage.registre'
+import { Route as SuiviElevageSyntheseRouteImport } from './routes/suivi.elevage.synthese'
 import { Route as SuiviPointIdRouteImport } from './routes/suivi.point.$id'
 import { Route as SuiviTacheIdRouteImport } from './routes/suivi.tache.$id'
+import { Route as SuiviElevageAnimalIdRouteImport } from './routes/suivi.elevage.animal.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -138,6 +144,31 @@ const SuiviChantiersIdRoute = SuiviChantiersIdRouteImport.update({
   path: '/chantiers/$id',
   getParentRoute: () => SuiviRoute,
 } as any)
+const SuiviElevageIndexRoute = SuiviElevageIndexRouteImport.update({
+  id: '/elevage/',
+  path: '/elevage/',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviElevageAlimentRoute = SuiviElevageAlimentRouteImport.update({
+  id: '/elevage/aliment',
+  path: '/elevage/aliment',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviElevagePeseeRoute = SuiviElevagePeseeRouteImport.update({
+  id: '/elevage/pesee',
+  path: '/elevage/pesee',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviElevageRegistreRoute = SuiviElevageRegistreRouteImport.update({
+  id: '/elevage/registre',
+  path: '/elevage/registre',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviElevageSyntheseRoute = SuiviElevageSyntheseRouteImport.update({
+  id: '/elevage/synthese',
+  path: '/elevage/synthese',
+  getParentRoute: () => SuiviRoute,
+} as any)
 const SuiviPointIdRoute = SuiviPointIdRouteImport.update({
   id: '/point/$id',
   path: '/point/$id',
@@ -146,6 +177,11 @@ const SuiviPointIdRoute = SuiviPointIdRouteImport.update({
 const SuiviTacheIdRoute = SuiviTacheIdRouteImport.update({
   id: '/tache/$id',
   path: '/tache/$id',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviElevageAnimalIdRoute = SuiviElevageAnimalIdRouteImport.update({
+  id: '/elevage/animal/$id',
+  path: '/elevage/animal/$id',
   getParentRoute: () => SuiviRoute,
 } as any)
 
@@ -170,9 +206,15 @@ export interface FileRoutesByFullPath {
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
+  '/suivi/elevage/aliment': typeof SuiviElevageAlimentRoute
+  '/suivi/elevage/pesee': typeof SuiviElevagePeseeRoute
+  '/suivi/elevage/registre': typeof SuiviElevageRegistreRoute
+  '/suivi/elevage/synthese': typeof SuiviElevageSyntheseRoute
   '/suivi/point/$id': typeof SuiviPointIdRoute
   '/suivi/tache/$id': typeof SuiviTacheIdRoute
   '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
+  '/suivi/elevage/': typeof SuiviElevageIndexRoute
+  '/suivi/elevage/animal/$id': typeof SuiviElevageAnimalIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -194,9 +236,15 @@ export interface FileRoutesByTo {
   '/requetes': typeof RequetesIndexRoute
   '/suivi': typeof SuiviIndexRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
+  '/suivi/elevage/aliment': typeof SuiviElevageAlimentRoute
+  '/suivi/elevage/pesee': typeof SuiviElevagePeseeRoute
+  '/suivi/elevage/registre': typeof SuiviElevageRegistreRoute
+  '/suivi/elevage/synthese': typeof SuiviElevageSyntheseRoute
   '/suivi/point/$id': typeof SuiviPointIdRoute
   '/suivi/tache/$id': typeof SuiviTacheIdRoute
   '/suivi/chantiers': typeof SuiviChantiersIndexRoute
+  '/suivi/elevage': typeof SuiviElevageIndexRoute
+  '/suivi/elevage/animal/$id': typeof SuiviElevageAnimalIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -220,9 +268,15 @@ export interface FileRoutesById {
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
+  '/suivi/elevage/aliment': typeof SuiviElevageAlimentRoute
+  '/suivi/elevage/pesee': typeof SuiviElevagePeseeRoute
+  '/suivi/elevage/registre': typeof SuiviElevageRegistreRoute
+  '/suivi/elevage/synthese': typeof SuiviElevageSyntheseRoute
   '/suivi/point/$id': typeof SuiviPointIdRoute
   '/suivi/tache/$id': typeof SuiviTacheIdRoute
   '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
+  '/suivi/elevage/': typeof SuiviElevageIndexRoute
+  '/suivi/elevage/animal/$id': typeof SuiviElevageAnimalIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -247,9 +301,15 @@ export interface FileRouteTypes {
     | '/requetes/'
     | '/suivi/'
     | '/suivi/chantiers/$id'
+    | '/suivi/elevage/aliment'
+    | '/suivi/elevage/pesee'
+    | '/suivi/elevage/registre'
+    | '/suivi/elevage/synthese'
     | '/suivi/point/$id'
     | '/suivi/tache/$id'
     | '/suivi/chantiers/'
+    | '/suivi/elevage/'
+    | '/suivi/elevage/animal/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -271,9 +331,15 @@ export interface FileRouteTypes {
     | '/requetes'
     | '/suivi'
     | '/suivi/chantiers/$id'
+    | '/suivi/elevage/aliment'
+    | '/suivi/elevage/pesee'
+    | '/suivi/elevage/registre'
+    | '/suivi/elevage/synthese'
     | '/suivi/point/$id'
     | '/suivi/tache/$id'
     | '/suivi/chantiers'
+    | '/suivi/elevage'
+    | '/suivi/elevage/animal/$id'
   id:
     | '__root__'
     | '/'
@@ -296,9 +362,15 @@ export interface FileRouteTypes {
     | '/requetes/'
     | '/suivi/'
     | '/suivi/chantiers/$id'
+    | '/suivi/elevage/aliment'
+    | '/suivi/elevage/pesee'
+    | '/suivi/elevage/registre'
+    | '/suivi/elevage/synthese'
     | '/suivi/point/$id'
     | '/suivi/tache/$id'
     | '/suivi/chantiers/'
+    | '/suivi/elevage/'
+    | '/suivi/elevage/animal/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -463,6 +535,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviChantiersIdRouteImport
       parentRoute: typeof SuiviRoute
     }
+    '/suivi/elevage/': {
+      id: '/suivi/elevage/'
+      path: '/elevage'
+      fullPath: '/suivi/elevage/'
+      preLoaderRoute: typeof SuiviElevageIndexRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/elevage/aliment': {
+      id: '/suivi/elevage/aliment'
+      path: '/elevage/aliment'
+      fullPath: '/suivi/elevage/aliment'
+      preLoaderRoute: typeof SuiviElevageAlimentRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/elevage/pesee': {
+      id: '/suivi/elevage/pesee'
+      path: '/elevage/pesee'
+      fullPath: '/suivi/elevage/pesee'
+      preLoaderRoute: typeof SuiviElevagePeseeRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/elevage/registre': {
+      id: '/suivi/elevage/registre'
+      path: '/elevage/registre'
+      fullPath: '/suivi/elevage/registre'
+      preLoaderRoute: typeof SuiviElevageRegistreRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/elevage/synthese': {
+      id: '/suivi/elevage/synthese'
+      path: '/elevage/synthese'
+      fullPath: '/suivi/elevage/synthese'
+      preLoaderRoute: typeof SuiviElevageSyntheseRouteImport
+      parentRoute: typeof SuiviRoute
+    }
     '/suivi/point/$id': {
       id: '/suivi/point/$id'
       path: '/point/$id'
@@ -475,6 +582,13 @@ declare module '@tanstack/react-router' {
       path: '/tache/$id'
       fullPath: '/suivi/tache/$id'
       preLoaderRoute: typeof SuiviTacheIdRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/elevage/animal/$id': {
+      id: '/suivi/elevage/animal/$id'
+      path: '/elevage/animal/$id'
+      fullPath: '/suivi/elevage/animal/$id'
+      preLoaderRoute: typeof SuiviElevageAnimalIdRouteImport
       parentRoute: typeof SuiviRoute
     }
   }
@@ -491,9 +605,15 @@ interface SuiviRouteChildren {
   SuiviSiteRoute: typeof SuiviSiteRoute
   SuiviIndexRoute: typeof SuiviIndexRoute
   SuiviChantiersIdRoute: typeof SuiviChantiersIdRoute
+  SuiviElevageAlimentRoute: typeof SuiviElevageAlimentRoute
+  SuiviElevagePeseeRoute: typeof SuiviElevagePeseeRoute
+  SuiviElevageRegistreRoute: typeof SuiviElevageRegistreRoute
+  SuiviElevageSyntheseRoute: typeof SuiviElevageSyntheseRoute
   SuiviPointIdRoute: typeof SuiviPointIdRoute
   SuiviTacheIdRoute: typeof SuiviTacheIdRoute
   SuiviChantiersIndexRoute: typeof SuiviChantiersIndexRoute
+  SuiviElevageIndexRoute: typeof SuiviElevageIndexRoute
+  SuiviElevageAnimalIdRoute: typeof SuiviElevageAnimalIdRoute
 }
 
 const SuiviRouteChildren: SuiviRouteChildren = {
@@ -507,9 +627,15 @@ const SuiviRouteChildren: SuiviRouteChildren = {
   SuiviSiteRoute: SuiviSiteRoute,
   SuiviIndexRoute: SuiviIndexRoute,
   SuiviChantiersIdRoute: SuiviChantiersIdRoute,
+  SuiviElevageAlimentRoute: SuiviElevageAlimentRoute,
+  SuiviElevagePeseeRoute: SuiviElevagePeseeRoute,
+  SuiviElevageRegistreRoute: SuiviElevageRegistreRoute,
+  SuiviElevageSyntheseRoute: SuiviElevageSyntheseRoute,
   SuiviPointIdRoute: SuiviPointIdRoute,
   SuiviTacheIdRoute: SuiviTacheIdRoute,
   SuiviChantiersIndexRoute: SuiviChantiersIndexRoute,
+  SuiviElevageIndexRoute: SuiviElevageIndexRoute,
+  SuiviElevageAnimalIdRoute: SuiviElevageAnimalIdRoute,
 }
 
 const SuiviRouteWithChildren = SuiviRoute._addFileChildren(SuiviRouteChildren)

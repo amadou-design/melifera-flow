@@ -16,6 +16,23 @@ export interface PendingPesee {
   tentatives: number;
   /** Refus définitif du serveur (ex. bovin inconnu) : la saisie reste visible. */
   refus?: string;
+  /**
+   * Saisie d'aliment (même file, même garantie d'envoi unique). Pour une
+   * distribution, `boucle` porte le libellé affiché et `poids` la quantité en kg.
+   */
+  type?: "pesee" | "ration";
+  ration?: PendingRation;
+}
+
+export interface PendingRation {
+  /** Boucle de l'animal, ou vide pour une distribution à tout l'enclos. */
+  boucle: string;
+  lotId: string | null;
+  aliment: string;
+  alimentNom: string;
+  quantite: number;
+  moment: string;
+  donnePar: string;
 }
 
 export interface QueueStorage {

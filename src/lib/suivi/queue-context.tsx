@@ -62,7 +62,7 @@ export function SuiviQueueProvider({ children }: { children: ReactNode }) {
       if (r.sent.length) {
         setLastSync(Date.now());
         toast.success(
-          r.sent.length > 1 ? `${r.sent.length} pesées synchronisées` : "Pesée synchronisée",
+          r.sent.length > 1 ? `${r.sent.length} saisies synchronisées` : "Saisie synchronisée",
         );
       }
       return r;

@@ -3,6 +3,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
+import type { AnimalForm, ElevageSaisie, ElevageSynthese, FicheAnimal, Registre } from "./elevage";
 import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
 
 export interface ActiviteResponsables {
@@ -85,7 +86,47 @@ export const suiviApi = {
       p_decision_attendue: args.decisionAttendue,
       p_echeance_decision: args.echeanceDecision,
     }),
-  resultats: (activite: string) => call<ResultatMensuel[]>("suivi_resultats", { p_activite: activite }),
+  elevageSaisie: (siteId: string | null) =>
+    call<ElevageSaisie>("suivi_elevage_saisie", { p_site: siteId }),
+  elevageSynthese: (jours: number) =>
+    call<ElevageSynthese>("suivi_elevage_synthese", { p_jours: jours }),
+  ficheAnimal: (id: string, jours: number) =>
+    call<FicheAnimal>("suivi_fiche_animal", { p_bovin: id, p_jours: jours }),
+  registre: () => call<Registre>("suivi_registre", { p_site: null }),
+  annulerRation: (id: string) => call<{ ok: boolean }>("suivi_annuler_ration", { p_id: id }),
+  enregistrerAnimal: (f: AnimalForm) =>
+    call<string>("suivi_enregistrer_animal", {
+      p_id: f.id,
+      p_site: f.siteId,
+      p_boucle: f.boucle,
+      p_categorie: f.categorie,
+      p_lot: f.lotId || null,
+      p_nom: f.nom,
+      p_race: f.race,
+      p_sexe: f.sexe,
+      p_date_naissance: f.dateNaissance || null,
+      p_poids_entree: f.poidsEntree.trim() === "" ? null : Number(f.poidsEntree.replace(",", ".")),
+      p_date_entree: f.dateEntree || null,
+      p_statut: f.statut,
+      p_date_sortie: f.dateSortie || null,
+      p_note: f.note,
+    }),
+  enregistrerEnclos: (id: string | null, siteId: string, code: string, libelle: string) =>
+    call<string>("suivi_enregistrer_enclos", {
+      p_id: id,
+      p_site: siteId,
+      p_code: code,
+      p_libelle: libelle,
+    }),
+  enregistrerOuvrier: (siteId: string, nom: string, actif: boolean) =>
+    call<{ ok: boolean }>("suivi_enregistrer_ouvrier", {
+      p_site: siteId,
+      p_nom: nom,
+      p_actif: actif,
+    }),
+  ajouterAliment: (nom: string) => call<string>("suivi_ajouter_aliment", { p_nom: nom }),
+  resultats: (activite: string) =>
+    call<ResultatMensuel[]>("suivi_resultats", { p_activite: activite }),
   activerCompte: () => call<boolean>("suivi_activer_compte"),
   activitesResponsables: () => call<ActiviteResponsables[]>("suivi_activites_responsables"),
   referentiel: () =>
@@ -159,14 +200,28 @@ export async function sendPesee(p: PendingPesee): Promise<SendOutcome> {
   if (!online) return { kind: "retry", message: "Hors connexion" };
   let res: RpcResponse;
   try {
-    res = await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_pesee", {
-      p_id: p.id,
-      p_site: p.siteId,
-      p_boucle: p.boucle,
-      p_poids: p.poids,
-      p_date: p.date,
-      p_saisie_le: p.saisieLe,
-    });
+    const r = p.type === "ration" ? p.ration : undefined;
+    res = r
+      ? await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_ration", {
+          p_id: p.id,
+          p_site: p.siteId,
+          p_boucle: r.boucle || null,
+          p_lot: r.boucle ? null : r.lotId,
+          p_aliment: r.aliment,
+          p_quantite: r.quantite,
+          p_date: p.date,
+          p_moment: r.moment,
+          p_donne_par: r.donnePar,
+          p_saisie_le: p.saisieLe,
+        })
+      : await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_pesee", {
+          p_id: p.id,
+          p_site: p.siteId,
+          p_boucle: p.boucle,
+          p_poids: p.poids,
+          p_date: p.date,
+          p_saisie_le: p.saisieLe,
+        });
   } catch (e) {
     return { kind: "retry", message: String(e) };
   }

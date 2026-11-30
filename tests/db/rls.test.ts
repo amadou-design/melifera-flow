@@ -219,10 +219,16 @@ d("Cloisonnement des sites", () => {
           s`insert into suivi_pesees (id, bovin_id, site_id, poids_kg, date_pesee, auteur_id) values (${uuid()}, ${bovinNg}, ${SITE.jolofira}, 300, current_date, ${U.ousmane})`,
         /pas rattaché à ce site/,
       );
+    });
+    // Ousmane est aussi responsable de l'embouche dans les données fictives : il
+    // peut peser sur tous les sites d'élevage. Le cloisonnement se vérifie donc
+    // avec Fatou, cheffe de Ngazobil seulement, qui tente d'écrire à Jolofira.
+    await as(U.fatou, async (q) => {
+      const [{ id: bovinJo }] = await sql`select id from suivi_bovins where boucle = 'BV-018'`;
       await rejects(
         q,
         (s) =>
-          s`insert into suivi_pesees (id, bovin_id, site_id, poids_kg, date_pesee, auteur_id) values (${uuid()}, ${bovinNg}, ${SITE.ngazobil}, 300, current_date, ${U.fatou})`,
+          s`insert into suivi_pesees (id, bovin_id, site_id, poids_kg, date_pesee, auteur_id) values (${uuid()}, ${bovinJo}, ${SITE.jolofira}, 300, current_date, ${U.ousmane})`,
         /row-level security/,
       );
     });
