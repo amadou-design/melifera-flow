@@ -222,11 +222,12 @@ d("Chantier : créé et modifié par la DG seulement", () => {
 
   test("le référentiel (directeurs et sites) est réservé à la DG", async () => {
     const r = await as(U.dg, async (q) => (await q`select public.suivi_referentiel() as r`)[0]!.r);
-    expect(r.directeurs.map((x: { nom: string }) => x.nom)).toEqual([
-      "Ibrahima Faye",
-      "Moussa Sarr",
-      "Ousmane Ba",
-    ]);
+    // D'autres fichiers de test créent des comptes de directeurs réels : ils
+    // apparaissent aussi, dès que leur compte existe.
+    const noms = r.directeurs.map((x: { nom: string }) => x.nom);
+    expect(noms).toEqual(expect.arrayContaining(["Ibrahima Faye", "Moussa Sarr", "Ousmane Ba"]));
+    expect(noms).not.toContain("Direction générale");
+    expect(noms).toEqual([...noms].sort((a: string, b: string) => a.localeCompare(b)));
     expect(r.sites).toHaveLength(3);
     await as(U.moussa, async (q) => {
       await rejects(
