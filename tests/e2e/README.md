@@ -79,3 +79,16 @@ tests/db/reset.sh
 # doublure + application comme ci-dessus, puis :
 node tests/e2e/elevage.cjs
 ```
+
+## Stocks : aliment et viande
+
+Réception d'aliment sur la tablette ouvrier, inventaire et annulation par le responsable
+embouche, découpe reliée à un bœuf abattu, livraison au-delà du stock (avertissement) et
+annulation par le responsable valorisation sur téléphone, vue Stocks DG (ordinateur) et
+Président (téléphone), puis suppression des données TEST :
+
+```bash
+tests/db/reset.sh
+# doublure + application comme ci-dessus, puis :
+node tests/e2e/stocks.cjs
+```

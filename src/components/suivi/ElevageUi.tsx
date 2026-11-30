@@ -32,7 +32,7 @@ export function SitePicker({
 }: {
   sites: { id: string; nom: string; tetes?: number }[];
   current: string;
-  to: "/suivi/elevage" | "/suivi/elevage/aliment" | "/suivi/elevage/pesee";
+  to: "/suivi/elevage" | "/suivi/elevage/aliment" | "/suivi/elevage/pesee" | "/suivi/stocks/aliment";
 }) {
   if (sites.length < 2) return null;
   return (

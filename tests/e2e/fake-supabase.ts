@@ -271,9 +271,11 @@ Bun.serve({
             keys.map((k) =>
               args[k] === null || args[k] === undefined
                 ? null
-                : Array.isArray(args[k])
-                  ? `{${(args[k] as unknown[]).map(String).join(",")}}`
-                  : String(args[k]),
+                : types.get(k) === "jsonb" || types.get(k) === "json"
+                  ? args[k]
+                  : Array.isArray(args[k])
+                    ? `{${(args[k] as unknown[]).map(String).join(",")}}`
+                    : String(args[k]),
             ) as never[],
           );
         });

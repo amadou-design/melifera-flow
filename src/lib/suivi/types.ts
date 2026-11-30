@@ -28,6 +28,8 @@ export interface Moi {
   sites: SiteRef[];
   /** Droits sur l'élevage (absent si la migration élevage n'est pas appliquée). */
   elevage?: { saisie: boolean; gestion: boolean; lecture: boolean };
+  /** Droits sur les stocks (absent si la migration stocks n'est pas appliquée). */
+  stocks?: { lecture: boolean; viande_gestion: boolean; viande_sortie: boolean };
 }
 
 export interface BovinSite {

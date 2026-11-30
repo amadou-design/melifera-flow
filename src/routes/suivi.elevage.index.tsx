@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Ban, BookOpen, PawPrint, Scale, Wheat } from "lucide-react";
+import { Ban, BookOpen, Package, PawPrint, Scale, Wheat } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -121,22 +121,31 @@ function SaisieElevage() {
         </Link>
       </div>
 
-      {data.gestion || moi?.elevage?.lecture ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link
-            to="/suivi/elevage/registre"
-            className="flex min-h-[48px] items-center gap-2 rounded-xl border border-input bg-card px-4 font-bold"
-          >
-            <BookOpen className="size-5" /> Registre des animaux
-          </Link>
-          <Link
-            to="/suivi/elevage/synthese"
-            className="flex min-h-[48px] items-center gap-2 rounded-xl border border-input bg-card px-4 font-bold"
-          >
-            <PawPrint className="size-5" /> Suivi et courbes
-          </Link>
-        </div>
-      ) : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link
+          to="/suivi/stocks/aliment"
+          search={{ site: site.id }}
+          className="flex min-h-[48px] items-center gap-2 rounded-xl border border-input bg-card px-4 font-bold"
+        >
+          <Package className="size-5" /> Stock d'aliment
+        </Link>
+        {data.gestion || moi?.elevage?.lecture ? (
+          <>
+            <Link
+              to="/suivi/elevage/registre"
+              className="flex min-h-[48px] items-center gap-2 rounded-xl border border-input bg-card px-4 font-bold"
+            >
+              <BookOpen className="size-5" /> Registre des animaux
+            </Link>
+            <Link
+              to="/suivi/elevage/synthese"
+              className="flex min-h-[48px] items-center gap-2 rounded-xl border border-input bg-card px-4 font-bold"
+            >
+              <PawPrint className="size-5" /> Suivi et courbes
+            </Link>
+          </>
+        ) : null}
+      </div>
 
       <section className="mt-6">
         <h2 className="mb-2 text-lg font-extrabold">Saisies d'aujourd'hui</h2>

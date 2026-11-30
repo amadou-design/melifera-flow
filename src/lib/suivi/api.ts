@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
 import type { AnimalForm, ElevageSaisie, ElevageSynthese, FicheAnimal, Registre } from "./elevage";
+import type { StockAliment, StockViande, TypeViande, VueStocks } from "./stocks";
 import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
 
 export interface ActiviteResponsables {
@@ -124,6 +125,54 @@ export const suiviApi = {
       p_nom: nom,
       p_actif: actif,
     }),
+  stocks: () => call<VueStocks>("suivi_stocks"),
+  stockAliment: (siteId: string | null) =>
+    call<StockAliment>("suivi_stock_aliment", { p_site: siteId }),
+  enregistrerStockAliment: (a: {
+    operation: string;
+    siteId: string;
+    type: "entree" | "inventaire";
+    date: string;
+    lignes: { id: string; quantite: number; prix: number | null }[];
+    fournisseur: string;
+    note: string;
+  }) =>
+    call<{ statut: string }>("suivi_enregistrer_stock_aliment", {
+      p_operation: a.operation,
+      p_site: a.siteId,
+      p_type: a.type,
+      p_date: a.date,
+      p_lignes: a.lignes.map((l) => ({ aliment: l.id, quantite: l.quantite, prix: l.prix })),
+      p_fournisseur: a.fournisseur,
+      p_note: a.note,
+      p_saisie_le: new Date().toISOString(),
+    }),
+  stockViande: () => call<StockViande>("suivi_stock_viande"),
+  enregistrerStockViande: (a: {
+    operation: string;
+    type: TypeViande;
+    motif: string;
+    date: string;
+    lignes: { id: string; quantite: number; prix: number | null }[];
+    boucle: string;
+    client: string;
+    note: string;
+  }) =>
+    call<{ statut: string }>("suivi_enregistrer_stock_viande", {
+      p_operation: a.operation,
+      p_type: a.type,
+      p_motif: a.motif,
+      p_date: a.date,
+      p_lignes: a.lignes.map((l) => ({ morceau: l.id, quantite: l.quantite, prix: l.prix })),
+      p_boucle: a.boucle,
+      p_client: a.client,
+      p_note: a.note,
+      p_saisie_le: new Date().toISOString(),
+    }),
+  prixMorceau: (id: string, prix: number | null) =>
+    call<{ ok: boolean }>("suivi_prix_morceau", { p_morceau: id, p_prix: prix }),
+  annulerStock: (genre: "aliment" | "viande", operation: string) =>
+    call<{ ok: boolean }>("suivi_annuler_stock", { p_genre: genre, p_operation: operation }),
   ajouterAliment: (nom: string) => call<string>("suivi_ajouter_aliment", { p_nom: nom }),
   resultats: (activite: string) =>
     call<ResultatMensuel[]>("suivi_resultats", { p_activite: activite }),

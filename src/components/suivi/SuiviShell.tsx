@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   LineChart,
   LogOut,
+  Package,
   PawPrint,
   Scale,
   Wheat,
@@ -20,7 +21,8 @@ import { homeForRole, useSuiviAuth } from "@/lib/suivi/auth";
 import { ROLE_LABEL, type SuiviRole } from "@/lib/suivi/types";
 import { cn } from "@/lib/utils";
 
-type NavItem = { to: string; label: string; icon: typeof Home };
+/** `court` : libellé de la barre du bas sur téléphone, quand il y a beaucoup d'entrées. */
+type NavItem = { to: string; label: string; icon: typeof Home; court?: string };
 
 const NAV: Record<SuiviRole, NavItem[]> = {
   chef_site: [
@@ -29,39 +31,61 @@ const NAV: Record<SuiviRole, NavItem[]> = {
   ],
   directeur: [{ to: "/suivi/chantiers", label: "Mes chantiers", icon: ClipboardList }],
   dg: [
-    { to: "/suivi/direction", label: "Vue d'ensemble", icon: Building2 },
-    { to: "/suivi/president", label: "Par activité", icon: LayoutGrid },
-    { to: "/suivi/meteo-chefs", label: "Météo des chefs", icon: CloudSun },
+    { to: "/suivi/direction", label: "Vue d'ensemble", court: "Ensemble", icon: Building2 },
+    { to: "/suivi/president", label: "Par activité", court: "Activités", icon: LayoutGrid },
+    { to: "/suivi/meteo-chefs", label: "Météo des chefs", court: "Météo", icon: CloudSun },
     { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
     { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
+    { to: "/suivi/stocks", label: "Stocks", icon: Package },
   ],
   ouvrier: [
     { to: "/suivi/elevage", label: "Saisie", icon: Home },
     { to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat },
     { to: "/suivi/elevage/pesee", label: "Pesée", icon: Scale },
+    { to: "/suivi/stocks/aliment", label: "Stock", icon: Package },
   ],
   president: [
-    { to: "/suivi/president", label: "Vue Président", icon: LayoutGrid },
+    { to: "/suivi/president", label: "Vue Président", court: "Président", icon: LayoutGrid },
     { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
-    { to: "/suivi/meteo-chefs", label: "Météo des chefs", icon: CloudSun },
+    { to: "/suivi/meteo-chefs", label: "Météo des chefs", court: "Météo", icon: CloudSun },
     { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
     { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
+    { to: "/suivi/stocks", label: "Stocks", icon: Package },
   ],
 };
 
-/** Menu du rôle actif, complété par l'élevage pour le responsable embouche et le chef de site. */
+/**
+ * Menu du rôle actif, complété par l'élevage (responsable embouche, chef de
+ * site) et les stocks (responsables embouche, valorisation et logistique).
+ */
 function navFor(
   role: SuiviRole | null,
-  elevage?: { saisie: boolean; gestion: boolean },
+  droits?: {
+    elevage?: { saisie: boolean; gestion: boolean } | undefined;
+    stocks?: { lecture: boolean; viande_gestion: boolean; viande_sortie: boolean } | undefined;
+  },
 ): NavItem[] {
   if (!role) return [];
   const base = NAV[role];
-  if (role === "directeur" && elevage?.gestion)
-    return [
-      ...base,
-      { to: "/suivi/elevage", label: "Saisie élevage", icon: Wheat },
-      { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
-    ];
+  const elevage = droits?.elevage;
+  const stocks = droits?.stocks;
+  if (role === "directeur") {
+    const items = [...base];
+    if (elevage?.gestion)
+      items.push(
+        { to: "/suivi/elevage", label: "Saisie élevage", court: "Saisie", icon: Wheat },
+        { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
+      );
+    if (stocks?.viande_gestion || stocks?.viande_sortie)
+      items.push({
+        to: "/suivi/stocks/viande",
+        label: "Stock viande",
+        court: "Viande",
+        icon: Package,
+      });
+    if (stocks?.lecture) items.push({ to: "/suivi/stocks", label: "Stocks", icon: Package });
+    return items;
+  }
   if (role === "chef_site" && elevage?.saisie)
     return [...base, { to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat }];
   return base;
@@ -104,7 +128,7 @@ export function SuiviShell({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const online = useOnline();
   const [menu, setMenu] = useState(false);
-  const items = navFor(role, moi?.elevage);
+  const items = navFor(role, { elevage: moi?.elevage, stocks: moi?.stocks });
   // Entrée active : celle dont le chemin correspond le plus précisément.
   const activeTo = items
     .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
@@ -246,14 +270,14 @@ export function SuiviShell({
                 key={i.to}
                 to={i.to}
                 className={cn(
-                  "flex min-h-[62px] flex-1 flex-col items-center justify-center gap-0.5 text-[12.5px] font-bold text-muted-foreground",
+                  "flex min-h-[62px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-center text-[12.5px] leading-tight font-bold text-muted-foreground",
                   on && "text-forest",
                 )}
               >
                 <i.icon
                   className={cn("h-7 w-11 rounded-full px-2.5 py-1", on && "bg-forest-soft")}
                 />
-                {i.label}
+                {items.length > 4 ? (i.court ?? i.label) : i.label}
               </Link>
             );
           })}
