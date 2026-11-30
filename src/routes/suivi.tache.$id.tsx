@@ -52,10 +52,21 @@ function TacheFormPage() {
   const [f, setF] = useState<TacheForm>({
     nom: "",
     responsable: "",
+    responsableId: "",
     livrable: "",
     echeance: addDays(isoDay(), 14),
     critique: false,
   });
+  const [equipe, setEquipe] = useState<{ id: string; nom: string; fonction: string }[] | null>(null);
+  // Nom saisi librement : personne qui n'a pas de compte dans l'application.
+  const [libre, setLibre] = useState(false);
+
+  useEffect(() => {
+    suiviApi
+      .equipe()
+      .then(setEquipe)
+      .catch(() => setEquipe([]));
+  }, []);
   const [loaded, setLoaded] = useState(!tacheId);
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -66,10 +77,12 @@ function TacheFormPage() {
     setF({
       nom: existante.nom,
       responsable: existante.responsable,
+      responsableId: existante.responsable_id ?? "",
       livrable: existante.livrable,
       echeance: existante.echeance,
       critique: existante.critique,
     });
+    setLibre(!existante.responsable_id && Boolean(existante.responsable));
     setLoaded(true);
   }, [existante, loaded]);
 
@@ -191,16 +204,48 @@ function TacheFormPage() {
         </div>
 
         <div className="mb-5">
-          <label htmlFor="responsable" className="mb-1.5 block font-bold">
+          <label htmlFor="responsable-equipe" className="mb-1.5 block font-bold">
             Responsable
           </label>
-          <input
-            id="responsable"
-            value={f.responsable}
-            onChange={(e) => set("responsable", e.target.value)}
-            placeholder="La personne qui doit livrer"
+          <select
+            id="responsable-equipe"
+            value={libre ? "__libre" : f.responsableId}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "__libre") {
+                setLibre(true);
+                setF((x) => ({ ...x, responsableId: "", responsable: "" }));
+                return;
+              }
+              setLibre(false);
+              const p = equipe?.find((x) => x.id === v);
+              set("responsableId", v);
+              set("responsable", p?.nom ?? "");
+            }}
             className={cn(input, errCls("responsable"))}
-          />
+          >
+            <option value="">{equipe ? "Choisir dans l'équipe…" : "Chargement…"}</option>
+            {equipe?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nom}
+              </option>
+            ))}
+            <option value="__libre">Autre personne (sans compte)</option>
+          </select>
+          {libre ? (
+            <input
+              id="responsable"
+              value={f.responsable}
+              onChange={(e) => set("responsable", e.target.value)}
+              placeholder="Nom de la personne qui doit livrer"
+              className={cn(input, "mt-2", errCls("responsable"))}
+            />
+          ) : null}
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            {libre
+              ? "Cette personne n'a pas de compte : le directeur notera l'avancement pour elle."
+              : "La personne choisie voit ce chantier et met à jour elle-même l'avancement de sa tâche."}
+          </p>
           <Err k="responsable" />
         </div>
 

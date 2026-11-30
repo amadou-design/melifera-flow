@@ -26,6 +26,8 @@ export interface ChantierForm {
 export interface TacheForm {
   nom: string;
   responsable: string;
+  /** Personne de l'équipe ; vide pour un nom saisi librement. */
+  responsableId: string;
   livrable: string;
   echeance: string;
   critique: boolean;
@@ -119,6 +121,7 @@ export const suiviApi = {
       p_livrable: f.livrable,
       p_echeance: f.echeance,
       p_critique: f.critique,
+      p_responsable_id: f.responsableId || null,
     }),
   modifierTache: (tacheId: string, f: TacheForm) =>
     call<{ ok: boolean }>("suivi_modifier_tache", {
@@ -128,6 +131,15 @@ export const suiviApi = {
       p_livrable: f.livrable,
       p_echeance: f.echeance,
       p_critique: f.critique,
+      p_responsable_id: f.responsableId || null,
+    }),
+  equipe: () => call<{ id: string; nom: string; fonction: string }[]>("suivi_equipe"),
+  majTache: (tacheId: string, avancement: number, validee: boolean, commentaire: string) =>
+    call<{ ok: boolean }>("suivi_maj_tache", {
+      p_tache: tacheId,
+      p_avancement: avancement,
+      p_validee: validee,
+      p_commentaire: commentaire,
     }),
   retirerTache: (tacheId: string) =>
     call<{ ok: boolean }>("suivi_retirer_tache", { p_tache: tacheId }),

@@ -6,6 +6,7 @@ import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { useSuiviAuth } from "@/lib/suivi/auth";
 import { dueText, fmtDateTime, fmtDay } from "@/lib/suivi/dates";
 import { avancement, meteo, prochaineTache } from "@/lib/suivi/meteo";
+import type { Chantier } from "@/lib/suivi/types";
 import { useChantiers } from "@/lib/suivi/use-chantiers";
 
 export const Route = createFileRoute("/suivi/chantiers/")({
@@ -27,9 +28,13 @@ export const Route = createFileRoute("/suivi/chantiers/")({
 function MesChantiers() {
   const { moi } = useSuiviAuth();
   const { chantiers, error } = useChantiers();
-  // La DG voit tout ; sur cet écran le directeur ne garde que les chantiers qu'il dirige.
-  const mine = (chantiers ?? []).filter((c) => c.directeur.id === moi?.id);
-  const decisions = mine.flatMap((c) =>
+  // Les chantiers que je dirige, puis ceux où je suis responsable d'une grande tâche.
+  const mesTaches = (c: Chantier) =>
+    c.taches.filter((t) => moi && t.responsable_id === moi.id && !t.validee);
+  const mine = (chantiers ?? []).filter(
+    (c) => c.directeur.id === moi?.id || c.taches.some((t) => moi && t.responsable_id === moi.id),
+  );
+  const decisions = mine.filter((c) => c.directeur.id === moi?.id).flatMap((c) =>
     c.blocages.filter((b) => b.statut === "decide").map((b) => ({ c, b })),
   );
 
@@ -37,7 +42,8 @@ function MesChantiers() {
     <SuiviShell>
       <h1 className="mb-1 text-[28px] font-extrabold">Mes chantiers</h1>
       <p className="mb-5 text-muted-foreground">
-        Faites le point, signalez un blocage, suivez les décisions de la Direction générale.
+        Mettez à jour l'avancement, faites le point, signalez un blocage et suivez les décisions
+        de la Direction générale.
       </p>
       {error ? <p className="mb-4 rounded-xl bg-wx-bad-bg p-3 text-wx-bad">{error}</p> : null}
 
@@ -69,7 +75,8 @@ function MesChantiers() {
 
       {chantiers && mine.length === 0 ? (
         <p className="rounded-2xl border border-border bg-card p-6">
-          Vous ne dirigez aucun chantier pour l'instant.
+          Aucun chantier pour l'instant. Dès que la Direction générale vous nomme directeur d'un
+          chantier, ou qu'un directeur vous confie une grande tâche, il apparaît ici.
         </p>
       ) : null}
 
@@ -89,6 +96,16 @@ function MesChantiers() {
               <MeteoBadge meteo={w} size={52} delay={-((i * 0.87) % 5)} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[17px] leading-snug font-extrabold">{c.nom}</span>
+                {c.directeur.id !== moi?.id ? (
+                  <span className="mt-0.5 block text-sm font-semibold text-forest">
+                    {mesTaches(c).length
+                      ? `Vous êtes responsable de : ${mesTaches(c)
+                          .map((t) => t.nom)
+                          .join(", ")}`
+                      : "Vos tâches sont validées"}
+                    {c.directeur.nom ? ` · directeur : ${c.directeur.nom}` : ""}
+                  </span>
+                ) : null}
                 <span className="mt-1 block text-[14.5px]">{w.phrase}</span>
                 {w.blocage ? (
                   <span className="mt-1 block text-sm font-semibold text-wx-warn">
