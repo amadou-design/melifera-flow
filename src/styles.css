@@ -200,28 +200,43 @@
 }
 
 /* ------------------------------------------------------------------
- * Suivi Projets : scènes météo animées (boucles de 4 à 6 s, décalées
- * par --d). Respecte « réduire les animations ».
+ * Suivi Projets : scènes météo animées. Chaque élément a sa propre
+ * boucle ; --d décale les icônes voisines. Respecte « réduire les animations ».
  * ------------------------------------------------------------------ */
-.wxs { display: inline-block; flex: none; line-height: 0; border-radius: 30%; box-shadow: inset 0 0 0 1px oklch(0.23 0.02 160 / 0.07); }
+.wxs { display: inline-block; flex: none; line-height: 0; border-radius: 30%; box-shadow: inset 0 0 0 1px oklch(0.23 0.02 160 / 0.08), 0 1px 2px oklch(0.23 0.02 160 / 0.08); }
 .wxs svg { display: block; overflow: visible; }
-.wxs .a-rays { transform-origin: 32px 32px; animation: wxRays 5s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.wxs .a-glow { transform-origin: 32px 32px; animation: wxGlow 5s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.wxs .a-pass { animation: wxPass 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.wxs .a-sunhalf { transform-origin: 24px 26px; animation: wxRays 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.wxs .a-bob { animation: wxBob 5s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.wxs .a-drop { animation: wxDrop 1.5s linear infinite; animation-delay: var(--d, 0s); }
-.wxs .a-drop.d2 { animation-delay: calc(var(--d, 0s) - 0.4s); }
-.wxs .a-drop.d3 { animation-delay: calc(var(--d, 0s) - 0.8s); }
-.wxs .a-drop.d4 { animation-delay: calc(var(--d, 0s) - 1.15s); }
-.wxs .a-bolt { animation: wxBolt 5s steps(1, end) infinite; animation-delay: var(--d, 0s); }
-.wxs .a-mist1 { animation: wxMist 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.wxs .a-mist2 { animation: wxMist 6s ease-in-out infinite reverse; animation-delay: var(--d, 0s); }
-@keyframes wxRays { 0%, 100% { transform: scale(0.84) rotate(0deg); } 50% { transform: scale(1.08) rotate(9deg); } }
-@keyframes wxGlow { 0%, 100% { transform: scale(0.9); opacity: 0.45; } 50% { transform: scale(1.15); opacity: 0.8; } }
-@keyframes wxPass { 0% { transform: translateX(-34px); opacity: 0; } 14% { opacity: 1; } 42%, 62% { transform: translateX(0); } 86% { opacity: 1; } 100% { transform: translateX(32px); opacity: 0; } }
-@keyframes wxBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.6px); } }
-@keyframes wxDrop { 0% { transform: translateY(-3px); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(15px); opacity: 0; } }
-@keyframes wxBolt { 0%, 55% { opacity: 0; } 57% { opacity: 1; } 61% { opacity: 0; } 64% { opacity: 1; } 67%, 100% { opacity: 0; } }
-@keyframes wxMist { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+.wxs * { transform-box: view-box; }
+.wxs .a-spin { animation: wxSpin 14s linear infinite; animation-delay: var(--d, 0s); }
+.wxs .a-twinkle { animation: wxTwinkle 1.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.wxs .a-pulse { animation: wxPulse 3.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.wxs .a-halo { animation: wxHalo 3.2s ease-out infinite; animation-delay: var(--d, 0s); }
+.wxs .a-halo.h2 { animation-delay: calc(var(--d, 0s) - 1.6s); }
+.wxs .a-spark { animation: wxSpark 2.4s ease-in-out infinite; animation-delay: var(--d, 0s); transform-origin: center; transform-box: fill-box; }
+.wxs .a-spark.s2 { animation-delay: calc(var(--d, 0s) - 0.8s); }
+.wxs .a-spark.s3 { animation-delay: calc(var(--d, 0s) - 1.6s); }
+.wxs .a-float { animation: wxFloat 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.wxs .a-float.rapide { animation-duration: 2.6s; }
+.wxs .a-drift { animation: wxDrift 9s linear infinite; animation-delay: var(--d, 0s); }
+.wxs .a-drift.lent { animation-duration: 15s; animation-delay: calc(var(--d, 0s) - 6s); }
+.wxs .a-rain { animation: wxRain 0.9s linear infinite; }
+.wxs .a-rain.lourde { animation-duration: 0.6s; }
+.wxs .a-splash { animation: wxSplash 0.9s ease-out infinite; animation-delay: var(--d, 0s); transform-origin: center; transform-box: fill-box; }
+.wxs .a-splash.s2 { animation-delay: calc(var(--d, 0s) - 0.45s); }
+.wxs .a-bolt { animation: wxBolt 3.2s steps(1, end) infinite; animation-delay: var(--d, 0s); }
+.wxs .a-flash { animation: wxFlash 3.2s steps(1, end) infinite; animation-delay: var(--d, 0s); }
+.wxs .a-mist { animation: wxMist 7s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.wxs .a-mist.m2 { animation-direction: reverse; animation-duration: 8s; }
+.wxs .a-mist.m3 { animation-duration: 5s; animation-delay: calc(var(--d, 0s) - 2s); }
+@keyframes wxSpin { to { transform: rotate(360deg); } }
+@keyframes wxTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes wxPulse { 0%, 100% { transform: scale(0.94); } 50% { transform: scale(1.06); } }
+@keyframes wxHalo { 0% { transform: scale(0.85); opacity: 0.55; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes wxSpark { 0%, 100% { transform: scale(0.2); opacity: 0; } 50% { transform: scale(1.4); opacity: 0.95; } }
+@keyframes wxFloat { 0%, 100% { transform: translate(-2px, 0); } 50% { transform: translate(3px, -2.5px); } }
+@keyframes wxDrift { 0% { transform: translateX(-12px); opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateX(84px); opacity: 0; } }
+@keyframes wxRain { 0% { transform: translate(0, -6px); opacity: 0; } 20% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(-5px, 18px); opacity: 0; } }
+@keyframes wxSplash { 0% { transform: scale(0.2); opacity: 0.9; } 100% { transform: scale(1.4); opacity: 0; } }
+@keyframes wxBolt { 0%, 48% { opacity: 0; } 50% { opacity: 1; } 54% { opacity: 0.2; } 57%, 66% { opacity: 1; } 70%, 100% { opacity: 0; } }
+@keyframes wxFlash { 0%, 48% { opacity: 0; } 50% { opacity: 0.55; } 53% { opacity: 0; } 57% { opacity: 0.35; } 61%, 100% { opacity: 0; } }
+@keyframes wxMist { 0%, 100% { transform: translateX(-8px); opacity: 0.75; } 50% { transform: translateX(8px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wxs * { animation: none !important; } }
