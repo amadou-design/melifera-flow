@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      achats_utilisateurs: {
+        Row: {
+          cree_le: string
+          demo: boolean
+          email: string | null
+          fonction: string
+          id: string
+          nom: string
+          ordre: number
+          roles: string[]
+          user_id: string | null
+        }
+        Insert: {
+          cree_le?: string
+          demo?: boolean
+          email?: string | null
+          fonction?: string
+          id: string
+          nom: string
+          ordre?: number
+          roles?: string[]
+          user_id?: string | null
+        }
+        Update: {
+          cree_le?: string
+          demo?: boolean
+          email?: string | null
+          fonction?: string
+          id?: string
+          nom?: string
+          ordre?: number
+          roles?: string[]
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           created_at: string
@@ -742,6 +778,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      achats_a_role: { Args: { p_role: string }; Returns: boolean }
+      achats_cle_reglages: { Args: never; Returns: string }
+      achats_est_demo: { Args: { p_id: string }; Returns: boolean }
+      achats_moi: { Args: never; Returns: Json }
+      achats_mon_id: { Args: never; Returns: string }
+      achats_suis_demo: { Args: never; Returns: boolean }
+      achats_voit_requete: {
+        Args: {
+          p_data: Json
+          p_deleted: string
+          p_owner: string
+          p_requester: string
+          p_status: string
+        }
+        Returns: boolean
+      }
       suivi_a_role: {
         Args: { p_role: Database["public"]["Enums"]["suivi_role"] }
         Returns: boolean

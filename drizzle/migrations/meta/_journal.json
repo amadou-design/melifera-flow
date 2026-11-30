@@ -71,6 +71,13 @@
       "when": 1796038293755,
       "tag": "0009_suivi_avancement_equipe",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796039758946,
+      "tag": "0010_achats_connexion_comptes",
+      "breakpoints": true
     }
   ]
 }
