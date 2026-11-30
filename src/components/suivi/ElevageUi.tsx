@@ -140,7 +140,7 @@ export function Tuile({
   );
 }
 
-const axeKg = (v: number) => `${v.toLocaleString("fr-FR")} kg`;
+const axeKg = (v: number) => `${v.toLocaleString("fr-FR")}\u00a0kg`;
 
 const kg = (v: unknown) =>
   typeof v === "number" ? `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg` : "—";
@@ -159,7 +159,7 @@ export function CourbeConsoCategories({
         <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey="jour" tickFormatter={fmtDay} minTickGap={24} tick={{ fontSize: 12 }} />
-          <YAxis width={60} tick={{ fontSize: 12 }} tickFormatter={axeKg} />
+          <YAxis width={76} tick={{ fontSize: 12 }} tickFormatter={axeKg} />
           <Tooltip labelFormatter={(l) => fmtDay(String(l))} formatter={(v) => kg(v)} />
           <Legend formatter={(v) => <span style={{ color: "var(--ink)" }}>{v}</span>} />
           {categories.map((c) => (
@@ -180,7 +180,11 @@ export function CourbeConsoCategories({
   );
 }
 
-/** Courbe de croissance : poids moyen par catégorie, semaine après semaine. */
+/**
+ * Courbe de croissance : kilos gagnés en moyenne par tête depuis le début de la
+ * période, par catégorie (base commune à 0 pour comparer des animaux de poids
+ * très différents). L'infobulle rappelle le poids moyen.
+ */
 export function CourbeCroissanceCategories({
   data,
   categories,
@@ -188,21 +192,35 @@ export function CourbeCroissanceCategories({
   data: ({ jour: string } & Partial<Record<Categorie, number | null>>)[];
   categories: Categorie[];
 }) {
+  const base: Partial<Record<Categorie, number>> = {};
+  const rows = data.map((r) => {
+    const out: Record<string, number | string | null> = { jour: r.jour };
+    for (const c of categories) {
+      const v = r[c];
+      if (v === null || v === undefined) {
+        out[c] = null;
+        continue;
+      }
+      if (base[c] === undefined) base[c] = Number(v);
+      out[c] = Math.round((Number(v) - base[c]!) * 10) / 10;
+      out[`${c}_poids`] = Number(v);
+    }
+    return out;
+  });
   return (
     <div className="h-72">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+        <LineChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey="jour" tickFormatter={fmtDay} tick={{ fontSize: 12 }} />
-          <YAxis
-            width={60}
-            tick={{ fontSize: 12 }}
-            tickFormatter={axeKg}
-            domain={["auto", "auto"]}
-          />
+          <YAxis width={76} tick={{ fontSize: 12 }} tickFormatter={(v: number) => `+${axeKg(v)}`} />
           <Tooltip
-            labelFormatter={(l) => `Semaine du ${fmtDay(String(l))}`}
-            formatter={(v) => kg(v)}
+            labelFormatter={(l) => fmtDay(String(l))}
+            formatter={(v, _n, item) => {
+              const key = `${String(item.dataKey)}_poids`;
+              const poids = (item.payload as Record<string, unknown>)[key];
+              return `+${kg(v)} (poids moyen ${kg(poids)})`;
+            }}
           />
           <Legend formatter={(v) => <span style={{ color: "var(--ink)" }}>{v}</span>} />
           {categories.map((c) => (
@@ -237,7 +255,7 @@ export function BarresConso({
         <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey="jour" tickFormatter={fmtDay} minTickGap={24} tick={{ fontSize: 12 }} />
-          <YAxis width={60} tick={{ fontSize: 12 }} tickFormatter={axeKg} />
+          <YAxis width={76} tick={{ fontSize: 12 }} tickFormatter={axeKg} />
           <Tooltip
             labelFormatter={(l) => fmtDay(String(l))}
             formatter={(v) => [kg(v), "Consommé"]}
@@ -270,7 +288,7 @@ export function CourbePoids({
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey="jour" tickFormatter={fmtDay} tick={{ fontSize: 12 }} />
           <YAxis
-            width={60}
+            width={76}
             tick={{ fontSize: 12 }}
             tickFormatter={axeKg}
             domain={["auto", "auto"]}
