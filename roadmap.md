@@ -19,6 +19,6 @@
 ## Organisation réelle Suivi Projets — étape 2
 
 - [x] Appliquer la création des chantiers/tâches et l’organisation réelle avec Président en lecture seule.
-- [ ] Compléter la démonstration et créer les cinq comptes réels sans modifier les comptes existants.
-- [ ] Vérifier les connexions, les droits de lecture seule et les tests existants.
-- [ ] Publier la version vérifiée.
+- [x] Compléter la démonstration et créer les cinq comptes réels sans modifier les comptes existants.
+- [x] Vérifier les cinq connexions, les droits de lecture seule et les 64 tests.
+- [x] Demander la publication de la version vérifiée (déploiement programmé).
