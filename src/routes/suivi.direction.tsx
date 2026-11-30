@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DirectionTabs } from "@/components/suivi/DirectionTabs";
 import { MeteoBadge, MeteoScene, METEO_TEXT } from "@/components/suivi/Meteo";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
+import { useSuiviAuth } from "@/lib/suivi/auth";
 import { dueText, fmtDay } from "@/lib/suivi/dates";
 import { meteo, type MeteoCle } from "@/lib/suivi/meteo";
 import { useChantiers } from "@/lib/suivi/use-chantiers";
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/suivi/direction")({
     { name: "twitter:card", content: "summary" },
   ] }),
   component: () => (
-    <RequireSuivi role="dg">
+    <RequireSuivi role={["dg", "president"]}>
       <VueDirection />
     </RequireSuivi>
   ),
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/suivi/direction")({
 
 function VueDirection() {
   const { chantiers, error, reload } = useChantiers();
+  const { role } = useSuiviAuth();
   const [filtre, setFiltre] = useState<"tous" | "attention">("tous");
   const rows = (chantiers ?? [])
     .map((c, i) => ({ c, w: meteo(c), i }))
@@ -53,12 +55,14 @@ function VueDirection() {
           </p>
         </div>
         <div className="flex gap-2">
+        {role === "dg" ? (
         <Link
           to="/suivi/nouveau-chantier"
           className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-forest px-4 text-sm font-bold text-white hover:bg-forest-dark"
         >
           + Nouveau chantier
         </Link>
+        ) : null}
         <button
           type="button"
           onClick={() => void reload()}

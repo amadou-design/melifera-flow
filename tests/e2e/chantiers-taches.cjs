@@ -80,7 +80,7 @@ async function rpc(page, fn, args) {
     await dg.getByText("Nommez le directeur du chantier.").isVisible(),
   );
   await dg.fill("#nom", "Ensilage de sorgho 2027");
-  await dg.selectOption("#activite", "ensilage");
+  await dg.selectOption("#activite", "embouche");
   await dg.fill("#objectif", "200 t d'ensilage stockées avant la saison sèche");
   await dg.selectOption("#directeur", { label: "Moussa Sarr" });
   await dg.fill("#livrables", "Silo couloir réceptionné\n200 t pesées et bâchées");
@@ -96,13 +96,13 @@ async function rpc(page, fn, args) {
   );
   check(
     "la DG crée le chantier : activité, date finale et directeur enregistrés",
-    row === `ensilage|${inDays(120)}|Moussa Sarr`,
+    row === `embouche|${inDays(120)}|Moussa Sarr`,
     row,
   );
   const fiche = await dg.locator("main").innerText();
   check(
     "la fiche affiche activité, livrables clés et site",
-    /Activité : Ensilage/.test(fiche) &&
+    /Activité : Embouche et agriculture/.test(fiche) &&
       fiche.includes("Silo couloir réceptionné") &&
       fiche.includes("Sandiara"),
   );

@@ -5,6 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
 import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
 
+export interface ActiviteResponsables {
+  id: string;
+  nom: string;
+  description: string;
+  responsables: { id: string; nom: string }[];
+  /** Personnes prévues dont le compte n'est pas encore activé. */
+  prevus: string[];
+}
+
 export interface ChantierForm {
   nom: string;
   objectif: string;
@@ -74,10 +83,13 @@ export const suiviApi = {
       p_decision_attendue: args.decisionAttendue,
       p_echeance_decision: args.echeanceDecision,
     }),
+  activerCompte: () => call<boolean>("suivi_activer_compte"),
+  activitesResponsables: () => call<ActiviteResponsables[]>("suivi_activites_responsables"),
   referentiel: () =>
-    call<{ directeurs: { id: string; nom: string }[]; sites: { id: string; nom: string }[] }>(
-      "suivi_referentiel",
-    ),
+    call<{
+      directeurs: { id: string; nom: string; activites?: string[] }[];
+      sites: { id: string; nom: string }[];
+    }>("suivi_referentiel"),
   creerChantier: (f: ChantierForm) =>
     call<string>("suivi_creer_chantier", {
       p_nom: f.nom,

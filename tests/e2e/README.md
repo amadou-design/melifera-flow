@@ -49,3 +49,15 @@ tests/db/reset.sh
 # doublure + application comme ci-dessus, puis :
 node tests/e2e/chantiers-taches.cjs
 ```
+
+## Organisation réelle et Vue Président
+
+Le Président arrive sur la vue par activité et ne peut rien modifier (ni à l'écran ni par
+l'API) ; choisir une activité propose son responsable ; un compte confirmé à l'adresse
+prévue reçoit son profil, son rôle et son activité à la première connexion :
+
+```bash
+tests/db/reset.sh
+# doublure + application comme ci-dessus, puis :
+node tests/e2e/organisation.cjs
+```

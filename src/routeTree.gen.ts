@@ -25,6 +25,7 @@ import { Route as SuiviDirectionRouteImport } from './routes/suivi.direction'
 import { Route as SuiviMeteoChefsRouteImport } from './routes/suivi.meteo-chefs'
 import { Route as SuiviNouveauChantierRouteImport } from './routes/suivi.nouveau-chantier'
 import { Route as SuiviPeseeRouteImport } from './routes/suivi.pesee'
+import { Route as SuiviPresidentRouteImport } from './routes/suivi.president'
 import { Route as SuiviSiteRouteImport } from './routes/suivi.site'
 import { Route as SuiviChantiersIndexRouteImport } from './routes/suivi.chantiers.index'
 import { Route as SuiviChantiersIdRouteImport } from './routes/suivi.chantiers.$id'
@@ -111,6 +112,11 @@ const SuiviPeseeRoute = SuiviPeseeRouteImport.update({
   path: '/pesee',
   getParentRoute: () => SuiviRoute,
 } as any)
+const SuiviPresidentRoute = SuiviPresidentRouteImport.update({
+  id: '/president',
+  path: '/president',
+  getParentRoute: () => SuiviRoute,
+} as any)
 const SuiviSiteRoute = SuiviSiteRouteImport.update({
   id: '/site',
   path: '/site',
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
   '/suivi/nouveau-chantier': typeof SuiviNouveauChantierRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
+  '/suivi/president': typeof SuiviPresidentRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
   '/suivi/nouveau-chantier': typeof SuiviNouveauChantierRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
+  '/suivi/president': typeof SuiviPresidentRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes': typeof RequetesIndexRoute
   '/suivi': typeof SuiviIndexRoute
@@ -198,6 +206,7 @@ export interface FileRoutesById {
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
   '/suivi/nouveau-chantier': typeof SuiviNouveauChantierRoute
   '/suivi/pesee': typeof SuiviPeseeRoute
+  '/suivi/president': typeof SuiviPresidentRoute
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/suivi/meteo-chefs'
     | '/suivi/nouveau-chantier'
     | '/suivi/pesee'
+    | '/suivi/president'
     | '/suivi/site'
     | '/requetes/'
     | '/suivi/'
@@ -245,6 +255,7 @@ export interface FileRouteTypes {
     | '/suivi/meteo-chefs'
     | '/suivi/nouveau-chantier'
     | '/suivi/pesee'
+    | '/suivi/president'
     | '/suivi/site'
     | '/requetes'
     | '/suivi'
@@ -268,6 +279,7 @@ export interface FileRouteTypes {
     | '/suivi/meteo-chefs'
     | '/suivi/nouveau-chantier'
     | '/suivi/pesee'
+    | '/suivi/president'
     | '/suivi/site'
     | '/requetes/'
     | '/suivi/'
@@ -404,6 +416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviPeseeRouteImport
       parentRoute: typeof SuiviRoute
     }
+    '/suivi/president': {
+      id: '/suivi/president'
+      path: '/president'
+      fullPath: '/suivi/president'
+      preLoaderRoute: typeof SuiviPresidentRouteImport
+      parentRoute: typeof SuiviRoute
+    }
     '/suivi/site': {
       id: '/suivi/site'
       path: '/site'
@@ -448,6 +467,7 @@ interface SuiviRouteChildren {
   SuiviMeteoChefsRoute: typeof SuiviMeteoChefsRoute
   SuiviNouveauChantierRoute: typeof SuiviNouveauChantierRoute
   SuiviPeseeRoute: typeof SuiviPeseeRoute
+  SuiviPresidentRoute: typeof SuiviPresidentRoute
   SuiviSiteRoute: typeof SuiviSiteRoute
   SuiviIndexRoute: typeof SuiviIndexRoute
   SuiviChantiersIdRoute: typeof SuiviChantiersIdRoute
@@ -462,6 +482,7 @@ const SuiviRouteChildren: SuiviRouteChildren = {
   SuiviMeteoChefsRoute: SuiviMeteoChefsRoute,
   SuiviNouveauChantierRoute: SuiviNouveauChantierRoute,
   SuiviPeseeRoute: SuiviPeseeRoute,
+  SuiviPresidentRoute: SuiviPresidentRoute,
   SuiviSiteRoute: SuiviSiteRoute,
   SuiviIndexRoute: SuiviIndexRoute,
   SuiviChantiersIdRoute: SuiviChantiersIdRoute,

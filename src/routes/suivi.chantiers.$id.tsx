@@ -24,7 +24,7 @@ export const Route = createFileRoute("/suivi/chantiers/$id")({
     { name: "twitter:card", content: "summary" },
   ] }),
   component: () => (
-    <RequireSuivi role={["directeur", "dg"]}>
+    <RequireSuivi role={["directeur", "dg", "president"]}>
       <FicheChantier />
     </RequireSuivi>
   ),
@@ -44,6 +44,8 @@ function FicheChantier() {
   const back =
     role === "dg"
       ? { to: "/suivi/direction", label: "Vue d'ensemble" }
+      : role === "president"
+        ? { to: "/suivi/president", label: "Vue Président" }
       : { to: homeForRole(role), label: "Mes chantiers" };
 
   if (chantiers && !c) {

@@ -72,7 +72,7 @@ const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 
 const creer = (q: postgres.TransactionSql, directeur = U.moussa) =>
   q`select public.suivi_creer_chantier(${"Ensilage de sorgho 2027"}, ${"200 t ensilées avant la saison sèche"},
-      ${"ensilage"}, ${directeur}, ${inDays(120)}, ${"Silo couloir prêt ; 200 t pesées"},
+      ${"embouche"}, ${directeur}, ${inDays(120)}, ${"Silo couloir prêt ; 200 t pesées"},
       ${[SITE.sandiara]}::uuid[]) as id`;
 const ajouter = (
   q: postgres.TransactionSql,
@@ -101,7 +101,7 @@ d("Chantier : créé et modifié par la DG seulement", () => {
       const c = (await chantiersDe(q)).find((x) => x.id === id)!;
       expect(c).toMatchObject({
         nom: "Ensilage de sorgho 2027",
-        activite: "ensilage",
+        activite: "embouche",
         date_fin: inDays(120),
         livrables: "Silo couloir prêt ; 200 t pesées",
         site_ids: [SITE.sandiara],
@@ -153,7 +153,7 @@ d("Chantier : créé et modifié par la DG seulement", () => {
       await rejects(
         q,
         (sp) =>
-          sp`select public.suivi_creer_chantier('X', 'Y', 'foncier', ${U.moussa}::uuid, null::date)`,
+          sp`select public.suivi_creer_chantier('X', 'Y', 'genie_civil', ${U.moussa}::uuid, null::date)`,
         /date finale/,
       );
     });
@@ -198,7 +198,7 @@ d("Chantier : créé et modifié par la DG seulement", () => {
         await asUser(U.dg);
         await q`set local role authenticated`;
         const [c] = (await chantiersDe(q)).filter((x) => x.id === CH.froid);
-        await q`select public.suivi_modifier_chantier(${CH.froid}, ${c!.nom}, ${"Objectif révisé"}, ${"abattoir"}, ${U.ibrahima}, ${inDays(60)}, ${""}, ${[SITE.sandiara]}::uuid[])`;
+        await q`select public.suivi_modifier_chantier(${CH.froid}, ${c!.nom}, ${"Objectif révisé"}, ${"valorisation"}, ${U.ibrahima}, ${inDays(60)}, ${""}, ${[SITE.sandiara]}::uuid[])`;
         await asUser(U.moussa);
         vuParMoussa = (await chantiersDe(q)).map((x) => x.id);
         await asUser(U.ibrahima);
@@ -214,7 +214,7 @@ d("Chantier : créé et modifié par la DG seulement", () => {
       await rejects(
         q,
         (sp) =>
-          sp`select public.suivi_modifier_chantier(${CH.froid}::uuid, 'X', 'Y', 'abattoir', ${U.moussa}::uuid, ${inDays(60)}::date)`,
+          sp`select public.suivi_modifier_chantier(${CH.froid}::uuid, 'X', 'Y', 'valorisation', ${U.moussa}::uuid, ${inDays(60)}::date)`,
         /Seule la Direction générale/,
       );
     });
