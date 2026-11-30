@@ -64,6 +64,13 @@
       "when": 1796037857175,
       "tag": "0008_suivi_activites_lecture_membres",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796038293755,
+      "tag": "0009_suivi_avancement_equipe",
+      "breakpoints": true
     }
   ]
 }

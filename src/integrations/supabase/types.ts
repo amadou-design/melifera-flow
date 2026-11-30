@@ -680,6 +680,7 @@ export type Database = {
           nom: string
           ordre: number
           responsable: string
+          responsable_id: string | null
           validee: boolean
         }
         Insert: {
@@ -694,6 +695,7 @@ export type Database = {
           nom: string
           ordre?: number
           responsable?: string
+          responsable_id?: string | null
           validee?: boolean
         }
         Update: {
@@ -708,6 +710,7 @@ export type Database = {
           nom?: string
           ordre?: number
           responsable?: string
+          responsable_id?: string | null
           validee?: boolean
         }
         Relationships: [
@@ -721,6 +724,13 @@ export type Database = {
           {
             foreignKeyName: "suivi_taches_maj_par_fkey"
             columns: ["maj_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_taches_responsable_id_fkey"
+            columns: ["responsable_id"]
             isOneToOne: false
             referencedRelation: "suivi_profils"
             referencedColumns: ["id"]
@@ -746,6 +756,7 @@ export type Database = {
           p_livrable: string
           p_nom: string
           p_responsable: string
+          p_responsable_id?: string
         }
         Returns: string
       }
@@ -778,6 +789,7 @@ export type Database = {
         }
         Returns: Json
       }
+      suivi_equipe: { Args: never; Returns: Json }
       suivi_est_chef_de: { Args: { p_site: string }; Returns: boolean }
       suivi_est_president: { Args: never; Returns: boolean }
       suivi_journaliser: {
@@ -786,6 +798,15 @@ export type Database = {
       }
       suivi_lever_blocage: {
         Args: { p_blocage: string; p_commentaire?: string }
+        Returns: Json
+      }
+      suivi_maj_tache: {
+        Args: {
+          p_avancement: number
+          p_commentaire?: string
+          p_tache: string
+          p_validee?: boolean
+        }
         Returns: Json
       }
       suivi_modifier_chantier: {
@@ -808,11 +829,16 @@ export type Database = {
           p_livrable: string
           p_nom: string
           p_responsable: string
+          p_responsable_id?: string
           p_tache: string
         }
         Returns: Json
       }
       suivi_moi: { Args: never; Returns: Json }
+      suivi_nom_responsable: {
+        Args: { p_responsable: string; p_responsable_id: string }
+        Returns: string
+      }
       suivi_pesees_lot: {
         Args: { p_au: string; p_du: string; p_lot: string }
         Returns: Json
@@ -832,6 +858,7 @@ export type Database = {
         Returns: Json
       }
       suivi_referentiel: { Args: never; Returns: Json }
+      suivi_responsable_de: { Args: { p_chantier: string }; Returns: boolean }
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
       suivi_site: { Args: { p_site: string }; Returns: Json }
       suivi_verifier_chantier: {
