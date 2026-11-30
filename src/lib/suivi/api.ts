@@ -85,6 +85,7 @@ export const suiviApi = {
       p_decision_attendue: args.decisionAttendue,
       p_echeance_decision: args.echeanceDecision,
     }),
+  resultats: (activite: string) => call<ResultatMensuel[]>("suivi_resultats", { p_activite: activite }),
   activerCompte: () => call<boolean>("suivi_activer_compte"),
   activitesResponsables: () => call<ActiviteResponsables[]>("suivi_activites_responsables"),
   referentiel: () =>
@@ -176,3 +177,17 @@ export async function sendPesee(p: PendingPesee): Promise<SendOutcome> {
       : "enregistree";
   return { kind: "ok", statut };
 }
+
+export type ResultatMensuel = {
+  mois: string;
+  abattus: number | null;
+  ventes_viande: number | null;
+  ventes_abats: number | null;
+  stock_valorise: number | null;
+  chiffre_affaires: number | null;
+  achats_bovins: number | null;
+  charges_boeufs: number | null;
+  couts_directs: number | null;
+  marge_brute: number | null;
+  note: string;
+};

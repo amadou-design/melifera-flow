@@ -659,6 +659,51 @@ export type Database = {
         }
         Relationships: []
       }
+      suivi_resultats_mensuels: {
+        Row: {
+          abattus: number | null
+          achats_bovins: number | null
+          activite: string
+          charges_boeufs: number | null
+          chiffre_affaires: number | null
+          couts_directs: number | null
+          marge_brute: number | null
+          mois: string
+          note: string
+          stock_valorise: number | null
+          ventes_abats: number | null
+          ventes_viande: number | null
+        }
+        Insert: {
+          abattus?: number | null
+          achats_bovins?: number | null
+          activite: string
+          charges_boeufs?: number | null
+          chiffre_affaires?: number | null
+          couts_directs?: number | null
+          marge_brute?: number | null
+          mois: string
+          note?: string
+          stock_valorise?: number | null
+          ventes_abats?: number | null
+          ventes_viande?: number | null
+        }
+        Update: {
+          abattus?: number | null
+          achats_bovins?: number | null
+          activite?: string
+          charges_boeufs?: number | null
+          chiffre_affaires?: number | null
+          couts_directs?: number | null
+          marge_brute?: number | null
+          mois?: string
+          note?: string
+          stock_valorise?: number | null
+          ventes_abats?: number | null
+          ventes_viande?: number | null
+        }
+        Relationships: []
+      }
       suivi_roles: {
         Row: {
           role: Database["public"]["Enums"]["suivi_role"]
@@ -913,6 +958,7 @@ export type Database = {
       }
       suivi_referentiel: { Args: never; Returns: Json }
       suivi_responsable_de: { Args: { p_chantier: string }; Returns: boolean }
+      suivi_resultats: { Args: { p_activite: string }; Returns: Json }
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
       suivi_site: { Args: { p_site: string }; Returns: Json }
       suivi_verifier_chantier: {

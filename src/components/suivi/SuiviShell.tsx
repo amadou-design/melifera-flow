@@ -7,6 +7,7 @@ import {
   CloudSun,
   Home,
   LayoutGrid,
+  LineChart,
   LogOut,
   Scale,
   WifiOff,
@@ -29,11 +30,13 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/direction", label: "Vue d'ensemble", icon: Building2 },
     { to: "/suivi/president", label: "Par activité", icon: LayoutGrid },
     { to: "/suivi/meteo-chefs", label: "Météo des chefs", icon: CloudSun },
+    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
   ],
   president: [
     { to: "/suivi/president", label: "Vue Président", icon: LayoutGrid },
     { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
     { to: "/suivi/meteo-chefs", label: "Météo des chefs", icon: CloudSun },
+    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
   ],
 };
 
