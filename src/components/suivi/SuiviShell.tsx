@@ -90,12 +90,15 @@ export function SuiviShell({
             to={homeForRole(role)}
             className="flex items-center gap-2.5 font-extrabold whitespace-nowrap"
           >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-honey text-sm text-[#2B1D00]">
-              M
-            </span>
-            <span className="leading-tight">
-              Melifera
-              <small className="block text-[11px] font-medium opacity-80">Suivi Projets</small>
+            <img
+              src="/brand/melifera-logo-creme.png"
+              alt="Melifera"
+              width={112}
+              height={21}
+              className="h-[21px] w-auto"
+            />
+            <span className="border-l border-cream/40 pl-2.5 text-[13px] leading-tight font-semibold text-cream">
+              Suivi Projets
             </span>
           </Link>
           <nav className="ml-6 hidden flex-1 gap-1 md:flex" aria-label="Navigation">
@@ -106,7 +109,7 @@ export function SuiviShell({
                 className={cn(
                   "relative flex min-h-[56px] items-center px-3 text-[15px] font-semibold opacity-80 hover:opacity-100",
                   pathname.startsWith(i.to) &&
-                    "opacity-100 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t after:bg-honey",
+                    "opacity-100 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t after:bg-cream",
                 )}
               >
                 {i.label}
@@ -131,7 +134,7 @@ export function SuiviShell({
                 aria-expanded={menu}
                 aria-label="Mon compte"
               >
-                <span className="flex size-8 items-center justify-center rounded-full bg-honey text-xs font-extrabold text-[#2B1D00]">
+                <span className="flex size-8 items-center justify-center rounded-full bg-cream text-xs font-extrabold text-forest">
                   {initials(moi.nom)}
                 </span>
                 <span className="hidden text-left leading-tight sm:block">

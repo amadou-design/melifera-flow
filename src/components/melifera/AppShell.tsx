@@ -96,11 +96,15 @@ export function AppShell({
           to={homePathForRole(role)}
           className="flex items-center gap-3 border-b border-sidebar-border px-5 py-4"
         >
-          <span className="flex size-9 items-center justify-center rounded-sm bg-gold text-sm font-bold text-gold-foreground">
-            M
-          </span>
           <span className="leading-tight">
-            <span className="block text-sm font-semibold tracking-wide">MELIFERA Requêtes</span>
+            <img
+              src="/brand/melifera-logo-creme.png"
+              alt="Melifera"
+              width={118}
+              height={22}
+              className="mb-1 h-[22px] w-auto"
+            />
+            <span className="block text-sm font-semibold tracking-wide">Requêtes</span>
             <span className="block text-[11px] text-sidebar-foreground/70">
               Suivi officiel des requêtes
             </span>
