@@ -57,6 +57,13 @@
       "when": 1795999282626,
       "tag": "0007_suivi_activation_concurrente",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796037857175,
+      "tag": "0008_suivi_activites_lecture_membres",
+      "breakpoints": true
     }
   ]
 }
