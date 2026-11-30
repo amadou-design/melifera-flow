@@ -52,6 +52,11 @@ export const DEMO_ACCOUNTS = [
     nom: "Direction générale",
     role: "Vue d'ensemble et décisions",
   },
+  {
+    email: "president@demo.melifera.test",
+    nom: "Présidence",
+    role: "Vue Président, en lecture seule",
+  },
 ];
 
 interface SuiviAuthValue {
@@ -73,6 +78,7 @@ const roleKey = (uid: string) => `melifera.suivi.role.${uid}`;
 
 function defaultRole(roles: SuiviRole[]): SuiviRole | null {
   if (roles.includes("dg")) return "dg";
+  if (roles.includes("president")) return "president";
   if (roles.includes("chef_site")) return "chef_site";
   if (roles.includes("directeur")) return "directeur";
   return null;
@@ -123,7 +129,9 @@ export function SuiviAuthProvider({ children }: { children: ReactNode }) {
       const cached = readJson<Moi>(moiKey(uid));
       if (cached) applyMoi(uid, cached);
       try {
-        const m = await suiviApi.moi();
+        let m = await suiviApi.moi();
+        // Personne enregistrée à l'avance : son profil est créé à la 1re connexion.
+        if (!m && (await suiviApi.activerCompte().catch(() => false))) m = await suiviApi.moi();
         setMoiError(
           m
             ? null
@@ -210,9 +218,15 @@ export function useSuiviAuth(): SuiviAuthValue {
 
 export function homeForRole(
   role: SuiviRole | null,
-): "/suivi/site" | "/suivi/chantiers" | "/suivi/direction" | "/suivi/connexion" {
+):
+  | "/suivi/site"
+  | "/suivi/chantiers"
+  | "/suivi/direction"
+  | "/suivi/president"
+  | "/suivi/connexion" {
   if (role === "chef_site") return "/suivi/site";
   if (role === "directeur") return "/suivi/chantiers";
   if (role === "dg") return "/suivi/direction";
+  if (role === "president") return "/suivi/president";
   return "/suivi/connexion";
 }

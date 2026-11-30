@@ -46,7 +46,7 @@ function FicheChantierForm() {
   const { chantiers } = useChantiers();
   const existant = editId ? chantiers?.find((c) => c.id === editId) : undefined;
   const [ref, setRef] = useState<{
-    directeurs: { id: string; nom: string }[];
+    directeurs: { id: string; nom: string; activites?: string[] }[];
     sites: { id: string; nom: string }[];
   } | null>(null);
   const [f, setF] = useState<ChantierForm>({
@@ -183,7 +183,13 @@ function FicheChantierForm() {
           <select
             id="activite"
             value={f.activite}
-            onChange={(e) => set("activite", e.target.value)}
+            onChange={(e) => {
+              const a = e.target.value;
+              set("activite", a);
+              // Propose le responsable de l'activité tant qu'aucun directeur n'est choisi.
+              const resp = ref?.directeurs.filter((d) => d.activites?.includes(a)) ?? [];
+              if (!f.directeurId && resp.length === 1) set("directeurId", resp[0]!.id);
+            }}
             className={cn(input, errCls("activite"))}
           >
             <option value="">Choisir…</option>

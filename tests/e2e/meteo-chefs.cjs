@@ -149,17 +149,25 @@ async function attendre(fn, timeout = 30000) {
   }
   await dgTel.screenshot({ path: `${SHOTS}/meteo-chefs-telephone-segment-rouge-moussa.png`, fullPage: true });
 
-  // Cercles par activité : la part rouge de « Abattoir et stock froid » (anneau entier rouge ici).
+  // Cercles par activité : la part rouge de « Valorisation » (la moitié de l'anneau : chambres froides rouge, boucherie dans les délais).
   for (const [p, label] of [[dg, "ordinateur"], [dgTel, "téléphone"]]) {
     await p.goto(`${APP}/suivi/meteo-chefs`);
-    const donut = p.getByTestId("donut-abattoir");
+    const donut = p.getByTestId("donut-valorisation");
     await donut.waitFor();
-    await attendre(async () => (await p.getByTestId("donut-abattoir-part-rouge").count()) === 1);
+    await attendre(async () => (await p.getByTestId("donut-valorisation-part-rouge").count()) === 1);
     await donut.scrollIntoViewIfNeeded();
     const box = await donut.boundingBox();
-    // Point sur l'anneau, en haut du cercle (épaisseur 22 px).
-    const x = box.x + box.width / 2;
-    const y = box.y + 11;
+    // Point sur l'anneau (épaisseur 22 px) au milieu de la part rouge : l'anneau part
+    // du haut et tourne dans le sens des aiguilles d'une montre.
+    const frac = await p.getByTestId("donut-valorisation-part-rouge").evaluate((c) => {
+      const C = 2 * Math.PI * c.r.baseVal.value;
+      const dash = parseFloat(c.getAttribute("stroke-dasharray"));
+      return (-parseFloat(c.getAttribute("stroke-dashoffset")) + dash / 2) / C;
+    });
+    await p.waitForTimeout(800); // fin de l'animation de l'anneau
+    const R = box.width / 2 - 11;
+    const x = box.x + box.width / 2 + R * Math.sin(2 * Math.PI * frac);
+    const y = box.y + box.height / 2 - R * Math.cos(2 * Math.PI * frac);
     if (p === dgTel) await p.touchscreen.tap(x, y);
     else await p.mouse.click(x, y);
     await p.getByTestId("selection").waitFor();
@@ -167,7 +175,7 @@ async function attendre(fn, timeout = 30000) {
     const items = await p.getByTestId("selection-chantier").allInnerTexts();
     check(
       `Cercle par activité (${label}) · la part rouge n'ouvre que les chantiers rouges de l'activité`,
-      titre.startsWith("Abattoir et stock froid · Bloqués ou en retard (1)") && items.length === 1 && items[0].includes("chambres froides"),
+      titre.startsWith("Valorisation · Bloqués ou en retard (1)") && items.length === 1 && items[0].includes("chambres froides"),
       titre,
     );
     const centre = await p.getByTestId("donut-global").innerText();

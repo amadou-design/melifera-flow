@@ -216,18 +216,19 @@ describe("Météo par activité", () => {
     const par = Object.fromEntries(acts.map((a) => [a.id, a]));
     expect(par["embouche"]!.score).toBe(75);
     expect(par["embouche"]!.niveau).toBe("soleil");
-    expect(par["abattoir"]!.score).toBe(0);
-    expect(par["abattoir"]!.alertes).toHaveLength(1);
-    expect(par["ventes"]!.total).toBe(1);
+    // Chambres froides (rouge critique) et boucherie (vert) : toutes deux en valorisation.
+    expect(par["valorisation"]!.score).toBe(50);
+    expect(par["valorisation"]!.alertes).toHaveLength(1);
+    expect(par["valorisation"]!.total).toBe(2);
     expect(par["autres"]!.total).toBe(1);
-    expect(acts[0]!.id).toBe("abattoir");
+    expect(acts[0]!.id).toBe("valorisation");
     expect(totalParMeteo(s)).toEqual({ vert: 3, orange: 1, rouge: 1, gris: 0 });
   });
 
   test("l'activité choisie par la DG sur la fiche prime sur les mots-clés du nom", () => {
     const base = { nom: "Engraissement des veaux", objectif: "" };
     expect(activiteDe(base).id).toBe("embouche");
-    expect(activiteDe({ ...base, activite: "ensilage" }).id).toBe("ensilage");
+    expect(activiteDe({ ...base, activite: "genie_civil" }).id).toBe("genie_civil");
     expect(activiteDe({ ...base, activite: "autres" }).id).toBe("autres");
     expect(activiteDe({ ...base, activite: null }).id).toBe("embouche");
   });

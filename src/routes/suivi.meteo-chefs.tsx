@@ -63,7 +63,7 @@ export const Route = createFileRoute("/suivi/meteo-chefs")({
     ],
   }),
   component: () => (
-    <RequireSuivi role="dg">
+    <RequireSuivi role={["dg", "president"]}>
       <MeteoChefs />
     </RequireSuivi>
   ),
