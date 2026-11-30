@@ -63,6 +63,10 @@ async function rpc(page, fn, args) {
 }
 
 (async () => {
+  // Les tests de base posent des adresses d'essai sur les invitations de Gora et
+  // Maodo. Or tout compte existant est activé dès que la DG ouvre le formulaire :
+  // on les retire pour que Gora ne soit activé qu'à sa connexion (étape 3).
+  db(`update suivi_invitations set email = null where id in ('gora-faye', 'maodo-wandianga') and user_id is null`);
   const browser = await chromium.launch();
 
   // 1. Président : sa page d'accueil est la vue par activité.

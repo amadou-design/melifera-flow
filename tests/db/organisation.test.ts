@@ -182,3 +182,27 @@ d("Comptes réels activés à la première connexion", () => {
     });
   });
 });
+
+d("Chefs de chantier visibles avant leur première connexion", () => {
+  test("un directeur dont le compte existe apparaît dans le menu de la DG sans s'être connecté", async () => {
+    const dado = "e1000000-0000-4000-8000-000000000003";
+    await sql`insert into auth.users (id, email, email_confirmed_at) values
+      (${dado}, 'dado.test@exemple.test', now()) on conflict (id) do nothing`;
+    await sql`update suivi_invitations set email = 'dado.test@exemple.test' where id = 'dado-wandianga'`;
+    const ref = await as(U.dg, async (q) => (await q`select public.suivi_referentiel() as r`)[0]!.r);
+    const dir = ref.directeurs.find((x: { id: string }) => x.id === dado);
+    expect(dir?.nom).toBe("Dado Wandianga");
+    expect(dir?.activites).toEqual(["immobilier"]);
+    // L'équipe proposée aux directeurs le contient aussi.
+    const eq = await as(U.moussa, async (q) => (await q`select public.suivi_equipe() as e`)[0]!.e);
+    expect(eq.some((x: { id: string }) => x.id === dado)).toBe(true);
+  });
+
+  test("un compte non confirmé n'est pas activé, et la fonction n'est pas appelable directement", async () => {
+    const ref = await as(U.dg, async (q) => (await q`select public.suivi_referentiel() as r`)[0]!.r);
+    expect(ref.directeurs.some((x: { id: string }) => x.id === U.imposteur)).toBe(false);
+    await as(U.dg, (q) =>
+      rejects(q, (sp) => sp`select public.suivi_activer_comptes_en_attente()`, /permission denied/),
+    );
+  });
+});
