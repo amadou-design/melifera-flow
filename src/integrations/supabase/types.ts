@@ -704,7 +704,7 @@ export type Database = {
     }
     Enums: {
       suivi_blocage_statut: "ouvert" | "decide" | "leve"
-      suivi_role: "chef_site" | "directeur" | "dg"
+      suivi_role: "chef_site" | "directeur" | "dg" | "president"
       suivi_tenable: "vert" | "orange" | "rouge"
     }
     CompositeTypes: {
@@ -834,7 +834,7 @@ export const Constants = {
   public: {
     Enums: {
       suivi_blocage_statut: ["ouvert", "decide", "leve"],
-      suivi_role: ["chef_site", "directeur", "dg"],
+      suivi_role: ["chef_site", "directeur", "dg", "president"],
       suivi_tenable: ["vert", "orange", "rouge"],
     },
   },

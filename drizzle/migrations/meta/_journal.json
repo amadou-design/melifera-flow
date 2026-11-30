@@ -29,6 +29,13 @@
       "when": 1795989024504,
       "tag": "0003_suivi_profils_visibilite_restreinte",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795998901289,
+      "tag": "0004_suivi_role_president",
+      "breakpoints": true
     }
   ]
 }
