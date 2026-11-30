@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { homeForRole, SUIVI_DEMO, useSuiviAuth } from "@/lib/suivi/auth";
+import { homeForRole, useSuiviAuth } from "@/lib/suivi/auth";
 import { ROLE_LABEL, type SuiviRole } from "@/lib/suivi/types";
 import { cn } from "@/lib/utils";
 
@@ -120,11 +120,6 @@ export function SuiviShell({
               role="status"
             >
               <WifiOff className="size-3.5" /> Hors connexion
-            </span>
-          ) : null}
-          {SUIVI_DEMO ? (
-            <span className="hidden rounded-full border border-honey/50 px-2.5 py-0.5 text-xs font-semibold text-honey-soft sm:inline">
-              Données fictives
             </span>
           ) : null}
           {moi ? (
