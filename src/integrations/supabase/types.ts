@@ -1033,6 +1033,13 @@ export type Database = {
       }
       suivi_annuler_ration: { Args: { p_id: string }; Returns: Json }
       suivi_chantiers: { Args: never; Returns: Json }
+      suivi_conso_bovin: {
+        Args: { p_au: string; p_bovin: string; p_du: string }
+        Returns: {
+          jours: number
+          kg: number
+        }[]
+      }
       suivi_conso_jours: {
         Args: { p_au: string; p_du: string }
         Returns: {

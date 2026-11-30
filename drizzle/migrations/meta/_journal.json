@@ -106,6 +106,13 @@
       "when": 1796054874547,
       "tag": "0014_suivi_aliments_lecture_profils",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796056019398,
+      "tag": "0015_suivi_elevage_calculs_grand_troupeau",
+      "breakpoints": true
     }
   ]
 }

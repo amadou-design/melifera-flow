@@ -22,3 +22,9 @@
 - [x] Compléter la démonstration et créer les cinq comptes réels sans modifier les comptes existants.
 - [x] Vérifier les cinq connexions, les droits de lecture seule et les 64 tests.
 - [x] Demander la publication de la version vérifiée (déploiement programmé).
+
+## Élevage — fichier de test 100 bovins
+
+- [x] Appliquer les calculs accélérés et les courbes interpolées.
+- [x] Charger les 100 animaux TEST sans suspendre les protections existantes.
+- [x] Vérifier les effectifs et l’équivalence des calculs de consommation.
