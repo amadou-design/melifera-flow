@@ -16,6 +16,7 @@ import {
   icPertinent,
   LECTURE_ROLES,
   nomAnimal,
+  type AnimalSynthese,
   type Categorie,
   type ElevageSynthese,
 } from "@/lib/suivi/elevage";
@@ -53,6 +54,7 @@ function Synthese() {
   const [data, setData] = useState<ElevageSynthese | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [filtre, setFiltre] = useState<Categorie | "tous">("tous");
+  const [tout, setTout] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -83,10 +85,20 @@ function Synthese() {
       nonNourris: a.filter((x) => x.indicateurs.jours_nourris_7j === 0),
     };
   }, [data]);
-  const animaux = useMemo(
-    () => (data?.animaux ?? []).filter((x) => filtre === "tous" || x.categorie === filtre),
-    [data, filtre],
-  );
+  // Les animaux à surveiller d'abord (perte de poids, puis pas de pesée récente).
+  const animaux = useMemo(() => {
+    const rang = (x: AnimalSynthese) =>
+      (x.indicateurs.gmq_recent ?? 0) < 0
+        ? 0
+        : !x.indicateurs.derniere_pesee ||
+            Date.now() - Date.parse(x.indicateurs.derniere_pesee) > 30 * 86_400_000
+          ? 1
+          : 2;
+    return (data?.animaux ?? [])
+      .filter((x) => filtre === "tous" || x.categorie === filtre)
+      .sort((a, b) => rang(a) - rang(b));
+  }, [data, filtre]);
+  const visibles = tout ? animaux : animaux.slice(0, 15);
   const totalAliments = (data?.aliments ?? []).reduce((s, a) => s + a.kg, 0);
 
   return (
@@ -254,7 +266,8 @@ function Synthese() {
               <section className="rounded-2xl border border-border bg-card p-4">
                 <h2 className="font-extrabold">Courbe de croissance</h2>
                 <p className="text-sm text-muted-foreground">
-                  Poids moyen par catégorie, semaine après semaine.
+                  Kilos gagnés en moyenne par tête depuis le {fmtDay(data.croissance[0]?.jour)},
+                  semaine après semaine.
                 </p>
                 <div className="mt-3">
                   <CourbeCroissanceCategories data={data.croissance} categories={presentes} />
@@ -326,7 +339,7 @@ function Synthese() {
                     </tr>
                   </thead>
                   <tbody>
-                    {animaux.map((a) => (
+                    {visibles.map((a) => (
                       <tr key={a.id} className="border-t border-border">
                         <td className="px-3 py-2">
                           <Link
@@ -373,6 +386,15 @@ function Synthese() {
                   </tbody>
                 </table>
               </div>
+              {animaux.length > visibles.length || tout ? (
+                <button
+                  type="button"
+                  onClick={() => setTout((t) => !t)}
+                  className="mt-2 min-h-[44px] w-full rounded-xl border border-input bg-card font-bold text-forest"
+                >
+                  {tout ? "Afficher moins" : `Voir les ${animaux.length} animaux`}
+                </button>
+              ) : null}
               {alertes.sansPesee.length ? (
                 <p className="mt-2 text-xs text-muted-foreground">
                   Sans pesée depuis plus de 30 jours :{" "}

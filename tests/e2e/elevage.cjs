@@ -73,22 +73,22 @@ const shot = (page, name, fullPage = true) => page.screenshot({ path: `${SHOTS}/
   await tab.waitForSelector("[data-testid=enclos-TEST-E1]");
   await tab.click("[data-testid=enclos-TEST-E1]");
   await tab.click("[data-testid=aliment-maralfalfa]");
-  await tab.fill("#quantite", "150");
+  await tab.fill("#quantite", "260");
   await tab.click("button:has-text('TEST Ibou')");
-  await tab.waitForSelector("text=Soit 25 kg par animal");
-  check("la part par animal s'affiche avant l'envoi", true, "Soit 25 kg par animal (6 animaux)");
+  await tab.waitForSelector("text=Soit 20 kg par animal");
+  check("la part par animal s'affiche avant l'envoi", true, "Soit 20 kg par animal (13 animaux)");
   await shot(tab, "02-tablette-formulaire-aliment");
   await tab.click("button[type=submit]");
   await tab.waitForSelector("[data-testid=confirmation-ration]");
   const conf = await tab.textContent("[data-testid=confirmation-ration]");
-  check("distribution à l'enclos enregistrée et répartie sur 6 animaux", /Aliment enregistré/.test(conf) && /6 animaux/.test(conf), conf.replace(/\s+/g, " ").slice(0, 120));
+  check("distribution à l'enclos enregistrée et répartie sur 13 animaux", /Aliment enregistré/.test(conf) && /13 animaux/.test(conf), conf.replace(/\s+/g, " ").slice(0, 120));
   await shot(tab, "03-tablette-aliment-enregistre");
 
   // Coupure réseau : la saisie reste sur la tablette puis part une seule fois.
   await tab.click("text=Saisir un autre aliment");
   await tabCtx.setOffline(true);
   await tab.click("button:has-text('Un seul animal')");
-  await tab.fill("#boucle", "test-b03");
+  await tab.fill("#boucle", "test-b003");
   await tab.click("[data-testid=aliment-tourteau]");
   await tab.fill("#quantite", "2");
   await tab.click("button[type=submit]");
@@ -99,14 +99,14 @@ const shot = (page, name, fullPage = true) => page.screenshot({ path: `${SHOTS}/
   await tab.evaluate(() => window.dispatchEvent(new Event("online")));
   await tab.waitForTimeout(2500);
   const apres = Number(db(`select count(*) from suivi_rations`));
-  const tourteau = Number(db(`select count(*) from suivi_rations r join suivi_bovins b on b.id = r.bovin_id where b.boucle = 'TEST-B03' and r.quantite_kg = 2 and r.date_ration = current_date`));
+  const tourteau = Number(db(`select count(*) from suivi_rations r join suivi_bovins b on b.id = r.bovin_id where b.boucle = 'TEST-B003' and r.quantite_kg = 2 and r.date_ration = current_date`));
   check("au retour du réseau, les 2 saisies sont reçues une seule fois", apres - avant === 2 && tourteau === 1, `${apres - avant} nouvelles, ${tourteau} tourteau`);
 
   // Pesée
   await tab.goto(`${APP}/suivi/elevage/pesee`);
   await tab.waitForSelector("#boucle");
-  await tab.fill("#boucle", "TEST-B01");
-  await tab.fill("#poids", "380");
+  await tab.fill("#boucle", "TEST-B001");
+  await tab.fill("#poids", String(Number(db(`select poids_kg from suivi_pesees p join suivi_bovins b on b.id = p.bovin_id where b.boucle = 'TEST-B001' order by date_pesee desc limit 1`)) + 12));
   await tab.click("button[type=submit]");
   await tab.waitForSelector("[data-testid=confirmation-pesee]");
   const cp = await tab.textContent("[data-testid=confirmation-pesee]");
@@ -128,9 +128,10 @@ const shot = (page, name, fullPage = true) => page.screenshot({ path: `${SHOTS}/
   await dg.waitForSelector(".recharts-line-curve");
   const cats = await dg.locator("[data-testid^=cat-]").count();
   check("synthèse DG : une carte par catégorie et les deux courbes", cats >= 3 && (await dg.locator(".recharts-responsive-container").count()) >= 2, `${cats} catégories`);
-  check("synthèse DG : TEST-B06 signalé en perte de poids", (await dg.locator("text=perte de poids à la dernière pesée").count()) === 1 && (await dg.locator("a:has-text('TEST-B06')").count()) >= 1);
+  check("synthèse DG : TEST-B007 signalé en perte de poids", (await dg.locator("text=perte de poids à la dernière pesée").count()) === 1 && (await dg.locator("a:has-text('TEST-B007')").count()) >= 1);
   await shot(dg, "07-dg-synthese-ordinateur");
-  await dg.click("table >> a:has-text('TEST-B03')");
+  await dg.click("button:has-text('Voir les')");
+  await dg.click("table >> a:has-text('TEST-B003')");
   await dg.waitForSelector("text=Courbe de consommation");
   await dg.waitForSelector(".recharts-bar-rectangle path");
   const fiche = await dg.textContent("main");
@@ -145,11 +146,11 @@ const shot = (page, name, fullPage = true) => page.screenshot({ path: `${SHOTS}/
   await shot(pres, "09-president-synthese-telephone");
   const overflow = await pres.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check("synthèse sur téléphone sans défilement horizontal de la page", !overflow);
-  const bovinId = db(`select id from suivi_bovins where boucle = 'TEST-VE02'`);
+  const bovinId = db(`select id from suivi_bovins where boucle = 'TEST-VE002'`);
   await pres.goto(`${APP}/suivi/elevage/animal/${bovinId}`);
   await pres.waitForSelector(".recharts-bar-rectangle path");
   await shot(pres, "10-president-fiche-veau-telephone");
-  const w = await rpc(pres, "suivi_enregistrer_ration", { p_id: crypto.randomUUID(), p_site: db(`select id from suivi_sites where code='FERME'`), p_boucle: "TEST-B01", p_lot: null, p_aliment: "foin", p_quantite: 3, p_date: new Date().toISOString().slice(0, 10) });
+  const w = await rpc(pres, "suivi_enregistrer_ration", { p_id: crypto.randomUUID(), p_site: db(`select id from suivi_sites where code='FERME'`), p_boucle: "TEST-B001", p_lot: null, p_aliment: "foin", p_quantite: 3, p_date: new Date().toISOString().slice(0, 10) });
   check("le Président ne peut pas saisir (API)", w.status >= 400, String(w.status));
 
   // 4. Responsable embouche (directeur, activité embouche) : registre ---------
@@ -162,7 +163,7 @@ const shot = (page, name, fullPage = true) => page.screenshot({ path: `${SHOTS}/
   await mao.click("text=Ajouter un animal");
   await mao.fill("#a-boucle", "test-ve09");
   await mao.click("form >> button:has-text('Veau')");
-  await mao.selectOption("#a-lot", { label: "TEST-V1 · TEST Enclos veaux" });
+  await mao.selectOption("#a-lot", { label: "TEST-V1 · TEST Veaux 1" });
   await mao.fill("#a-poids", "62");
   await mao.click("text=Ajouter au registre");
   await mao.waitForSelector("table >> text=TEST-VE09");
