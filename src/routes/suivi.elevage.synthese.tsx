@@ -1,0 +1,388 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AlertTriangle, BookOpen, ChevronRight, TrendingDown } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
+import { CourbeConsoCategories, CourbeCroissanceCategories } from "@/components/suivi/ElevageUi";
+import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
+import { suiviApi } from "@/lib/suivi/api";
+import { fmtDateTime, fmtDay, fmtKg } from "@/lib/suivi/dates";
+import {
+  CATEGORIE_COULEUR,
+  CATEGORIE_LABEL,
+  CATEGORIE_PLURIEL,
+  CATEGORIES,
+  fmtGmq,
+  fmtIc,
+  icPertinent,
+  LECTURE_ROLES,
+  nomAnimal,
+  type Categorie,
+  type ElevageSynthese,
+} from "@/lib/suivi/elevage";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/suivi/elevage/synthese")({
+  head: () => ({
+    meta: [
+      { title: "Élevage — MELIFERA Suivi Projets" },
+      {
+        name: "description",
+        content: "Consommation, gain de poids et courbes par catégorie d'animaux.",
+      },
+      { property: "og:title", content: "Élevage — MELIFERA Suivi Projets" },
+      { property: "og:description", content: "Consommation et croissance des animaux." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: () => (
+    <RequireSuivi role={LECTURE_ROLES}>
+      <Synthese />
+    </RequireSuivi>
+  ),
+});
+
+const PERIODES = [7, 30, 90] as const;
+const kgj = (n: number | null | undefined) =>
+  n === null || n === undefined
+    ? "—"
+    : `${Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg/j`;
+
+function Synthese() {
+  const [jours, setJours] = useState<number>(30);
+  const [data, setData] = useState<ElevageSynthese | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [filtre, setFiltre] = useState<Categorie | "tous">("tous");
+
+  useEffect(() => {
+    let alive = true;
+    setErr(null);
+    suiviApi
+      .elevageSynthese(jours)
+      .then((d) => alive && setData(d))
+      .catch((e: unknown) => alive && setErr(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+    };
+  }, [jours]);
+
+  const presentes = useMemo(
+    () =>
+      CATEGORIES.filter((c) => data?.categories.some((k) => k.categorie === c && k.effectif > 0)),
+    [data],
+  );
+  const alertes = useMemo(() => {
+    const a = data?.animaux ?? [];
+    return {
+      perte: a.filter((x) => (x.indicateurs.gmq_recent ?? 0) < 0),
+      sansPesee: a.filter(
+        (x) =>
+          !x.indicateurs.derniere_pesee ||
+          Date.now() - Date.parse(x.indicateurs.derniere_pesee) > 30 * 86_400_000,
+      ),
+      nonNourris: a.filter((x) => x.indicateurs.jours_nourris_7j === 0),
+    };
+  }, [data]);
+  const animaux = useMemo(
+    () => (data?.animaux ?? []).filter((x) => filtre === "tous" || x.categorie === filtre),
+    [data, filtre],
+  );
+  const totalAliments = (data?.aliments ?? []).reduce((s, a) => s + a.kg, 0);
+
+  return (
+    <SuiviShell>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex-1">
+          <h1 className="text-2xl font-extrabold md:text-[28px]">
+            Élevage : alimentation et croissance
+          </h1>
+          <p className="text-muted-foreground">
+            Ce que mangent les animaux chaque jour et s'ils prennent du poids entre deux pesées.
+          </p>
+        </div>
+        <div
+          className="flex gap-1 rounded-xl border border-border bg-card p-1"
+          role="group"
+          aria-label="Période"
+        >
+          {PERIODES.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setJours(p)}
+              aria-pressed={jours === p}
+              className={cn(
+                "min-h-[40px] rounded-lg px-3 text-sm font-bold",
+                jours === p ? "bg-forest text-white" : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {p} jours
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {err ? <p className="mt-4 text-wx-bad">Impossible de charger le suivi : {err}</p> : null}
+      {!data && !err ? <p className="mt-4 text-muted-foreground">Chargement…</p> : null}
+
+      {data ? (
+        <>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Du {fmtDay(data.du)} au {fmtDay(data.au)} · {data.saisies.aujourdhui} saisie
+            {data.saisies.aujourdhui > 1 ? "s" : ""} d'aliment aujourd'hui
+            {data.saisies.derniere
+              ? ` · dernière le ${fmtDateTime(data.saisies.derniere)}`
+              : ""} ·{" "}
+            <Link
+              to="/suivi/elevage/registre"
+              className="inline-flex items-center gap-1 font-bold text-forest"
+            >
+              <BookOpen className="size-3.5" /> Registre
+            </Link>
+          </p>
+
+          {data.animaux.length === 0 ? (
+            <p className="mt-5 rounded-2xl border border-border bg-card p-6">
+              Aucun animal dans le registre pour l'instant. Le responsable de l'élevage les ajoute
+              depuis le{" "}
+              <Link to="/suivi/elevage/registre" className="font-bold text-forest underline">
+                registre
+              </Link>
+              .
+            </p>
+          ) : null}
+
+          <section className="mt-5 grid gap-3 md:grid-cols-3">
+            {data.categories.map((k) => (
+              <article
+                key={k.categorie}
+                className="rounded-2xl border border-border bg-card p-4"
+                data-testid={`cat-${k.categorie}`}
+              >
+                <h2 className="flex items-center gap-2 font-extrabold">
+                  <span
+                    className="size-3 rounded-full"
+                    style={{ background: CATEGORIE_COULEUR[k.categorie] }}
+                  />
+                  {CATEGORIE_PLURIEL[k.categorie]}
+                  <span className="ml-auto text-2xl">{k.effectif}</span>
+                </h2>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                  <div>
+                    <dt className="text-muted-foreground">Mange par tête</dt>
+                    <dd className="text-lg font-extrabold">{kgj(k.conso_tete_jour)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Gain de poids (GMQ)</dt>
+                    <dd
+                      className={cn(
+                        "text-lg font-extrabold",
+                        (k.gmq_moyen ?? 0) < 0 && "text-wx-bad",
+                      )}
+                    >
+                      {fmtGmq(k.gmq_moyen)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Poids moyen</dt>
+                    <dd className="font-bold">{fmtKg(k.poids_moyen)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Indice de conso.</dt>
+                    <dd className="font-bold">
+                      {icPertinent(k.categorie) ? fmtIc(k.ic_moyen) : "—"}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground">Total mangé sur {data.jours} jours</dt>
+                    <dd className="font-bold">{fmtKg(k.conso_periode)}</dd>
+                  </div>
+                </dl>
+                {k.en_perte || k.sans_pesee_30j || k.non_nourris_hier ? (
+                  <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-wx-warn-bg px-3 py-2 text-xs font-semibold text-wx-warn">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                    {[
+                      k.en_perte ? `${k.en_perte} en perte de poids` : "",
+                      k.sans_pesee_30j ? `${k.sans_pesee_30j} sans pesée depuis 30 j` : "",
+                      k.non_nourris_hier ? `${k.non_nourris_hier} sans aliment saisi hier` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                ) : null}
+              </article>
+            ))}
+          </section>
+          <p className="mt-2 text-xs text-muted-foreground">
+            GMQ : gain moyen quotidien entre les pesées (grammes par jour). Indice de consommation :
+            kilos d'aliment (poids brut, fourrage vert compris) pour 1 kg de poids gagné ; plus il
+            est bas, mieux c'est. Il n'est pas calculé pour les vaches laitières (la production de
+            lait n'est pas suivie).
+          </p>
+
+          {alertes.perte.length ? (
+            <section className="mt-5 rounded-2xl border border-wx-bad/40 bg-wx-bad-bg p-4">
+              <h2 className="flex items-center gap-2 font-extrabold text-wx-bad">
+                <TrendingDown className="size-5" /> À regarder : perte de poids à la dernière pesée
+              </h2>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {alertes.perte.map((a) => (
+                  <Link
+                    key={a.id}
+                    to="/suivi/elevage/animal/$id"
+                    params={{ id: a.id }}
+                    className="flex min-h-[44px] items-center gap-1 rounded-xl border border-wx-bad/40 bg-card px-3 text-sm font-bold"
+                  >
+                    {nomAnimal(a)} · {fmtGmq(a.indicateurs.gmq_recent)}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {presentes.length ? (
+            <div className="mt-5 grid gap-5 lg:grid-cols-2">
+              <section className="rounded-2xl border border-border bg-card p-4">
+                <h2 className="font-extrabold">Courbe de consommation</h2>
+                <p className="text-sm text-muted-foreground">
+                  Aliment donné chaque jour, en kg, par catégorie.
+                </p>
+                <div className="mt-3">
+                  <CourbeConsoCategories data={data.conso} categories={presentes} />
+                </div>
+              </section>
+              <section className="rounded-2xl border border-border bg-card p-4">
+                <h2 className="font-extrabold">Courbe de croissance</h2>
+                <p className="text-sm text-muted-foreground">
+                  Poids moyen par catégorie, semaine après semaine.
+                </p>
+                <div className="mt-3">
+                  <CourbeCroissanceCategories data={data.croissance} categories={presentes} />
+                </div>
+              </section>
+            </div>
+          ) : null}
+
+          {data.aliments.length ? (
+            <section className="mt-5 rounded-2xl border border-border bg-card p-4">
+              <h2 className="font-extrabold">Aliments donnés sur {data.jours} jours</h2>
+              <ul className="mt-3 space-y-2">
+                {data.aliments.map((a) => (
+                  <li
+                    key={a.id}
+                    className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-sm"
+                  >
+                    <span className="truncate font-semibold">{a.nom}</span>
+                    <span className="h-3 rounded-full bg-forest-soft">
+                      <span
+                        className="block h-3 rounded-full bg-forest"
+                        style={{ width: `${Math.max(2, (a.kg / totalAliments) * 100)}%` }}
+                      />
+                    </span>
+                    <span className="text-right font-bold tabular-nums">{fmtKg(a.kg)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {data.animaux.length ? (
+            <section className="mt-5">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <h2 className="mr-auto text-lg font-extrabold">Chaque animal</h2>
+                {(["tous", ...presentes] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setFiltre(c)}
+                    aria-pressed={filtre === c}
+                    className={cn(
+                      "min-h-[40px] rounded-full border px-3 text-sm font-bold",
+                      filtre === c ? "border-forest bg-forest text-white" : "border-border bg-card",
+                    )}
+                  >
+                    {c === "tous" ? "Tous" : CATEGORIE_PLURIEL[c]}
+                  </button>
+                ))}
+              </div>
+              <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+                <table className="w-full min-w-[720px] text-sm">
+                  <thead className="text-left text-muted-foreground">
+                    <tr>
+                      {[
+                        "Animal",
+                        "Enclos",
+                        "Poids",
+                        "Gain récent",
+                        `Mange (7 j)`,
+                        "Indice",
+                        "Dernière pesée",
+                        "",
+                      ].map((h) => (
+                        <th key={h} className="px-3 py-2 font-bold">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {animaux.map((a) => (
+                      <tr key={a.id} className="border-t border-border">
+                        <td className="px-3 py-2">
+                          <Link
+                            to="/suivi/elevage/animal/$id"
+                            params={{ id: a.id }}
+                            className="font-bold text-forest"
+                          >
+                            {nomAnimal(a)}
+                          </Link>
+                          <span className="block text-xs text-muted-foreground">
+                            {CATEGORIE_LABEL[a.categorie]}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">{a.enclos ?? "—"}</td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {fmtKg(a.indicateurs.dernier_poids)}
+                        </td>
+                        <td
+                          className={cn(
+                            "px-3 py-2 font-bold tabular-nums",
+                            (a.indicateurs.gmq_recent ?? 0) < 0 ? "text-wx-bad" : "text-forest",
+                          )}
+                        >
+                          {fmtGmq(a.indicateurs.gmq_recent)}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {kgj(a.indicateurs.conso_jour_7j)}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {icPertinent(a.categorie) ? fmtIc(a.indicateurs.ic) : "—"}
+                        </td>
+                        <td className="px-3 py-2">{fmtDay(a.indicateurs.derniere_pesee)}</td>
+                        <td className="px-2 py-2">
+                          <Link
+                            to="/suivi/elevage/animal/$id"
+                            params={{ id: a.id }}
+                            aria-label={`Fiche ${a.boucle}`}
+                          >
+                            <ChevronRight className="size-5 text-muted-foreground" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {alertes.sansPesee.length ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Sans pesée depuis plus de 30 jours :{" "}
+                  {alertes.sansPesee.map((a) => a.boucle).join(", ")}.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+        </>
+      ) : null}
+    </SuiviShell>
+  );
+}

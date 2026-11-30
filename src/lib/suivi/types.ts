@@ -1,7 +1,7 @@
 // Types du module Suivi Projets (chantiers, pesées, blocages).
 // Les données viennent des fonctions SQL `suivi_*` (voir la migration).
 
-export type SuiviRole = "chef_site" | "directeur" | "dg" | "president";
+export type SuiviRole = "chef_site" | "directeur" | "dg" | "president" | "ouvrier";
 export type Tenable = "vert" | "orange" | "rouge";
 export type BlocageStatut = "ouvert" | "decide" | "leve";
 
@@ -10,6 +10,7 @@ export const ROLE_LABEL: Record<SuiviRole, string> = {
   directeur: "Directeur de chantier",
   dg: "Direction générale",
   president: "Président",
+  ouvrier: "Ouvrier (saisie)",
 };
 
 export interface SiteRef {
@@ -25,6 +26,8 @@ export interface Moi {
   fonction: string;
   roles: SuiviRole[];
   sites: SiteRef[];
+  /** Droits sur l'élevage (absent si la migration élevage n'est pas appliquée). */
+  elevage?: { saisie: boolean; gestion: boolean; lecture: boolean };
 }
 
 export interface BovinSite {

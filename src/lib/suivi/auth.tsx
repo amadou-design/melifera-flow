@@ -42,6 +42,7 @@ function defaultRole(roles: SuiviRole[]): SuiviRole | null {
   if (roles.includes("president")) return "president";
   if (roles.includes("chef_site")) return "chef_site";
   if (roles.includes("directeur")) return "directeur";
+  if (roles.includes("ouvrier")) return "ouvrier";
   return null;
 }
 
@@ -198,10 +199,12 @@ export function homeForRole(
   | "/suivi/chantiers"
   | "/suivi/direction"
   | "/suivi/president"
+  | "/suivi/elevage"
   | "/suivi/connexion" {
   if (role === "chef_site") return "/suivi/site";
   if (role === "directeur") return "/suivi/chantiers";
   if (role === "dg") return "/suivi/direction";
   if (role === "president") return "/suivi/president";
+  if (role === "ouvrier") return "/suivi/elevage";
   return "/suivi/connexion";
 }

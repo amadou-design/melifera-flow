@@ -9,7 +9,9 @@ import {
   LayoutGrid,
   LineChart,
   LogOut,
+  PawPrint,
   Scale,
+  Wheat,
   WifiOff,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -31,14 +33,39 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/president", label: "Par activité", icon: LayoutGrid },
     { to: "/suivi/meteo-chefs", label: "Météo des chefs", icon: CloudSun },
     { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
+    { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
+  ],
+  ouvrier: [
+    { to: "/suivi/elevage", label: "Saisie", icon: Home },
+    { to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat },
+    { to: "/suivi/elevage/pesee", label: "Pesée", icon: Scale },
   ],
   president: [
     { to: "/suivi/president", label: "Vue Président", icon: LayoutGrid },
     { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
     { to: "/suivi/meteo-chefs", label: "Météo des chefs", icon: CloudSun },
     { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
+    { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
   ],
 };
+
+/** Menu du rôle actif, complété par l'élevage pour le responsable embouche et le chef de site. */
+function navFor(
+  role: SuiviRole | null,
+  elevage?: { saisie: boolean; gestion: boolean },
+): NavItem[] {
+  if (!role) return [];
+  const base = NAV[role];
+  if (role === "directeur" && elevage?.gestion)
+    return [
+      ...base,
+      { to: "/suivi/elevage", label: "Saisie élevage", icon: Wheat },
+      { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
+    ];
+  if (role === "chef_site" && elevage?.saisie)
+    return [...base, { to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat }];
+  return base;
+}
 
 export function useOnline(): boolean {
   const [online, setOnline] = useState(true);
@@ -77,7 +104,11 @@ export function SuiviShell({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const online = useOnline();
   const [menu, setMenu] = useState(false);
-  const items = role ? NAV[role] : [];
+  const items = navFor(role, moi?.elevage);
+  // Entrée active : celle dont le chemin correspond le plus précisément.
+  const activeTo = items
+    .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0]?.to;
 
   const switchRole = (r: SuiviRole) => {
     setRole(r);
@@ -111,7 +142,7 @@ export function SuiviShell({
                 to={i.to}
                 className={cn(
                   "relative flex min-h-[56px] items-center px-3 text-[15px] font-semibold opacity-80 hover:opacity-100",
-                  pathname.startsWith(i.to) &&
+                  activeTo === i.to &&
                     "opacity-100 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t after:bg-cream",
                 )}
               >
@@ -209,7 +240,7 @@ export function SuiviShell({
           aria-label="Navigation"
         >
           {items.map((i) => {
-            const on = pathname.startsWith(i.to);
+            const on = activeTo === i.to;
             return (
               <Link
                 key={i.to}

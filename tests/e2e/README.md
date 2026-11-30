@@ -67,3 +67,15 @@ tests/db/reset.sh
 # doublure + application comme ci-dessus, puis :
 node tests/e2e/organisation.cjs
 ```
+
+## Élevage : aliment, pesées, croissance
+
+Tablette ouvrier (aliment par enclos et par animal, coupure réseau, pesée), synthèse DG sur
+ordinateur, Président sur téléphone, registre tenu par le responsable embouche, puis bloc de
+suppression des données TEST :
+
+```bash
+tests/db/reset.sh
+# doublure + application comme ci-dessus, puis :
+node tests/e2e/elevage.cjs
+```
