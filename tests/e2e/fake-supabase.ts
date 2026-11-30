@@ -1,9 +1,10 @@
 /**
  * Doublure locale de l'API Supabase pour les tests de bout en bout.
  *
- * Elle ne reproduit que ce que le module Suivi utilise : connexion par mot
- * de passe (comptes de auth.users), session, et appels de fonctions
- * (/rest/v1/rpc/*). Chaque appel s'exécute dans PostgreSQL avec le rôle
+ * Elle ne reproduit que ce que l'application utilise : connexion par mot
+ * de passe (comptes de auth.users), session, appels de fonctions
+ * (/rest/v1/rpc/*) et, pour les requêtes d'achat, un sous-ensemble de
+ * l'accès direct aux tables. Chaque appel s'exécute dans PostgreSQL avec le rôle
  * `authenticated` et l'identifiant de la personne : ce sont donc les vraies
  * politiques RLS de la migration qui décident. Ne sert qu'aux tests.
  *
@@ -92,6 +93,114 @@ async function typesOf(fn: string): Promise<Map<string, string>> {
   const m = new Map(rows.map((r) => [r.name as string, r.type as string]));
   argTypes.set(fn, m);
   return m;
+}
+
+const TABLES = new Set(["requests", "app_settings", "achats_utilisateurs"]);
+const ident = (x: string) => {
+  if (!/^[a-z_]+$/.test(x)) throw new Error(`identifiant refusé : ${x}`);
+  return `"${x}"`;
+};
+
+/** Sous-ensemble de PostgREST : select, filtres eq/neq/is, tri, pagination, insert, upsert, update. */
+async function table(
+  req: Request,
+  url: URL,
+  name: string,
+  claims: Record<string, unknown> | null,
+): Promise<Response> {
+  const params: unknown[] = [];
+  const p = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  const where: string[] = [];
+  let order = "";
+  let limit = "";
+  let offset = "";
+  let cols = "*";
+  for (const [k, v] of url.searchParams) {
+    if (k === "select")
+      cols =
+        v === "*"
+          ? "*"
+          : v
+              .split(",")
+              .map((c) => ident(c.trim()))
+              .join(", ");
+    else if (k === "order")
+      order = ` order by ${v
+        .split(",")
+        .map((o) => {
+          const [c, dir] = o.split(".");
+          return `${ident(c!)} ${dir === "desc" ? "desc" : "asc"}`;
+        })
+        .join(", ")}`;
+    else if (k === "limit") limit = ` limit ${Number(v)}`;
+    else if (k === "offset") offset = ` offset ${Number(v)}`;
+    else if (k === "on_conflict" || k === "columns") continue;
+    else {
+      const m = v.match(/^(eq|neq|is)\.(.*)$/);
+      if (!m) continue;
+      if (m[1] === "is") where.push(`${ident(k)} is ${m[2] === "null" ? "null" : "not null"}`);
+      else where.push(`${ident(k)}::text ${m[1] === "eq" ? "=" : "<>"} ${p(m[2])}`);
+    }
+  }
+  const w = where.length ? ` where ${where.join(" and ")}` : "";
+  const prefer = req.headers.get("prefer") ?? "";
+  const tbl = `public.${ident(name)}`;
+  let q: string;
+  if (req.method === "GET" || req.method === "HEAD") {
+    q = `select ${cols} from ${tbl}${w}${order}${limit}${offset}`;
+  } else if (req.method === "POST") {
+    const body = (await req.json()) as Record<string, unknown> | Record<string, unknown>[];
+    const rows = Array.isArray(body) ? body : [body];
+    const keys = Object.keys(rows[0] ?? {}).map(ident);
+    const src = `select ${keys.join(", ")} from json_populate_recordset(null::${tbl}, ${p(rows)}::json)`;
+    q = `insert into ${tbl} (${keys.join(", ")}) ${src}`;
+    const conflict = url.searchParams.get("on_conflict");
+    if (conflict && prefer.includes("merge-duplicates")) {
+      const sets = keys.filter((k) => k !== ident(conflict)).map((k) => `${k} = excluded.${k}`);
+      q += ` on conflict (${ident(conflict)}) do update set ${sets.join(", ")}`;
+    }
+    q += " returning *";
+  } else if (req.method === "PATCH") {
+    const body = (await req.json()) as Record<string, unknown>;
+    const keys = Object.keys(body).map(ident);
+    q = `update ${tbl} set (${keys.join(", ")}) = (select ${keys.join(", ")} from json_populate_record(null::${tbl}, ${p(body)}::json))${w} returning *`;
+  } else return json({ message: "méthode non prise en charge" }, 405);
+
+  try {
+    const rows = await sql.begin(async (tx) => {
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify(claims ?? { role: "anon" })}, true)`;
+      await tx.unsafe(claims ? "set local role authenticated" : "set local role anon");
+      const full = q.startsWith("select")
+        ? `select coalesce(json_agg(t), '[]'::json) as r from (${q}) t`
+        : `with x as (${q}) select coalesce(json_agg(x), '[]'::json) as r from x`;
+      return tx.unsafe(full, params as never[]);
+    });
+    const data = (rows[0]?.r ?? []) as unknown[];
+    const headers: Record<string, string> = { "content-type": "application/json", ...cors };
+    if (prefer.includes("count=exact"))
+      headers["content-range"] = `0-${Math.max(data.length - 1, 0)}/${data.length}`;
+    if (req.method === "HEAD") return new Response(null, { status: 200, headers });
+    if (req.method !== "GET" && !prefer.includes("return=representation"))
+      return new Response(null, { status: 201, headers });
+    if ((req.headers.get("accept") ?? "").includes("vnd.pgrst.object")) {
+      if (data.length !== 1)
+        return json(
+          { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" },
+          406,
+        );
+      return new Response(JSON.stringify(data[0]), { status: 200, headers });
+    }
+    return new Response(JSON.stringify(data), { status: 200, headers });
+  } catch (e) {
+    const err = e as { code?: string; message: string; detail?: string; hint?: string };
+    return json(
+      { code: err.code, message: err.message, details: err.detail ?? null, hint: err.hint ?? null },
+      err.code === "42501" ? 403 : 400,
+    );
+  }
 }
 
 Bun.serve({
@@ -183,7 +292,9 @@ Bun.serve({
         );
       }
     }
-    // Le module Achats interroge ses propres tables au démarrage : réponse vide.
+    // Tables lues et écrites directement par l'app Achats.
+    const t = url.pathname.match(/^\/rest\/v1\/([a-z_]+)$/);
+    if (t && TABLES.has(t[1]!)) return table(req, url, t[1]!, verify(bearer));
     if (url.pathname.startsWith("/rest/v1/"))
       return new Response("[]", {
         status: 200,

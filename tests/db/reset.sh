@@ -13,7 +13,9 @@ for f in tests/db/supabase-shim.sql supabase/migrations/20260822122818_*.sql sup
          supabase/migrations/20261130095000_*.sql supabase/migrations/20261130100000_*.sql \
          supabase/migrations/20261130100000_*.sql \
          supabase/migrations/20261130130000_*.sql supabase/migrations/20261130130000_*.sql \
-         supabase/seed/suivi_demo_organisation.sql supabase/seed/suivi_demo_organisation.sql; do
+         supabase/seed/suivi_demo_organisation.sql supabase/seed/suivi_demo_organisation.sql \
+         supabase/migrations/20261130140000_*.sql \
+         supabase/seed/achats_demo_seed.sql supabase/seed/achats_demo_seed.sql; do
   $P -d $DB -f "$f" >/dev/null 2>&1 || { echo "Échec : $f"; $P -d $DB -f "$f"; exit 1; }
 done
 echo "Base $DB prête."
