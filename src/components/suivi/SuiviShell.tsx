@@ -234,7 +234,7 @@ export function RequireSuivi({
   role: SuiviRole | SuiviRole[];
   children: ReactNode;
 }) {
-  const { ready, session, moi, moiError, role: active, setRole } = useSuiviAuth();
+  const { ready, session, moi, moiError, role: active, setRole, signOut } = useSuiviAuth();
   const allowed = Array.isArray(wanted) ? wanted : [wanted];
   // Rôle cible : le rôle actif s'il convient, sinon le premier rôle autorisé que la personne possède.
   const role =
@@ -266,6 +266,18 @@ export function RequireSuivi({
         <div className="max-w-sm rounded-2xl border border-border bg-card p-6 text-center">
           <h1 className="text-lg font-bold">Profil introuvable</h1>
           <p className="mt-2 text-sm text-muted-foreground">{moiError}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Connecté avec : <b>{session.user.email}</b>
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              void signOut().then(() => navigate({ to: "/suivi/connexion", replace: true }))
+            }
+            className="mt-4 min-h-[48px] w-full rounded-xl bg-forest px-4 font-bold text-white hover:bg-forest-dark"
+          >
+            Changer de compte
+          </button>
         </div>
       </div>
     );

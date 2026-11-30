@@ -98,6 +98,15 @@ export function SuiviAuthProvider({ children }: { children: ReactNode }) {
           // Always read it back, even when this activation returns false.
           m = await suiviApi.moi();
         }
+        if (!m) {
+          // Compte supprimé (ex. ancien compte de démonstration) : la session gardée par
+          // le navigateur n'est plus valable. On la ferme pour revenir à la connexion.
+          const { error } = await supabase.auth.getUser();
+          if (error) {
+            await supabase.auth.signOut({ scope: "local" });
+            return;
+          }
+        }
         setMoiError(
           m
             ? null
