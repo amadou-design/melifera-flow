@@ -44,10 +44,16 @@ function ConnexionPage() {
     <div className="min-h-screen bg-ground text-ink">
       <header className="bg-forest text-white">
         <div className="mx-auto flex min-h-[56px] max-w-[560px] items-center gap-2.5 px-4 font-extrabold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-honey text-sm text-[#2B1D00]">
-            M
+          <img
+            src="/brand/melifera-logo-creme.png"
+            alt="Melifera"
+            width={112}
+            height={21}
+            className="h-[21px] w-auto"
+          />
+          <span className="border-l border-cream/40 pl-2.5 text-[13px] font-semibold text-cream">
+            Suivi Projets
           </span>
-          Melifera · Suivi Projets
         </div>
       </header>
       <main className="mx-auto max-w-[560px] px-4 py-8">

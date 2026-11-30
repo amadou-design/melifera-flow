@@ -25,7 +25,7 @@ export function DirectionTabs() {
             className={cn(
               "relative flex min-h-[44px] items-center px-3 text-[15px] font-bold whitespace-nowrap",
               active
-                ? "text-forest after:absolute after:inset-x-2 after:bottom-[-1px] after:h-[3px] after:rounded-t after:bg-honey"
+                ? "text-forest after:absolute after:inset-x-2 after:bottom-[-1px] after:h-[3px] after:rounded-t after:bg-forest"
                 : "text-muted-foreground hover:text-ink",
             )}
           >

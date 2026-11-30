@@ -66,13 +66,17 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-primary/95">
+    <div className="min-h-screen bg-primary">
       <div className="mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-[1fr_1.15fr] lg:px-8">
         <div className="text-primary-foreground">
-          <span className="flex size-12 items-center justify-center rounded-sm bg-gold text-lg font-bold text-gold-foreground">
-            M
-          </span>
-          <h1 className="mt-8 text-4xl font-semibold tracking-tight">MELIFERA Requêtes</h1>
+          <img
+            src="/brand/melifera-logo-slogan-creme.png"
+            alt="Melifera — Le meilleur de notre ferme, dans votre assiette"
+            width={260}
+            height={102}
+            className="h-auto w-[260px]"
+          />
+          <h1 className="mt-8 text-4xl font-semibold tracking-tight">Requêtes</h1>
           <p className="mt-4 max-w-md text-primary-foreground/80">
             Source officielle de suivi des requêtes de financement, d'achat, de prestation,
             d'investissement et de projet. État exact, responsable actuel, prochaine action et
