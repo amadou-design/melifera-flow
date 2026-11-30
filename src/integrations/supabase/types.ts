@@ -919,6 +919,89 @@ export type Database = {
         }
         Relationships: []
       }
+      suivi_stock_aliment_mvts: {
+        Row: {
+          aliment_id: string
+          annule_le: string | null
+          annule_par: string | null
+          auteur_id: string
+          date_mvt: string
+          fournisseur: string
+          id: string
+          note: string
+          operation_id: string
+          prix_kg: number | null
+          quantite_kg: number
+          recue_le: string
+          saisie_le: string
+          site_id: string
+          type: string
+        }
+        Insert: {
+          aliment_id: string
+          annule_le?: string | null
+          annule_par?: string | null
+          auteur_id: string
+          date_mvt: string
+          fournisseur?: string
+          id?: string
+          note?: string
+          operation_id: string
+          prix_kg?: number | null
+          quantite_kg: number
+          recue_le?: string
+          saisie_le?: string
+          site_id: string
+          type: string
+        }
+        Update: {
+          aliment_id?: string
+          annule_le?: string | null
+          annule_par?: string | null
+          auteur_id?: string
+          date_mvt?: string
+          fournisseur?: string
+          id?: string
+          note?: string
+          operation_id?: string
+          prix_kg?: number | null
+          quantite_kg?: number
+          recue_le?: string
+          saisie_le?: string
+          site_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_stock_aliment_mvts_aliment_id_fkey"
+            columns: ["aliment_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_aliments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_stock_aliment_mvts_annule_par_fkey"
+            columns: ["annule_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_stock_aliment_mvts_auteur_id_fkey"
+            columns: ["auteur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_stock_aliment_mvts_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suivi_taches: {
         Row: {
           avancement: number
@@ -989,6 +1072,119 @@ export type Database = {
           },
         ]
       }
+      suivi_viande_morceaux: {
+        Row: {
+          actif: boolean
+          categorie: string
+          id: string
+          nom: string
+          ordre: number
+          prix_kg: number | null
+        }
+        Insert: {
+          actif?: boolean
+          categorie: string
+          id: string
+          nom: string
+          ordre?: number
+          prix_kg?: number | null
+        }
+        Update: {
+          actif?: boolean
+          categorie?: string
+          id?: string
+          nom?: string
+          ordre?: number
+          prix_kg?: number | null
+        }
+        Relationships: []
+      }
+      suivi_viande_mvts: {
+        Row: {
+          annule_le: string | null
+          annule_par: string | null
+          auteur_id: string
+          bovin_id: string | null
+          client: string
+          date_mvt: string
+          id: string
+          morceau_id: string
+          motif: string
+          note: string
+          operation_id: string
+          prix_kg: number | null
+          quantite_kg: number
+          recue_le: string
+          saisie_le: string
+          type: string
+        }
+        Insert: {
+          annule_le?: string | null
+          annule_par?: string | null
+          auteur_id: string
+          bovin_id?: string | null
+          client?: string
+          date_mvt: string
+          id?: string
+          morceau_id: string
+          motif: string
+          note?: string
+          operation_id: string
+          prix_kg?: number | null
+          quantite_kg: number
+          recue_le?: string
+          saisie_le?: string
+          type: string
+        }
+        Update: {
+          annule_le?: string | null
+          annule_par?: string | null
+          auteur_id?: string
+          bovin_id?: string | null
+          client?: string
+          date_mvt?: string
+          id?: string
+          morceau_id?: string
+          motif?: string
+          note?: string
+          operation_id?: string
+          prix_kg?: number | null
+          quantite_kg?: number
+          recue_le?: string
+          saisie_le?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_viande_mvts_annule_par_fkey"
+            columns: ["annule_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_viande_mvts_auteur_id_fkey"
+            columns: ["auteur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_viande_mvts_bovin_id_fkey"
+            columns: ["bovin_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_bovins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_viande_mvts_morceau_id_fkey"
+            columns: ["morceau_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_viande_morceaux"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1032,6 +1228,10 @@ export type Database = {
         Returns: string
       }
       suivi_annuler_ration: { Args: { p_id: string }; Returns: Json }
+      suivi_annuler_stock: {
+        Args: { p_genre: string; p_operation: string }
+        Returns: Json
+      }
       suivi_chantiers: { Args: never; Returns: Json }
       suivi_conso_bovin: {
         Args: { p_au: string; p_bovin: string; p_du: string }
@@ -1126,6 +1326,33 @@ export type Database = {
         }
         Returns: Json
       }
+      suivi_enregistrer_stock_aliment: {
+        Args: {
+          p_date: string
+          p_fournisseur?: string
+          p_lignes: Json
+          p_note?: string
+          p_operation: string
+          p_saisie_le?: string
+          p_site: string
+          p_type: string
+        }
+        Returns: Json
+      }
+      suivi_enregistrer_stock_viande: {
+        Args: {
+          p_boucle?: string
+          p_client?: string
+          p_date: string
+          p_lignes: Json
+          p_motif: string
+          p_note?: string
+          p_operation: string
+          p_saisie_le?: string
+          p_type: string
+        }
+        Returns: Json
+      }
       suivi_equipe: { Args: never; Returns: Json }
       suivi_est_chef_de: { Args: { p_site: string }; Returns: boolean }
       suivi_est_ouvrier_de: { Args: { p_site: string }; Returns: boolean }
@@ -1135,6 +1362,7 @@ export type Database = {
         Returns: Json
       }
       suivi_gere_elevage: { Args: never; Returns: boolean }
+      suivi_gere_viande: { Args: never; Returns: boolean }
       suivi_indicateurs_bovin: { Args: { p_bovin: string }; Returns: Json }
       suivi_journaliser: {
         Args: { p_chantier: string; p_texte: string; p_type: string }
@@ -1209,6 +1437,10 @@ export type Database = {
           source: string
         }[]
       }
+      suivi_prix_morceau: {
+        Args: { p_morceau: string; p_prix: number }
+        Returns: Json
+      }
       suivi_referentiel: { Args: never; Returns: Json }
       suivi_registre: { Args: { p_site?: string }; Returns: Json }
       suivi_responsable_de: { Args: { p_chantier: string }; Returns: boolean }
@@ -1216,6 +1448,52 @@ export type Database = {
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
       suivi_saisit_elevage: { Args: { p_site: string }; Returns: boolean }
       suivi_site: { Args: { p_site: string }; Returns: Json }
+      suivi_sort_viande: { Args: never; Returns: boolean }
+      suivi_stock_aliment: { Args: { p_site?: string }; Returns: Json }
+      suivi_stock_aliment_lignes: {
+        Args: { p_site: string }
+        Returns: {
+          alerte: string
+          aliment_id: string
+          base: string
+          conso_jour: number
+          depuis: string
+          dernier_inventaire: string
+          derniere_entree: string
+          entrees_kg: number
+          jours_restants: number
+          nom: string
+          ordre: number
+          prix_kg: number
+          sorties_kg: number
+          stock_kg: number
+          valeur: number
+        }[]
+      }
+      suivi_stock_viande: { Args: never; Returns: Json }
+      suivi_stock_viande_lignes: {
+        Args: never
+        Returns: {
+          alerte: string
+          categorie: string
+          depuis: string
+          dernier_inventaire: string
+          entrees_30j: number
+          entrees_kg: number
+          jours_restants: number
+          morceau_id: string
+          nom: string
+          ordre: number
+          prix_kg: number
+          sorties_30j: number
+          sorties_jour: number
+          sorties_kg: number
+          stock_kg: number
+          valeur: number
+          ventes_30j: number
+        }[]
+      }
+      suivi_stocks: { Args: never; Returns: Json }
       suivi_verifier_chantier: {
         Args: {
           p_activite: string
@@ -1242,6 +1520,7 @@ export type Database = {
       suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
       suivi_voit_profil: { Args: { p_profil: string }; Returns: boolean }
       suivi_voit_site: { Args: { p_site: string }; Returns: boolean }
+      suivi_voit_stocks: { Args: never; Returns: boolean }
       suivi_voit_tout: { Args: never; Returns: boolean }
     }
     Enums: {

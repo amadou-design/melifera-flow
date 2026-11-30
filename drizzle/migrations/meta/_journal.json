@@ -113,6 +113,13 @@
       "when": 1796056019398,
       "tag": "0015_suivi_elevage_calculs_grand_troupeau",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796058470376,
+      "tag": "0016_suivi_stocks",
+      "breakpoints": true
     }
   ]
 }
