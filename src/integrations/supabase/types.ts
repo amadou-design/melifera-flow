@@ -179,6 +179,27 @@ export type Database = {
           },
         ]
       }
+      suivi_aliments: {
+        Row: {
+          actif: boolean
+          id: string
+          nom: string
+          ordre: number
+        }
+        Insert: {
+          actif?: boolean
+          id: string
+          nom: string
+          ordre?: number
+        }
+        Update: {
+          actif?: boolean
+          id?: string
+          nom?: string
+          ordre?: number
+        }
+        Relationships: []
+      }
       suivi_blocages: {
         Row: {
           cause: string
@@ -276,29 +297,53 @@ export type Database = {
         Row: {
           boucle: string
           categorie: string
+          cree_le: string
           date_entree: string | null
+          date_naissance: string | null
+          date_sortie: string | null
           id: string
           lot_id: string | null
+          nom: string
+          note: string
           poids_entree_kg: number | null
+          race: string
+          sexe: string
           site_id: string
+          statut: string
         }
         Insert: {
           boucle: string
           categorie?: string
+          cree_le?: string
           date_entree?: string | null
+          date_naissance?: string | null
+          date_sortie?: string | null
           id?: string
           lot_id?: string | null
+          nom?: string
+          note?: string
           poids_entree_kg?: number | null
+          race?: string
+          sexe?: string
           site_id: string
+          statut?: string
         }
         Update: {
           boucle?: string
           categorie?: string
+          cree_le?: string
           date_entree?: string | null
+          date_naissance?: string | null
+          date_sortie?: string | null
           id?: string
           lot_id?: string | null
+          nom?: string
+          note?: string
           poids_entree_kg?: number | null
+          race?: string
+          sexe?: string
           site_id?: string
+          statut?: string
         }
         Relationships: [
           {
@@ -522,6 +567,35 @@ export type Database = {
           },
         ]
       }
+      suivi_ouvriers: {
+        Row: {
+          actif: boolean
+          id: string
+          nom: string
+          site_id: string
+        }
+        Insert: {
+          actif?: boolean
+          id?: string
+          nom: string
+          site_id: string
+        }
+        Update: {
+          actif?: boolean
+          id?: string
+          nom?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_ouvriers_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suivi_pesees: {
         Row: {
           auteur_id: string
@@ -658,6 +732,103 @@ export type Database = {
           nom?: string
         }
         Relationships: []
+      }
+      suivi_rations: {
+        Row: {
+          aliment_id: string
+          annulee_le: string | null
+          annulee_par: string | null
+          auteur_id: string
+          bovin_id: string | null
+          date_ration: string
+          donne_par: string
+          id: string
+          lot_id: string | null
+          moment: string
+          quantite_kg: number
+          recue_le: string
+          repartie_sur: string[]
+          saisie_le: string
+          site_id: string
+        }
+        Insert: {
+          aliment_id: string
+          annulee_le?: string | null
+          annulee_par?: string | null
+          auteur_id: string
+          bovin_id?: string | null
+          date_ration: string
+          donne_par?: string
+          id: string
+          lot_id?: string | null
+          moment?: string
+          quantite_kg: number
+          recue_le?: string
+          repartie_sur: string[]
+          saisie_le?: string
+          site_id: string
+        }
+        Update: {
+          aliment_id?: string
+          annulee_le?: string | null
+          annulee_par?: string | null
+          auteur_id?: string
+          bovin_id?: string | null
+          date_ration?: string
+          donne_par?: string
+          id?: string
+          lot_id?: string | null
+          moment?: string
+          quantite_kg?: number
+          recue_le?: string
+          repartie_sur?: string[]
+          saisie_le?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_rations_aliment_id_fkey"
+            columns: ["aliment_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_aliments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_rations_annulee_par_fkey"
+            columns: ["annulee_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_rations_auteur_id_fkey"
+            columns: ["auteur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_rations_bovin_id_fkey"
+            columns: ["bovin_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_bovins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_rations_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_rations_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       suivi_resultats_mensuels: {
         Row: {
@@ -847,6 +1018,7 @@ export type Database = {
       suivi_activer_comptes_en_attente: { Args: never; Returns: number }
       suivi_activer_invitation: { Args: { p_uid: string }; Returns: boolean }
       suivi_activites_responsables: { Args: never; Returns: Json }
+      suivi_ajouter_aliment: { Args: { p_nom: string }; Returns: string }
       suivi_ajouter_tache: {
         Args: {
           p_chantier: string
@@ -859,7 +1031,17 @@ export type Database = {
         }
         Returns: string
       }
+      suivi_annuler_ration: { Args: { p_id: string }; Returns: Json }
       suivi_chantiers: { Args: never; Returns: Json }
+      suivi_conso_jours: {
+        Args: { p_au: string; p_du: string }
+        Returns: {
+          aliment_id: string
+          bovin_id: string
+          jour: string
+          kg: number
+        }[]
+      }
       suivi_creer_chantier: {
         Args: {
           p_activite: string
@@ -877,6 +1059,40 @@ export type Database = {
         Returns: Json
       }
       suivi_dirige: { Args: { p_chantier: string }; Returns: boolean }
+      suivi_elevage_saisie: { Args: { p_site?: string }; Returns: Json }
+      suivi_elevage_synthese: { Args: { p_jours?: number }; Returns: Json }
+      suivi_enregistrer_animal: {
+        Args: {
+          p_boucle: string
+          p_categorie: string
+          p_date_entree?: string
+          p_date_naissance?: string
+          p_date_sortie?: string
+          p_id: string
+          p_lot: string
+          p_nom?: string
+          p_note?: string
+          p_poids_entree?: number
+          p_race?: string
+          p_sexe?: string
+          p_site: string
+          p_statut?: string
+        }
+        Returns: string
+      }
+      suivi_enregistrer_enclos: {
+        Args: {
+          p_code: string
+          p_id: string
+          p_libelle: string
+          p_site: string
+        }
+        Returns: string
+      }
+      suivi_enregistrer_ouvrier: {
+        Args: { p_actif?: boolean; p_nom: string; p_site: string }
+        Returns: Json
+      }
       suivi_enregistrer_pesee: {
         Args: {
           p_boucle: string
@@ -888,9 +1104,31 @@ export type Database = {
         }
         Returns: Json
       }
+      suivi_enregistrer_ration: {
+        Args: {
+          p_aliment: string
+          p_boucle: string
+          p_date: string
+          p_donne_par?: string
+          p_id: string
+          p_lot: string
+          p_moment?: string
+          p_quantite: number
+          p_saisie_le?: string
+          p_site: string
+        }
+        Returns: Json
+      }
       suivi_equipe: { Args: never; Returns: Json }
       suivi_est_chef_de: { Args: { p_site: string }; Returns: boolean }
+      suivi_est_ouvrier_de: { Args: { p_site: string }; Returns: boolean }
       suivi_est_president: { Args: never; Returns: boolean }
+      suivi_fiche_animal: {
+        Args: { p_bovin: string; p_jours?: number }
+        Returns: Json
+      }
+      suivi_gere_elevage: { Args: never; Returns: boolean }
+      suivi_indicateurs_bovin: { Args: { p_bovin: string }; Returns: Json }
       suivi_journaliser: {
         Args: { p_chantier: string; p_texte: string; p_type: string }
         Returns: undefined
@@ -956,10 +1194,20 @@ export type Database = {
         }
         Returns: Json
       }
+      suivi_points_poids: {
+        Args: { p_bovin: string }
+        Returns: {
+          jour: string
+          poids: number
+          source: string
+        }[]
+      }
       suivi_referentiel: { Args: never; Returns: Json }
+      suivi_registre: { Args: { p_site?: string }; Returns: Json }
       suivi_responsable_de: { Args: { p_chantier: string }; Returns: boolean }
       suivi_resultats: { Args: { p_activite: string }; Returns: Json }
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
+      suivi_saisit_elevage: { Args: { p_site: string }; Returns: boolean }
       suivi_site: { Args: { p_site: string }; Returns: Json }
       suivi_verifier_chantier: {
         Args: {
@@ -983,6 +1231,7 @@ export type Database = {
       }
       suivi_voit_bovin: { Args: { p_bovin: string }; Returns: boolean }
       suivi_voit_chantier: { Args: { p_chantier: string }; Returns: boolean }
+      suivi_voit_elevage: { Args: never; Returns: boolean }
       suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
       suivi_voit_profil: { Args: { p_profil: string }; Returns: boolean }
       suivi_voit_site: { Args: { p_site: string }; Returns: boolean }
@@ -990,7 +1239,7 @@ export type Database = {
     }
     Enums: {
       suivi_blocage_statut: "ouvert" | "decide" | "leve"
-      suivi_role: "chef_site" | "directeur" | "dg" | "president"
+      suivi_role: "chef_site" | "directeur" | "dg" | "president" | "ouvrier"
       suivi_tenable: "vert" | "orange" | "rouge"
     }
     CompositeTypes: {
@@ -1120,7 +1369,7 @@ export const Constants = {
   public: {
     Enums: {
       suivi_blocage_statut: ["ouvert", "decide", "leve"],
-      suivi_role: ["chef_site", "directeur", "dg", "president"],
+      suivi_role: ["chef_site", "directeur", "dg", "president", "ouvrier"],
       suivi_tenable: ["vert", "orange", "rouge"],
     },
   },
