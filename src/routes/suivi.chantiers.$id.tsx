@@ -9,7 +9,7 @@ import { suiviApi } from "@/lib/suivi/api";
 import { homeForRole, useSuiviAuth } from "@/lib/suivi/auth";
 import { addDays, dueText, fmtDateTime, fmtDay, fmtKg, isoDay } from "@/lib/suivi/dates";
 import { avancement, meteo } from "@/lib/suivi/meteo";
-import type { Blocage, Chantier, PeseesLot } from "@/lib/suivi/types";
+import type { Blocage, Chantier, PeseesLot, Tache } from "@/lib/suivi/types";
 import { activiteDe } from "@/lib/suivi/meteo-chefs";
 import { useChantiers } from "@/lib/suivi/use-chantiers";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/suivi/chantiers/$id")({
     { name: "twitter:card", content: "summary" },
   ] }),
   component: () => (
-    <RequireSuivi role={["directeur", "dg", "president"]}>
+    <RequireSuivi role={["directeur", "dg", "president", "chef_site"]}>
       <FicheChantier />
     </RequireSuivi>
   ),
@@ -41,6 +41,9 @@ function FicheChantier() {
   const isDg = Boolean(moi?.roles.includes("dg"));
   // Le directeur définit les grandes tâches ; la DG peut corriger (la base vérifie).
   const peutTaches = isDirecteur || (isDg && role === "dg");
+  // Avancement d'une tâche : son responsable, le directeur du chantier, ou la DG (correction).
+  const peutMaj = (t: Tache) =>
+    !t.validee && (peutTaches || Boolean(moi && t.responsable_id === moi.id));
   const back =
     role === "dg"
       ? { to: "/suivi/direction", label: "Vue d'ensemble" }
@@ -183,6 +186,14 @@ function FicheChantier() {
                       {t.avancement} %
                     </span>
                   </span>
+                  {peutMaj(t) ? (
+                    <MajTache
+                      t={t}
+                      peutValider={peutTaches}
+                      correctionDg={!isDirecteur && isDg && role === "dg" && t.responsable_id !== moi?.id}
+                      onDone={reload}
+                    />
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -555,5 +566,162 @@ function LotPesees({ lotId }: { lotId: string }) {
         </>
       ) : null}
     </section>
+  );
+}
+
+/** Mise à jour rapide de l'avancement d'une tâche, pensée pour le téléphone. */
+function MajTache({
+  t,
+  peutValider,
+  correctionDg,
+  onDone,
+}: {
+  t: Tache;
+  peutValider: boolean;
+  correctionDg: boolean;
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [val, setVal] = useState(t.avancement);
+  const [validee, setValidee] = useState(false);
+  const [commentaire, setCommentaire] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setVal(t.avancement);
+          setValidee(false);
+          setCommentaire("");
+          setErr(null);
+          setOpen(true);
+        }}
+        className="mt-1 flex min-h-[44px] items-center justify-center self-start rounded-xl border-[1.5px] border-forest px-4 text-sm font-bold text-forest hover:bg-forest-soft"
+        aria-label={`Mettre à jour l'avancement de ${t.nom}`}
+      >
+        Mettre à jour l'avancement
+      </button>
+    );
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (val === t.avancement && !commentaire.trim() && !validee) {
+      setErr("Changez l'avancement ou ajoutez un commentaire.");
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      await suiviApi.majTache(t.id, val, validee, commentaire);
+      toast.success(validee ? "Livrable validé." : "Avancement enregistré.");
+      setOpen(false);
+      onDone();
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : "Échec de l'enregistrement.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      className="mt-2 rounded-xl border border-forest/30 bg-forest-soft/50 p-3.5"
+      data-testid={`maj-${t.nom}`}
+    >
+      <p className="font-bold">
+        Avancement : <span data-testid="maj-valeur">{val} %</span>
+      </p>
+      <div className="mt-2 grid grid-cols-5 gap-1.5" role="group" aria-label="Avancement rapide">
+        {[0, 25, 50, 75, 100].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => {
+              setVal(n);
+              if (n < 100) setValidee(false);
+            }}
+            className={cn(
+              "min-h-[44px] rounded-lg border text-sm font-bold",
+              val === n ? "border-forest bg-forest text-white" : "border-input bg-card",
+            )}
+          >
+            {n} %
+          </button>
+        ))}
+      </div>
+      <label className="mt-3 block text-sm font-semibold" htmlFor={`curseur-${t.id}`}>
+        Réglage fin
+      </label>
+      <input
+        id={`curseur-${t.id}`}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={val}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          setVal(n);
+          if (n < 100) setValidee(false);
+        }}
+        className="w-full accent-[var(--forest)]"
+      />
+      <label className="mt-2 block text-sm font-semibold" htmlFor={`commentaire-${t.id}`}>
+        Commentaire <span className="font-normal text-muted-foreground">facultatif</span>
+      </label>
+      <textarea
+        id={`commentaire-${t.id}`}
+        value={commentaire}
+        onChange={(e) => setCommentaire(e.target.value)}
+        placeholder="Ce qui a été fait, ce qui reste"
+        className="mt-1 min-h-[72px] w-full rounded-xl border border-input bg-card p-3 text-base"
+      />
+      {peutValider ? (
+        <label className="mt-2 flex min-h-[44px] items-center gap-2 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={validee}
+            disabled={val < 100}
+            onChange={(e) => setValidee(e.target.checked)}
+            className="size-[18px] accent-[var(--forest)]"
+          />
+          Livrable vérifié et validé{val < 100 ? " (à 100 %)" : ""}
+        </label>
+      ) : val === 100 ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          À 100 %, le directeur du chantier vérifie puis valide le livrable.
+        </p>
+      ) : null}
+      {correctionDg ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Correction de la Direction générale : elle sera notée au journal.
+        </p>
+      ) : null}
+      {err ? (
+        <p className="mt-2 text-sm font-semibold text-wx-bad" role="alert">
+          {err}
+        </p>
+      ) : null}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="min-h-[48px] rounded-xl border border-input bg-card font-bold"
+        >
+          Annuler
+        </button>
+        <button
+          type="submit"
+          disabled={busy}
+          className="min-h-[48px] rounded-xl bg-forest font-bold text-white hover:bg-forest-dark disabled:opacity-60"
+        >
+          {busy ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
+    </form>
   );
 }

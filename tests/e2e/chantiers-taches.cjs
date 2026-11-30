@@ -125,7 +125,7 @@ async function rpc(page, fn, args) {
     "une tâche sans responsable ni livrable est refusée",
     await moussa.getByText("Nommez la personne responsable.").isVisible(),
   );
-  await moussa.fill("#responsable", "Moussa Sarr");
+  await moussa.selectOption("#responsable-equipe", { label: "Moussa Sarr" });
   await moussa.fill("#livrable", "Bon de commande signé et acompte versé");
   await moussa.fill("#echeance", inDays(21));
   await moussa.check("#critique");

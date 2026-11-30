@@ -316,23 +316,25 @@ d("Parcours 2 — du chantier à la direction", () => {
     });
   });
 
-  test("seul le directeur du chantier peut faire le point (pas un autre directeur, pas la DG)", async () => {
+  test("le point : le directeur du chantier ou la DG, jamais un autre directeur ; la DG ne signale pas de blocage", async () => {
     await as(U.ibrahima, (q) =>
       rejects(
         q,
         (s) =>
           s`select public.suivi_point_chantier(${CH.froid}, ${TACHE_FROID}, 80, false, 'vert')`,
-        /Seul le directeur/,
+        /Seuls le directeur du chantier et la DG/,
       ),
     );
-    await as(U.dg, (q) =>
-      rejects(
+    await as(U.dg, async (q) => {
+      const [{ r }] = await q`select public.suivi_point_chantier(${CH.froid}, ${TACHE_FROID}, 80, false, 'vert') as r`;
+      expect(r.ok).toBe(true);
+      await rejects(
         q,
         (s) =>
-          s`select public.suivi_point_chantier(${CH.froid}, ${TACHE_FROID}, 80, false, 'vert')`,
-        /Seul le directeur/,
-      ),
-    );
+          s`select public.suivi_point_chantier(${CH.froid}, null, null, null, 'rouge', '', 'Cause', 'Décision', ${new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10)}::date)`,
+        /La DG ne signale pas de blocage/,
+      );
+    });
   });
 
   test("la DG voit le blocage, consigne sa décision ; le directeur la reçoit puis confirme la levée", async () => {

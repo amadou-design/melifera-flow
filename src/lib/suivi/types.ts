@@ -68,6 +68,8 @@ export interface Tache {
   id: string;
   nom: string;
   responsable: string;
+  /** Compte de la personne responsable, quand elle fait partie de l'équipe. */
+  responsable_id?: string | null;
   livrable: string;
   echeance: string;
   critique: boolean;
