@@ -120,6 +120,34 @@
       "when": 1796058470376,
       "tag": "0016_suivi_stocks",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796207763775,
+      "tag": "0017_suivi_production_objectifs",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796207801523,
+      "tag": "0018_suivi_production_acces_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796207838067,
+      "tag": "0019_nettoyer_uniquement_donnees_test",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796207883291,
+      "tag": "0020_suivi_production_ecritures_reservees",
+      "breakpoints": true
     }
   ]
 }

@@ -580,6 +580,68 @@ export type Database = {
           },
         ]
       }
+      suivi_objectifs: {
+        Row: {
+          annee: number
+          id: string
+          maj_le: string
+          maj_par: string | null
+          mois: number | null
+          note: string
+          produit_id: string
+          quantite: number
+          site_id: string | null
+          trimestre: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          annee: number
+          id?: string
+          maj_le?: string
+          maj_par?: string | null
+          mois?: number | null
+          note?: string
+          produit_id: string
+          quantite: number
+          site_id?: string | null
+          trimestre?: number | null
+        }
+        Update: {
+          annee?: number
+          id?: string
+          maj_le?: string
+          maj_par?: string | null
+          mois?: number | null
+          note?: string
+          produit_id?: string
+          quantite?: number
+          site_id?: string | null
+          trimestre?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_objectifs_maj_par_fkey"
+            columns: ["maj_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_objectifs_produit_id_fkey"
+            columns: ["produit_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_produits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_objectifs_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suivi_ouvriers: {
         Row: {
           actif: boolean
@@ -724,6 +786,103 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      suivi_production: {
+        Row: {
+          annulee_le: string | null
+          annulee_par: string | null
+          auteur_id: string
+          date_prod: string
+          id: string
+          note: string
+          produit_id: string
+          quantite: number
+          saisie_le: string
+          site_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          annulee_le?: string | null
+          annulee_par?: string | null
+          auteur_id: string
+          date_prod: string
+          id: string
+          note?: string
+          produit_id: string
+          quantite: number
+          saisie_le?: string
+          site_id: string
+        }
+        Update: {
+          annulee_le?: string | null
+          annulee_par?: string | null
+          auteur_id?: string
+          date_prod?: string
+          id?: string
+          note?: string
+          produit_id?: string
+          quantite?: number
+          saisie_le?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_production_annulee_par_fkey"
+            columns: ["annulee_par"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_production_auteur_id_fkey"
+            columns: ["auteur_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_profils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_production_produit_id_fkey"
+            columns: ["produit_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_produits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_production_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_produits: {
+        Row: {
+          actif: boolean
+          id: string
+          nom: string
+          ordre: number
+          source: string
+          unite: string
+        }
+        ComputedFields: never
+        Insert: {
+          actif?: boolean
+          id: string
+          nom: string
+          ordre?: number
+          source?: string
+          unite: string
+        }
+        Update: {
+          actif?: boolean
+          id?: string
+          nom?: string
+          ordre?: number
+          source?: string
+          unite?: string
+        }
+        Relationships: []
       }
       suivi_profils: {
         Row: {
@@ -1249,6 +1408,10 @@ export type Database = {
         Returns: Json
       }
       suivi_ajouter_aliment: { Args: { p_nom: string }; Returns: string }
+      suivi_ajouter_site: {
+        Args: { p_activite?: string; p_nom: string }
+        Returns: Json
+      }
       suivi_ajouter_tache: {
         Args: {
           p_chantier: string
@@ -1261,6 +1424,7 @@ export type Database = {
         }
         Returns: string
       }
+      suivi_annuler_production: { Args: { p_id: string }; Returns: Json }
       suivi_annuler_ration: { Args: { p_id: string }; Returns: Json }
       suivi_annuler_stock: {
         Args: { p_genre: string; p_operation: string }
@@ -1398,6 +1562,22 @@ export type Database = {
         Args: { p_bovin: string; p_jours?: number }
         Returns: Json
       }
+      suivi_fixe_objectifs: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      suivi_fixer_objectif: {
+        Args: {
+          p_annee: number
+          p_mois: number
+          p_note?: string
+          p_produit: string
+          p_quantite: number
+          p_site: string
+          p_trimestre: number
+        }
+        Returns: Json
+      }
       suivi_gere_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_gere_viande: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_indicateurs_bovin: { Args: { p_bovin: string }; Returns: Json }
@@ -1478,12 +1658,41 @@ export type Database = {
         Args: { p_morceau: string; p_prix: number }
         Returns: Json
       }
+      suivi_production_annee: { Args: { p_annee: number }; Returns: Json }
+      suivi_production_saisie: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       suivi_referentiel: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_registre: { Args: { p_site?: string }; Returns: Json }
+      suivi_repartir_objectif: {
+        Args: {
+          p_annee: number
+          p_produit: string
+          p_site?: string
+          p_trimestre?: number
+        }
+        Returns: Json
+      }
       suivi_responsable_de: { Args: { p_chantier: string }; Returns: boolean }
       suivi_resultats: { Args: { p_activite: string }; Returns: Json }
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
+      suivi_saisir_production: {
+        Args: {
+          p_date: string
+          p_id: string
+          p_note?: string
+          p_produit: string
+          p_quantite: number
+          p_site: string
+        }
+        Returns: Json
+      }
       suivi_saisit_elevage: { Args: { p_site: string }; Returns: boolean }
+      suivi_saisit_production: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       suivi_site: { Args: { p_site: string }; Returns: Json }
       suivi_sort_viande: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_stock_aliment: { Args: { p_site?: string }; Returns: Json }
@@ -1555,6 +1764,10 @@ export type Database = {
       suivi_voit_chantier: { Args: { p_chantier: string }; Returns: boolean }
       suivi_voit_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
+      suivi_voit_production: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       suivi_voit_profil: { Args: { p_profil: string }; Returns: boolean }
       suivi_voit_site: { Args: { p_site: string }; Returns: boolean }
       suivi_voit_stocks: { Args: Record<PropertyKey, never>; Returns: boolean }

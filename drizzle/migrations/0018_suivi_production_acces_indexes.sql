@@ -1,0 +1,10 @@
+grant all on public.suivi_produits, public.suivi_objectifs, public.suivi_production to service_role;
+alter policy suivi_produits_lecture on public.suivi_produits using (exists (select 1 from public.suivi_profils where id = (select auth.uid())));
+alter policy suivi_objectifs_lecture on public.suivi_objectifs using ((select public.suivi_voit_production()));
+alter policy suivi_production_lecture on public.suivi_production using ((select public.suivi_voit_production()) or auteur_id = (select auth.uid()));
+create index if not exists suivi_objectifs_site_idx on public.suivi_objectifs(site_id);
+create index if not exists suivi_objectifs_maj_par_idx on public.suivi_objectifs(maj_par);
+create index if not exists suivi_production_produit_date_idx on public.suivi_production(produit_id,date_prod);
+create index if not exists suivi_production_site_date_idx on public.suivi_production(site_id,date_prod desc);
+create index if not exists suivi_production_auteur_date_idx on public.suivi_production(auteur_id,date_prod desc);
+create index if not exists suivi_production_annulee_par_idx on public.suivi_production(annulee_par);

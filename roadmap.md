@@ -28,3 +28,10 @@
 - [x] Appliquer les calculs accélérés et les courbes interpolées.
 - [x] Charger les 100 animaux TEST sans suspendre les protections existantes.
 - [x] Vérifier les effectifs et l’équivalence des calculs de consommation.
+
+## Production et nettoyage TEST
+
+- [x] Appliquer le fichier des objectifs et productions sans modifier les écrans existants.
+- [x] Compléter les protections et vérifier les calculs de production (19 tests production/élevage/stocks).
+- [x] Supprimer uniquement les données explicitement TEST et leurs dépendances, sans toucher aux comptes ni aux données réelles.
+- [x] Vérifier les données conservées après nettoyage (10 comptes, 10 profils, 1 chantier réel, 1 site et résultats mensuels inchangés).
