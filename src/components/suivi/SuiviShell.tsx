@@ -4,14 +4,13 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Building2,
   ClipboardList,
-  CloudSun,
   Home,
-  LayoutGrid,
   LineChart,
   LogOut,
   Package,
   PawPrint,
   Scale,
+  Sprout,
   Wheat,
   WifiOff,
 } from "lucide-react";
@@ -30,27 +29,26 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/pesee", label: "Peser", icon: Scale },
   ],
   directeur: [{ to: "/suivi/chantiers", label: "Mes chantiers", icon: ClipboardList }],
+  // Recentré sur la production (embouche et agriculture). Les autres écrans
+  // (par activité, météo des chefs, stocks) restent ouverts par leur adresse
+  // et depuis l'onglet Chantiers.
   dg: [
-    { to: "/suivi/direction", label: "Vue d'ensemble", court: "Ensemble", icon: Building2 },
-    { to: "/suivi/president", label: "Par activité", court: "Activités", icon: LayoutGrid },
-    { to: "/suivi/meteo-chefs", label: "Météo des chefs", court: "Météo", icon: CloudSun },
-    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
+    { to: "/suivi/production", label: "Production", icon: Sprout },
     { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
-    { to: "/suivi/stocks", label: "Stocks", icon: Package },
+    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
+    { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
   ],
   ouvrier: [
     { to: "/suivi/elevage", label: "Saisie", icon: Home },
     { to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat },
     { to: "/suivi/elevage/pesee", label: "Pesée", icon: Scale },
-    { to: "/suivi/stocks/aliment", label: "Stock", icon: Package },
+    { to: "/suivi/production/saisie", label: "Production", court: "Récolte", icon: Sprout },
   ],
   president: [
-    { to: "/suivi/president", label: "Vue Président", court: "Président", icon: LayoutGrid },
-    { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
-    { to: "/suivi/meteo-chefs", label: "Météo des chefs", court: "Météo", icon: CloudSun },
-    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
+    { to: "/suivi/production", label: "Production", icon: Sprout },
     { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
-    { to: "/suivi/stocks", label: "Stocks", icon: Package },
+    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
+    { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
   ],
 };
 
@@ -63,14 +61,19 @@ function navFor(
   droits?: {
     elevage?: { saisie: boolean; gestion: boolean } | undefined;
     stocks?: { lecture: boolean; viande_gestion: boolean; viande_sortie: boolean } | undefined;
+    production?: { lecture: boolean; objectifs: boolean; saisie: boolean } | undefined;
   },
 ): NavItem[] {
   if (!role) return [];
   const base = NAV[role];
   const elevage = droits?.elevage;
   const stocks = droits?.stocks;
+  const production = droits?.production;
   if (role === "directeur") {
-    const items = [...base];
+    // Responsable embouche et agriculture : la production d'abord.
+    const items: NavItem[] = production?.objectifs
+      ? [{ to: "/suivi/production", label: "Production", icon: Sprout }, ...base]
+      : [...base];
     if (elevage?.gestion)
       items.push(
         { to: "/suivi/elevage", label: "Saisie élevage", court: "Saisie", icon: Wheat },
@@ -83,11 +86,18 @@ function navFor(
         court: "Viande",
         icon: Package,
       });
-    if (stocks?.lecture) items.push({ to: "/suivi/stocks", label: "Stocks", icon: Package });
+    if (stocks?.lecture && !production?.objectifs)
+      items.push({ to: "/suivi/stocks", label: "Stocks", icon: Package });
     return items;
   }
-  if (role === "chef_site" && elevage?.saisie)
-    return [...base, { to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat }];
+  if (role === "chef_site") {
+    const items = [...base];
+    if (production?.lecture)
+      items.unshift({ to: "/suivi/production", label: "Production", icon: Sprout });
+    if (elevage?.saisie)
+      items.push({ to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat });
+    return items;
+  }
   return base;
 }
 
@@ -128,7 +138,11 @@ export function SuiviShell({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const online = useOnline();
   const [menu, setMenu] = useState(false);
-  const items = navFor(role, { elevage: moi?.elevage, stocks: moi?.stocks });
+  const items = navFor(role, {
+    elevage: moi?.elevage,
+    stocks: moi?.stocks,
+    production: moi?.production,
+  });
   // Entrée active : celle dont le chemin correspond le plus précisément.
   const activeTo = items
     .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))

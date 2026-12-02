@@ -197,14 +197,12 @@ export function homeForRole(
 ):
   | "/suivi/site"
   | "/suivi/chantiers"
-  | "/suivi/direction"
-  | "/suivi/president"
+  | "/suivi/production"
   | "/suivi/elevage"
   | "/suivi/connexion" {
   if (role === "chef_site") return "/suivi/site";
   if (role === "directeur") return "/suivi/chantiers";
-  if (role === "dg") return "/suivi/direction";
-  if (role === "president") return "/suivi/president";
+  if (role === "dg" || role === "president") return "/suivi/production";
   if (role === "ouvrier") return "/suivi/elevage";
   return "/suivi/connexion";
 }

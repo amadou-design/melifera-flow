@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
 import type { AnimalForm, ElevageSaisie, ElevageSynthese, FicheAnimal, Registre } from "./elevage";
+import type { EcranSaisieProduction, VueProduction } from "./production";
 import type { StockAliment, StockViande, TypeViande, VueStocks } from "./stocks";
 import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
 
@@ -174,6 +175,61 @@ export const suiviApi = {
   annulerStock: (genre: "aliment" | "viande", operation: string) =>
     call<{ ok: boolean }>("suivi_annuler_stock", { p_genre: genre, p_operation: operation }),
   ajouterAliment: (nom: string) => call<string>("suivi_ajouter_aliment", { p_nom: nom }),
+  production: (annee: number) => call<VueProduction>("suivi_production_annee", { p_annee: annee }),
+  fixerObjectif: (o: {
+    produit: string;
+    annee: number;
+    trimestre: number | null;
+    mois: number | null;
+    site: string | null;
+    quantite: number | null;
+    note?: string;
+  }) =>
+    call<{ ok: boolean; id?: string; retires?: number }>("suivi_fixer_objectif", {
+      p_produit: o.produit,
+      p_annee: o.annee,
+      p_trimestre: o.trimestre,
+      p_mois: o.mois,
+      p_site: o.site,
+      p_quantite: o.quantite,
+      p_note: o.note ?? "",
+    }),
+  repartirObjectif: (
+    produit: string,
+    annee: number,
+    trimestre: number | null,
+    site: string | null,
+  ) =>
+    call<{ ok: boolean; crees: number }>("suivi_repartir_objectif", {
+      p_produit: produit,
+      p_annee: annee,
+      p_trimestre: trimestre,
+      p_site: site,
+    }),
+  ajouterSite: (nom: string, activite: string) =>
+    call<{ ok: boolean; id: string; code: string }>("suivi_ajouter_site", {
+      p_nom: nom,
+      p_activite: activite,
+    }),
+  productionSaisie: () => call<EcranSaisieProduction>("suivi_production_saisie"),
+  saisirProduction: (a: {
+    id: string;
+    produit: string;
+    site: string;
+    date: string;
+    quantite: number;
+    note: string;
+  }) =>
+    call<{ statut: string }>("suivi_saisir_production", {
+      p_id: a.id,
+      p_produit: a.produit,
+      p_site: a.site,
+      p_date: a.date,
+      p_quantite: a.quantite,
+      p_note: a.note,
+    }),
+  annulerProduction: (id: string) =>
+    call<{ ok: boolean }>("suivi_annuler_production", { p_id: id }),
   resultats: (activite: string) =>
     call<ResultatMensuel[]>("suivi_resultats", { p_activite: activite }),
   activerCompte: () => call<boolean>("suivi_activer_compte"),
