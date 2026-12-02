@@ -26,6 +26,7 @@ export type Database = {
           roles: string[]
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cree_le?: string
           demo?: boolean
@@ -55,19 +56,20 @@ export type Database = {
           created_at: string
           key: string
           updated_at: string
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key: string
           updated_at?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Update: {
           created_at?: string
           key?: string
           updated_at?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -75,7 +77,7 @@ export type Database = {
         Row: {
           business_unit_id: string
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           deleted_at: string | null
           deleted_by: string | null
           id: string
@@ -90,10 +92,11 @@ export type Database = {
           validated_by: string | null
           validation_administrative: string
         }
+        ComputedFields: never
         Insert: {
           business_unit_id: string
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
@@ -111,7 +114,7 @@ export type Database = {
         Update: {
           business_unit_id?: string
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
@@ -135,6 +138,7 @@ export type Database = {
           nom: string
           ordre: number
         }
+        ComputedFields: never
         Insert: {
           description?: string
           id: string
@@ -154,6 +158,7 @@ export type Database = {
           site_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           site_id: string
           user_id: string
@@ -186,6 +191,7 @@ export type Database = {
           nom: string
           ordre: number
         }
+        ComputedFields: never
         Insert: {
           actif?: boolean
           id: string
@@ -219,6 +225,7 @@ export type Database = {
           statut: Database["public"]["Enums"]["suivi_blocage_statut"]
           tache_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cause: string
           chantier_id: string
@@ -311,6 +318,7 @@ export type Database = {
           site_id: string
           statut: string
         }
+        ComputedFields: never
         Insert: {
           boucle: string
           categorie?: string
@@ -367,6 +375,7 @@ export type Database = {
           chantier_id: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           chantier_id: string
           site_id: string
@@ -404,6 +413,7 @@ export type Database = {
           nom: string
           objectif: string
         }
+        ComputedFields: never
         Insert: {
           activite?: string | null
           created_at?: string
@@ -462,6 +472,7 @@ export type Database = {
           sites: string[]
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           active_le?: string | null
           activites?: string[]
@@ -495,6 +506,7 @@ export type Database = {
           texte: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           auteur_id?: string | null
@@ -536,6 +548,7 @@ export type Database = {
           libelle: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           chantier_id?: string | null
           code: string
@@ -574,6 +587,7 @@ export type Database = {
           nom: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           actif?: boolean
           id?: string
@@ -607,6 +621,7 @@ export type Database = {
           saisie_le: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           auteur_id: string
           bovin_id: string
@@ -663,6 +678,7 @@ export type Database = {
           tache_id: string | null
           tenable: Database["public"]["Enums"]["suivi_tenable"]
         }
+        ComputedFields: never
         Insert: {
           auteur_id: string
           avance?: string
@@ -717,6 +733,7 @@ export type Database = {
           id: string
           nom: string
         }
+        ComputedFields: never
         Insert: {
           activites?: string[]
           created_at?: string
@@ -751,6 +768,7 @@ export type Database = {
           saisie_le: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           aliment_id: string
           annulee_le?: string | null
@@ -845,6 +863,7 @@ export type Database = {
           ventes_abats: number | null
           ventes_viande: number | null
         }
+        ComputedFields: never
         Insert: {
           abattus?: number | null
           achats_bovins?: number | null
@@ -880,6 +899,7 @@ export type Database = {
           role: Database["public"]["Enums"]["suivi_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           role: Database["public"]["Enums"]["suivi_role"]
           user_id: string
@@ -905,6 +925,7 @@ export type Database = {
           id: string
           nom: string
         }
+        ComputedFields: never
         Insert: {
           activite?: string
           code: string
@@ -937,6 +958,7 @@ export type Database = {
           site_id: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           aliment_id: string
           annule_le?: string | null
@@ -1018,6 +1040,7 @@ export type Database = {
           responsable_id: string | null
           validee: boolean
         }
+        ComputedFields: never
         Insert: {
           avancement?: number
           chantier_id: string
@@ -1081,6 +1104,7 @@ export type Database = {
           ordre: number
           prix_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           actif?: boolean
           categorie: string
@@ -1118,6 +1142,7 @@ export type Database = {
           saisie_le: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           annule_le?: string | null
           annule_par?: string | null
@@ -1191,11 +1216,11 @@ export type Database = {
     }
     Functions: {
       achats_a_role: { Args: { p_role: string }; Returns: boolean }
-      achats_cle_reglages: { Args: never; Returns: string }
+      achats_cle_reglages: { Args: Record<PropertyKey, never>; Returns: string }
       achats_est_demo: { Args: { p_id: string }; Returns: boolean }
-      achats_moi: { Args: never; Returns: Json }
-      achats_mon_id: { Args: never; Returns: string }
-      achats_suis_demo: { Args: never; Returns: boolean }
+      achats_moi: { Args: Record<PropertyKey, never>; Returns: Json }
+      achats_mon_id: { Args: Record<PropertyKey, never>; Returns: string }
+      achats_suis_demo: { Args: Record<PropertyKey, never>; Returns: boolean }
       achats_voit_requete: {
         Args: {
           p_data: Json
@@ -1210,10 +1235,19 @@ export type Database = {
         Args: { p_role: Database["public"]["Enums"]["suivi_role"] }
         Returns: boolean
       }
-      suivi_activer_compte: { Args: never; Returns: boolean }
-      suivi_activer_comptes_en_attente: { Args: never; Returns: number }
+      suivi_activer_compte: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      suivi_activer_comptes_en_attente: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       suivi_activer_invitation: { Args: { p_uid: string }; Returns: boolean }
-      suivi_activites_responsables: { Args: never; Returns: Json }
+      suivi_activites_responsables: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       suivi_ajouter_aliment: { Args: { p_nom: string }; Returns: string }
       suivi_ajouter_tache: {
         Args: {
@@ -1232,7 +1266,7 @@ export type Database = {
         Args: { p_genre: string; p_operation: string }
         Returns: Json
       }
-      suivi_chantiers: { Args: never; Returns: Json }
+      suivi_chantiers: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_conso_bovin: {
         Args: { p_au: string; p_bovin: string; p_du: string }
         Returns: {
@@ -1353,16 +1387,19 @@ export type Database = {
         }
         Returns: Json
       }
-      suivi_equipe: { Args: never; Returns: Json }
+      suivi_equipe: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_est_chef_de: { Args: { p_site: string }; Returns: boolean }
       suivi_est_ouvrier_de: { Args: { p_site: string }; Returns: boolean }
-      suivi_est_president: { Args: never; Returns: boolean }
+      suivi_est_president: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       suivi_fiche_animal: {
         Args: { p_bovin: string; p_jours?: number }
         Returns: Json
       }
-      suivi_gere_elevage: { Args: never; Returns: boolean }
-      suivi_gere_viande: { Args: never; Returns: boolean }
+      suivi_gere_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
+      suivi_gere_viande: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_indicateurs_bovin: { Args: { p_bovin: string }; Returns: Json }
       suivi_journaliser: {
         Args: { p_chantier: string; p_texte: string; p_type: string }
@@ -1406,7 +1443,7 @@ export type Database = {
         }
         Returns: Json
       }
-      suivi_moi: { Args: never; Returns: Json }
+      suivi_moi: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_nom_responsable: {
         Args: { p_responsable: string; p_responsable_id: string }
         Returns: string
@@ -1441,14 +1478,14 @@ export type Database = {
         Args: { p_morceau: string; p_prix: number }
         Returns: Json
       }
-      suivi_referentiel: { Args: never; Returns: Json }
+      suivi_referentiel: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_registre: { Args: { p_site?: string }; Returns: Json }
       suivi_responsable_de: { Args: { p_chantier: string }; Returns: boolean }
       suivi_resultats: { Args: { p_activite: string }; Returns: Json }
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
       suivi_saisit_elevage: { Args: { p_site: string }; Returns: boolean }
       suivi_site: { Args: { p_site: string }; Returns: Json }
-      suivi_sort_viande: { Args: never; Returns: boolean }
+      suivi_sort_viande: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_stock_aliment: { Args: { p_site?: string }; Returns: Json }
       suivi_stock_aliment_lignes: {
         Args: { p_site: string }
@@ -1470,9 +1507,9 @@ export type Database = {
           valeur: number
         }[]
       }
-      suivi_stock_viande: { Args: never; Returns: Json }
+      suivi_stock_viande: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_stock_viande_lignes: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           alerte: string
           categorie: string
@@ -1493,7 +1530,7 @@ export type Database = {
           ventes_30j: number
         }[]
       }
-      suivi_stocks: { Args: never; Returns: Json }
+      suivi_stocks: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_verifier_chantier: {
         Args: {
           p_activite: string
@@ -1516,12 +1553,12 @@ export type Database = {
       }
       suivi_voit_bovin: { Args: { p_bovin: string }; Returns: boolean }
       suivi_voit_chantier: { Args: { p_chantier: string }; Returns: boolean }
-      suivi_voit_elevage: { Args: never; Returns: boolean }
+      suivi_voit_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
       suivi_voit_profil: { Args: { p_profil: string }; Returns: boolean }
       suivi_voit_site: { Args: { p_site: string }; Returns: boolean }
-      suivi_voit_stocks: { Args: never; Returns: boolean }
-      suivi_voit_tout: { Args: never; Returns: boolean }
+      suivi_voit_stocks: { Args: Record<PropertyKey, never>; Returns: boolean }
+      suivi_voit_tout: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       suivi_blocage_statut: "ouvert" | "decide" | "leve"
