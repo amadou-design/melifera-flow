@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
+import { DirectionTabs } from "@/components/suivi/DirectionTabs";
 import { METEO_CHIP, METEO_TEXT, MeteoScene } from "@/components/suivi/Meteo";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi, type ActiviteResponsables } from "@/lib/suivi/api";
@@ -79,6 +80,7 @@ function VuePresident() {
 
   return (
     <SuiviShell>
+      <DirectionTabs />
       <h1 className="text-[26px] font-extrabold md:text-[30px]">Vue d'ensemble de Melifera</h1>
       <p className="mt-1 text-muted-foreground">Mise à jour en direct · {fmtDay(isoDay(now))}</p>
       {error || errAct ? (

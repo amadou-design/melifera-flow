@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { to: "/suivi/direction", label: "Chantiers et décisions" },
   { to: "/suivi/meteo-chefs", label: "Météo des chefs" },
+  { to: "/suivi/president", label: "Par activité" },
 ] as const;
 
 export function DirectionTabs() {

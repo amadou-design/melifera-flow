@@ -30,6 +30,8 @@ export interface Moi {
   elevage?: { saisie: boolean; gestion: boolean; lecture: boolean };
   /** Droits sur les stocks (absent si la migration stocks n'est pas appliquée). */
   stocks?: { lecture: boolean; viande_gestion: boolean; viande_sortie: boolean };
+  /** Droits sur les objectifs de production (absent si la migration n'est pas appliquée). */
+  production?: { lecture: boolean; objectifs: boolean; saisie: boolean };
 }
 
 export interface BovinSite {
