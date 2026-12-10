@@ -1077,25 +1077,95 @@ export type Database = {
           },
         ]
       }
+      suivi_site_cultures: {
+        Row: {
+          a_confirmer: boolean
+          id: string
+          libelle: string
+          note: string
+          ordre: number
+          produit_id: string | null
+          site_id: string
+          superficie_ha: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          a_confirmer?: boolean
+          id?: string
+          libelle: string
+          note?: string
+          ordre?: number
+          produit_id?: string | null
+          site_id: string
+          superficie_ha?: number | null
+        }
+        Update: {
+          a_confirmer?: boolean
+          id?: string
+          libelle?: string
+          note?: string
+          ordre?: number
+          produit_id?: string | null
+          site_id?: string
+          superficie_ha?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_site_cultures_produit_id_fkey"
+            columns: ["produit_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_produits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "suivi_site_cultures_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suivi_sites: {
         Row: {
           activite: string
           code: string
+          foncier: string
           id: string
           nom: string
+          note_site: string
+          ordre: number
+          superficie_a_confirmer: boolean
+          superficie_disponible_ha: number | null
+          superficie_exploitee_ha: number | null
+          superficie_ha: number | null
         }
         ComputedFields: never
         Insert: {
           activite?: string
           code: string
+          foncier?: string
           id?: string
           nom: string
+          note_site?: string
+          ordre?: number
+          superficie_a_confirmer?: boolean
+          superficie_disponible_ha?: number | null
+          superficie_exploitee_ha?: number | null
+          superficie_ha?: number | null
         }
         Update: {
           activite?: string
           code?: string
+          foncier?: string
           id?: string
           nom?: string
+          note_site?: string
+          ordre?: number
+          superficie_a_confirmer?: boolean
+          superficie_disponible_ha?: number | null
+          superficie_exploitee_ha?: number | null
+          superficie_ha?: number | null
         }
         Relationships: []
       }
@@ -1485,6 +1555,18 @@ export type Database = {
         }
         Returns: string
       }
+      suivi_enregistrer_culture: {
+        Args: {
+          p_a_confirmer?: boolean
+          p_id: string
+          p_libelle: string
+          p_note?: string
+          p_produit: string
+          p_site: string
+          p_superficie: number
+        }
+        Returns: Json
+      }
       suivi_enregistrer_enclos: {
         Args: {
           p_code: string
@@ -1578,6 +1660,17 @@ export type Database = {
         }
         Returns: Json
       }
+      suivi_fixer_plan_site: {
+        Args: {
+          p_annee: number
+          p_annuel: number
+          p_mois: number[]
+          p_note?: string
+          p_produit: string
+          p_site: string
+        }
+        Returns: Json
+      }
       suivi_gere_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_gere_viande: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_indicateurs_bovin: { Args: { p_bovin: string }; Returns: Json }
@@ -1608,6 +1701,18 @@ export type Database = {
           p_nom: string
           p_objectif: string
           p_sites?: string[]
+        }
+        Returns: Json
+      }
+      suivi_modifier_site: {
+        Args: {
+          p_a_confirmer: boolean
+          p_disponible: number
+          p_exploitee: number
+          p_foncier: string
+          p_note?: string
+          p_site: string
+          p_superficie: number
         }
         Returns: Json
       }
@@ -1665,17 +1770,9 @@ export type Database = {
       }
       suivi_referentiel: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_registre: { Args: { p_site?: string }; Returns: Json }
-      suivi_repartir_objectif: {
-        Args: {
-          p_annee: number
-          p_produit: string
-          p_site?: string
-          p_trimestre?: number
-        }
-        Returns: Json
-      }
       suivi_responsable_de: { Args: { p_chantier: string }; Returns: boolean }
       suivi_resultats: { Args: { p_activite: string }; Returns: Json }
+      suivi_retirer_culture: { Args: { p_id: string }; Returns: Json }
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
       suivi_saisir_production: {
         Args: {

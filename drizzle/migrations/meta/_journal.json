@@ -148,6 +148,20 @@
       "when": 1796207883291,
       "tag": "0020_suivi_production_ecritures_reservees",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796901145729,
+      "tag": "0021_suivi_objectifs_retirer_ancienne_regle",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796901225899,
+      "tag": "0022_suivi_sites_superficies_objectifs_mensuels",
+      "breakpoints": true
     }
   ]
 }
