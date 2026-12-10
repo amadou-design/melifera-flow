@@ -1,21 +1,25 @@
-/** Objectifs de production : attendu à date, météo du trimestre, résumé annuel. */
+/** Objectifs de production par site et par mois : plan, attendu à date, météo, parts site/surface. */
 import { describe, expect, test } from "bun:test";
 
 import {
-  attenduTrimestre,
+  meteoPeriode,
   meteoTrimestre,
   partEcoulee,
+  partsSites,
+  planSite,
   resumeAnnuel,
+  surfacesSites,
   texteEcart,
   type Objectif,
   type Realise,
+  type SiteProd,
   type VueProduction,
 } from "@/lib/suivi/production";
 
 let seq = 0;
 const obj = (o: Partial<Objectif> & Pick<Objectif, "produit_id" | "quantite">): Objectif => ({
   id: `o${++seq}`,
-  trimestre: null,
+  trimestre: o.mois ? Math.floor((o.mois - 1) / 3) + 1 : null,
   mois: null,
   site_id: null,
   note: "",
@@ -23,14 +27,78 @@ const obj = (o: Partial<Objectif> & Pick<Objectif, "produit_id" | "quantite">): 
   maj_par: null,
   ...o,
 });
-const real = (produit_id: string, site_id: string, mois: number, quantite: number): Realise => ({
+/** Quantité à produire d'un site sur l'année. */
+const an = (produit_id: string, site_id: string, quantite: number) =>
+  obj({ produit_id, site_id, quantite });
+const mois = (produit_id: string, site_id: string, m: number, quantite: number) =>
+  obj({ produit_id, site_id, mois: m, quantite });
+const real = (produit_id: string, site_id: string, m: number, quantite: number): Realise => ({
   produit_id,
   site_id,
-  mois,
+  mois: m,
   quantite,
   saisies: 1,
-  derniere: `2026-${String(mois).padStart(2, "0")}-10`,
+  derniere: `2026-${String(m).padStart(2, "0")}-10`,
 });
+
+const SITES: SiteProd[] = [
+  {
+    id: "A",
+    code: "A",
+    nom: "Champ A",
+    activite: "agriculture",
+    superficie_ha: 30,
+    superficie_exploitee_ha: 27,
+    foncier: "location",
+    cultures: [
+      {
+        id: "ca",
+        libelle: "Sorgho",
+        produit_id: "mais",
+        superficie_ha: 27,
+        a_confirmer: false,
+        note: "",
+      },
+    ],
+  },
+  {
+    id: "B",
+    code: "B",
+    nom: "Champ B",
+    activite: "agriculture",
+    superficie_ha: 10,
+    superficie_exploitee_ha: 9,
+    foncier: "propriete",
+    cultures: [
+      {
+        id: "cb",
+        libelle: "Sorgho",
+        produit_id: "mais",
+        superficie_ha: 9,
+        a_confirmer: true,
+        note: "",
+      },
+    ],
+  },
+  {
+    id: "C",
+    code: "C",
+    nom: "Champ C",
+    activite: "agriculture",
+    superficie_ha: null,
+    superficie_exploitee_ha: null,
+    cultures: [
+      {
+        id: "cc",
+        libelle: "Sorgho",
+        produit_id: "mais",
+        superficie_ha: null,
+        a_confirmer: false,
+        note: "",
+      },
+    ],
+  },
+];
 
 function vue(objectifs: Objectif[], realise: Realise[], aujourdhui = "2026-11-15"): VueProduction {
   return {
@@ -41,10 +109,7 @@ function vue(objectifs: Objectif[], realise: Realise[], aujourdhui = "2026-11-15
       { id: "mais", nom: "Maïs", unite: "t", source: "saisie" },
       { id: "boeufs", nom: "Bœufs (embouche)", unite: "têtes", source: "registre" },
     ],
-    sites: [
-      { id: "A", code: "A", nom: "Champ A", activite: "agriculture" },
-      { id: "B", code: "B", nom: "Champ B", activite: "agriculture" },
-    ],
+    sites: SITES,
     objectifs,
     realise,
   };
@@ -59,121 +124,118 @@ describe("partEcoulee", () => {
   });
 });
 
-describe("attendu à date", () => {
-  test("sans objectifs mensuels : trimestre à parts égales sur 3 mois", () => {
-    const v = vue(
-      [
-        obj({ produit_id: "mais", quantite: 1200 }),
-        obj({ produit_id: "mais", trimestre: 4, quantite: 300 }),
-      ],
-      [],
-    );
-    // octobre complet (100) + moitié de novembre (50)
-    expect(attenduTrimestre(v, "mais", 4, null, 300)).toBeCloseTo(150, 5);
+describe("plan d'un site", () => {
+  test("sans mois fixés : 12 parts égales", () => {
+    const p = planSite(vue([an("mais", "A", 1200)], []), "mais", "A")!;
+    expect(p.mois.every((m) => !m.fixe && m.quantite === 100)).toBe(true);
+    expect(p.reste).toBe(1200);
   });
-  test("avec objectifs mensuels : un mois manquant reçoit le reste", () => {
-    const v = vue(
-      [
-        obj({ produit_id: "mais", quantite: 1200 }),
-        obj({ produit_id: "mais", trimestre: 4, quantite: 300 }),
-        obj({ produit_id: "mais", trimestre: 4, mois: 10, quantite: 60 }),
-        obj({ produit_id: "mais", trimestre: 4, mois: 11, quantite: 200 }),
-      ],
-      [],
-    );
-    expect(attenduTrimestre(v, "mais", 4, null, 300)).toBeCloseTo(60 + 100, 5);
+  test("mois fixés : les autres se partagent le reste", () => {
+    const p = planSite(
+      vue([an("mais", "A", 1200), mois("mais", "A", 7, 400), mois("mais", "A", 8, 300)], []),
+      "mais",
+      "A",
+    )!;
+    expect(p.mois[6]).toEqual({ mois: 7, quantite: 400, fixe: true });
+    expect(p.mois[0]!.quantite).toBeCloseTo(50, 5); // (1200 − 700) / 10
+    expect(p.reste).toBe(500);
+  });
+  test("pas d'objectif annuel : pas de plan", () => {
+    expect(planSite(vue([], []), "mais", "A")).toBeNull();
   });
 });
 
-describe("météo du trimestre", () => {
+describe("météo par site", () => {
+  // A : 1200 t sur l'année (100/mois). B : 360 t, tout en novembre.
   const base = [
-    obj({ produit_id: "mais", quantite: 1200 }),
-    obj({ produit_id: "mais", trimestre: 4, site_id: "A", quantite: 180 }),
-    obj({ produit_id: "mais", trimestre: 4, site_id: "B", quantite: 120 }),
-    obj({ produit_id: "boeufs", quantite: 100 }),
-    obj({ produit_id: "boeufs", trimestre: 4, quantite: 30 }),
+    an("mais", "A", 1200),
+    an("mais", "B", 360),
+    ...Array.from({ length: 12 }, (_, i) => mois("mais", "B", i + 1, i === 10 ? 360 : 0)),
+    an("boeufs", "C", 120),
   ];
-  test("par site : score par site et score du produit", () => {
-    // Attendu à date : A = 90, B = 60. Réalisé : A = 90 (100 %), B = 30 (50 %).
+  test("trimestre : score par site et score du produit", () => {
+    // T4 au 15/11 : A attendu 100 + 50 = 150 ; B attendu 180.
     const m = meteoTrimestre(
       vue(base, [
-        real("mais", "A", 10, 90),
-        real("mais", "B", 11, 30),
-        real("boeufs", "A", 10, 15),
+        real("mais", "A", 10, 150),
+        real("mais", "B", 11, 90),
+        real("boeufs", "C", 10, 10),
       ]),
       4,
     );
     const mais = m.produits.find((p) => p.produit.id === "mais")!;
     expect(mais.mode).toBe("sites");
+    expect(mais.objectif).toBeCloseTo(300 + 360, 5);
     expect(mais.lignes.map((l) => [l.site, Math.round(l.score!), l.niveau])).toEqual([
-      ["Champ A", 100, "soleil"],
       ["Champ B", 50, "orage"],
+      ["Champ A", 100, "soleil"],
     ]);
-    expect(mais.score).toBeCloseTo(80, 5); // 120 / 150
-    expect(mais.niveau).toBe("eclaircie");
+    expect(mais.score).toBeCloseTo((240 / 330) * 100, 5);
     const boeufs = m.produits.find((p) => p.produit.id === "boeufs")!;
-    expect(boeufs.score).toBeCloseTo(100, 5); // 15 / 15
-    // Global : moyenne de 80 et 100.
-    expect(m.score).toBeCloseTo(90, 5);
-    expect(m.niveau).toBe("soleil");
+    expect(boeufs.score).toBeCloseTo((10 / 15) * 100, 5); // 10/mois × 1,5 mois
   });
-  test("un produit en avance est plafonné à 100 dans la moyenne", () => {
-    const m = meteoTrimestre(
-      vue(base, [real("mais", "A", 10, 30), real("boeufs", "A", 10, 60)]),
-      4,
-    );
-    const boeufs = m.produits.find((p) => p.produit.id === "boeufs")!;
-    expect(boeufs.score).toBeCloseTo(400, 5);
-    // maïs : 30 / 150 = 20 % ; moyenne (20 + 100) / 2 = 60 → orage.
-    expect(m.score).toBeCloseTo(60, 5);
-    expect(m.niveau).toBe("orage");
+  test("année à date : tous les mois écoulés", () => {
+    const m = meteoPeriode(vue(base, [real("mais", "A", 3, 1050)]), 0);
+    const a = m.produits[0]!.lignes.find((l) => l.site === "Champ A")!;
+    expect(a.attendu).toBeCloseTo(1050, 5); // 10,5 mois × 100
+    expect(a.score).toBeCloseTo(100, 5);
   });
-  test("aucune saisie : à renseigner (produit saisi), 0 compte pour le registre", () => {
-    const m = meteoTrimestre(vue(base, []), 4);
+  test("plafond à 100 dans la moyenne et à renseigner sans saisie", () => {
+    const m = meteoTrimestre(vue(base, [real("boeufs", "C", 10, 60)]), 4);
     expect(m.produits.find((p) => p.produit.id === "mais")!.niveau).toBe("a_renseigner");
-    const b = m.produits.find((p) => p.produit.id === "boeufs")!;
-    expect(b.score).toBe(0);
-    expect(b.niveau).toBe("orage");
+    expect(m.score).toBeCloseTo(100, 5); // seul le registre a un score, plafonné
   });
-  test("trimestre à venir et trimestre sans objectif", () => {
-    const v = vue(base, [], "2026-05-02");
-    expect(meteoTrimestre(v, 4).niveau).toBe("a_venir");
-    const t2 = meteoTrimestre(v, 2);
-    expect(t2.produits.every((p) => p.niveau === "sans_objectif")).toBe(true);
-    expect(t2.niveau).toBe("sans_objectif");
-  });
-  test("réalisé sur un site sans objectif : compté à part", () => {
-    const v = vue(
-      [
-        obj({ produit_id: "mais", quantite: 1200 }),
-        obj({ produit_id: "mais", trimestre: 4, site_id: "A", quantite: 300 }),
-      ],
-      [real("mais", "A", 10, 50), real("mais", "B", 10, 20)],
-    );
-    const mais = meteoTrimestre(v, 4).produits.find((p) => p.produit.id === "mais")!;
+  test("période à venir, sans objectif, réalisé hors objectif", () => {
+    expect(meteoTrimestre(vue(base, [], "2026-05-02"), 4).niveau).toBe("a_venir");
+    expect(meteoTrimestre(vue([], [], "2026-05-02"), 2).niveau).toBe("sans_objectif");
+    const v = vue([an("mais", "A", 1200)], [real("mais", "A", 10, 50), real("mais", "C", 10, 20)]);
+    const mais = meteoTrimestre(v, 4).produits[0]!;
     expect(mais.horsObjectif).toBe(20);
     expect(mais.realise).toBe(70);
   });
 });
 
 describe("résumé annuel", () => {
-  test("reste à répartir et dépassement", () => {
+  test("cible entreprise comparée à la somme des sites", () => {
     const v = vue(
-      [
-        obj({ produit_id: "mais", quantite: 1200 }),
-        obj({ produit_id: "mais", trimestre: 1, quantite: 300 }),
-        obj({ produit_id: "mais", trimestre: 2, site_id: "A", quantite: 200 }),
-        obj({ produit_id: "mais", trimestre: 2, site_id: "B", quantite: 150 }),
-      ],
+      [obj({ produit_id: "mais", quantite: 2000 }), an("mais", "A", 1200), an("mais", "B", 360)],
       [real("mais", "A", 2, 40)],
     );
     const r = resumeAnnuel(v, v.produits[0]!);
-    expect(r.reparti).toBe(650);
-    expect(r.reste).toBe(550);
-    expect(r.trimestres[1]).toMatchObject({ mode: "sites", total: 350 });
+    expect(r.objectif).toBe(2000);
+    expect(r.reparti).toBe(1560);
+    expect(r.sites).toBe(2);
+    expect(r.reste).toBe(440);
+    expect(r.trimestres[0]!.total).toBeCloseTo(390, 5);
     expect(r.realise).toBe(40);
-    expect(texteEcart(550, "t")!.texte).toBe("Reste à répartir : 550 t");
+    expect(texteEcart(440, "t")!.texte).toBe("Reste à répartir : 440 t");
     expect(texteEcart(-10, "t")!.ok).toBe(false);
     expect(texteEcart(0, "t")!.ok).toBe(true);
+  });
+});
+
+describe("part de chaque site : production et surface", () => {
+  test("parts, rendement et surfaces inconnues", () => {
+    const v = vue([an("mais", "A", 1350)], [real("mais", "A", 9, 270), real("mais", "B", 9, 135)]);
+    const p = partsSites(v, "mais");
+    expect(p.totalRealise).toBe(405);
+    expect(p.totalSurface).toBe(36);
+    const [a, b, c] = p.lignes;
+    expect(a!.site.id).toBe("A");
+    expect(a!.partProduction).toBeCloseTo(66.67, 1);
+    expect(a!.partSurface).toBeCloseTo(75, 5);
+    expect(a!.rendement).toBeCloseTo(10, 5);
+    expect(a!.rendementObjectif).toBeCloseTo(50, 5);
+    expect(b!.rendement).toBeCloseTo(15, 5);
+    expect(b!.aConfirmer).toBe(true);
+    expect(c!.partSurface).toBeNull();
+    expect(p.surfacesInconnues).toBe(1);
+  });
+  test("surfaces des sites et part en location", () => {
+    const s = surfacesSites(vue([], []));
+    expect(s.exploitee).toBe(36);
+    expect(s.totale).toBe(40);
+    expect(s.location).toBe(27);
+    expect(s.sites[0]!.part).toBeCloseTo(75, 5);
   });
 });
