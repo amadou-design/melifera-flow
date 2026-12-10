@@ -228,8 +228,9 @@ d("Chantier : créé et modifié par la DG seulement", () => {
     expect(noms).toEqual(expect.arrayContaining(["Ibrahima Faye", "Moussa Sarr", "Ousmane Ba"]));
     expect(noms).not.toContain("Direction générale");
     expect(noms).toEqual([...noms].sort((a: string, b: string) => a.localeCompare(b)));
-    // Les 3 sites fictifs et la ferme créée par la migration élevage.
-    expect(r.sites).toHaveLength(4);
+    // Les 3 sites fictifs (rattachés aux sites du fichier de référence), la ferme et les
+    // 5 autres sites du fichier de référence (migration sites de production).
+    expect(r.sites).toHaveLength(9);
     await as(U.moussa, async (q) => {
       await rejects(
         q,

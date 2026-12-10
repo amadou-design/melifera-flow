@@ -1,7 +1,7 @@
 /**
- * Objectifs de production : niveaux reliés (annuel → trimestre → mois),
- * trimestre global ou par site, répartition, retrait en cascade, saisie du
- * réalisé, bœufs comptés depuis le registre, droits par rôle.
+ * Objectifs de production par site et par mois (année + 12 mois), cible
+ * entreprise, superficies et cultures, saisie du réalisé, bœufs comptés
+ * depuis le registre, droits par rôle.
  * Exécuté dans PostgreSQL avec les vraies politiques (voir tests/db/reset.sh).
  */
 import { afterAll, describe, expect, test } from "bun:test";
@@ -81,124 +81,175 @@ const fixer = (
 ) => q`select suivi_fixer_objectif(${produit}, ${AN}, ${t}, ${m}, ${site}, ${quantite}) as r`;
 const vue = async (q: Q) => (await q`select suivi_production_annee(${AN}) as v`)[0]!.v;
 
-d("Production — objectifs reliés", () => {
-  test("annuel → trimestre → mois, dans l'ordre, et retrait en cascade", async () => {
-    const r = await scenario(async (q, c) => {
-      await as(q, P.dg);
-      await rejects(q, (sp) => fixer(sp, "mais", 1, null, null, 100), /objectif annuel/);
-      await fixer(q, "mais", null, null, null, 1200);
-      await rejects(q, (sp) => fixer(sp, "mais", 1, 1, null, 50), /objectif du trimestre/);
-      await rejects(q, (sp) => fixer(sp, "mais", 1, 4, null, 50), /appartenir au trimestre/);
-      await rejects(q, (sp) => fixer(sp, "mais", null, null, c.champ, 50), /pas de site/);
-      await fixer(q, "mais", 1, null, null, 300);
-      await fixer(q, "mais", 1, 2, null, 80);
-      await fixer(q, "mais", 1, 2, null, 90); // mise à jour, pas de doublon
-      const avant = (await vue(q)).objectifs.length;
-      // Retirer le trimestre retire ses mois ; retirer l'annuel retire tout.
-      const [{ r: rt }] = await fixer(q, "mais", 1, null, null, null);
-      await fixer(q, "mais", 1, null, null, 300);
-      await fixer(q, "mais", 2, null, null, 300);
-      const [{ r: ra }] = await fixer(q, "mais", null, null, null, null);
-      return { avant, rt, ra, apres: (await vue(q)).objectifs.length };
-    });
-    expect(r.avant).toBe(3);
-    expect(r.rt.retires).toBe(2);
-    expect(r.ra.retires).toBe(3);
-    expect(r.apres).toBe(0);
-  });
+const plan = (
+  q: Q,
+  produit: string,
+  site: string,
+  annuel: number | null,
+  mois: (number | null)[] = Array(12).fill(null),
+) =>
+  q`select suivi_fixer_plan_site(${produit}, ${AN}, ${site}, ${annuel}, ${`{${mois.map((m) => (m === null ? "NULL" : String(m))).join(",")}}`}::numeric[]) as r`;
 
-  test("trimestre global ou par site, jamais les deux ; mois par site", async () => {
+d("Production — objectifs par site et par mois", () => {
+  test("ligne d'un site : année + 12 mois, mise à jour, retrait", async () => {
     const r = await scenario(async (q, c) => {
-      await as(q, P.dg);
-      await fixer(q, "ensilage", null, null, null, 5000);
-      await fixer(q, "ensilage", 2, null, c.ferme, 700);
-      await fixer(q, "ensilage", 2, null, c.champ, 500);
-      await rejects(q, (sp) => fixer(sp, "ensilage", 2, null, null, 1200), /déjà réparti par site/);
-      await fixer(q, "ensilage", 3, null, null, 1200);
-      await rejects(q, (sp) => fixer(sp, "ensilage", 3, null, c.champ, 100), /retirez-le/);
-      await rejects(q, (sp) => fixer(sp, "ensilage", 2, 4, null, 100), /objectif du trimestre/);
-      await fixer(q, "ensilage", 2, 4, c.champ, 200);
-      return (await vue(q)).objectifs as {
-        site_id: string | null;
+      await as(q, P.maodo);
+      const mois = Array(12).fill(null) as (number | null)[];
+      mois[6] = 400;
+      mois[7] = 300;
+      await plan(q, "sorgho", c.champ, 1200, mois);
+      const v1 = (await vue(q)).objectifs as {
+        site_id: string;
         mois: number | null;
         trimestre: number | null;
-      }[];
-    });
-    expect(r.filter((o) => o.trimestre === 2 && o.mois === null).length).toBe(2);
-    expect(r.find((o) => o.mois === 4)?.site_id).toBeTruthy();
-  });
-
-  test("répartition à parts égales (reste sur le dernier ; têtes entières)", async () => {
-    const r = await scenario(async (q, c) => {
-      await as(q, P.dg);
-      await fixer(q, "boeufs", null, null, null, 250);
-      await q`select suivi_repartir_objectif('boeufs', ${AN}, null, null)`;
-      await rejects(
-        q,
-        (sp) => sp`select suivi_repartir_objectif('boeufs', ${AN}, null, null)`,
-        /déjà/,
-      );
-      await fixer(q, "lait", null, null, null, 10000);
-      await fixer(q, "lait", 3, null, c.ferme, 1000);
-      await q`select suivi_repartir_objectif('lait', ${AN}, 3, ${c.ferme})`;
-      const v = await vue(q);
-      return v.objectifs as {
-        produit_id: string;
-        trimestre: number | null;
-        mois: number | null;
         quantite: string;
       }[];
-    });
-    const q = r
-      .filter((o) => o.produit_id === "boeufs" && o.trimestre !== null)
-      .map((o) => Number(o.quantite));
-    expect(q).toEqual([62, 62, 62, 64]);
-    const m = r
-      .filter((o) => o.produit_id === "lait" && o.mois !== null)
-      .map((o) => Number(o.quantite));
-    expect(m).toEqual([333.3, 333.3, 333.4]);
-  });
-
-  test("droits : DG annuel ; Maodo trimestres et mois ; autres refusés", async () => {
-    const r = await scenario(async (q) => {
-      await as(q, P.maodo);
-      await rejects(q, (sp) => fixer(sp, "mais", null, null, null, 1000), /Direction générale/);
-      await as(q, P.dg);
-      await fixer(q, "mais", null, null, null, 1000);
-      await as(q, P.maodo);
-      await fixer(q, "mais", 1, null, null, 250);
-      await fixer(q, "mais", 1, 1, null, 80);
-      const maodo = (await vue(q)).droits;
-      await as(q, P.president);
-      const pres = await vue(q);
-      await rejects(q, (sp) => fixer(sp, "mais", 2, null, null, 250), /fixent les objectifs/);
-      await as(q, P.autreDir);
-      await rejects(q, (sp) => sp`select suivi_production_annee(${AN})`, /réservé/);
-      await rejects(q, (sp) => fixer(sp, "mais", 2, null, null, 250), /fixent les objectifs/);
-      const lignes = await q`select count(*)::int as n from suivi_objectifs`;
-      await as(q, P.ouvrier);
-      await rejects(q, (sp) => fixer(sp, "mais", 2, null, null, 250), /fixent les objectifs/);
+      // Remplacement complet : plus de doublon, les anciens mois disparaissent.
+      await plan(q, "sorgho", c.champ, 900);
+      const v2 = (await vue(q)).objectifs.length;
+      // Année vide : somme des mois.
+      await plan(q, "mais", c.champ, null, [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]);
+      const mais = (await vue(q)).objectifs.find(
+        (o: { produit_id: string; mois: number | null }) =>
+          o.produit_id === "mais" && o.mois === null,
+      );
       await rejects(
         q,
-        (sp) => sp`select suivi_ajouter_site('Nouveau champ')`,
-        /Direction générale/,
+        (sp) => plan(sp, "sorgho", c.champ, 100, [60, 60, ...Array(10).fill(null)]),
+        /dépassent/,
       );
-      return {
-        maodo,
-        presObjectifs: pres.objectifs.length,
-        presDroits: pres.droits,
-        lignesAutre: lignes[0]!.n,
-      };
+      await rejects(
+        q,
+        (sp) => plan(sp, "sorgho", c.champ, 100, Array(12).fill(5)),
+        /doivent faire/,
+      );
+      await rejects(q, (sp) => plan(sp, "sorgho", c.champ, 100, [1, 2]), /12 mois/);
+      const ret = (await plan(q, "sorgho", c.champ, null))[0]!.r;
+      const reste = (await vue(q)).objectifs.filter(
+        (o: { produit_id: string }) => o.produit_id === "sorgho",
+      ).length;
+      return { v1, v2, mais, ret, reste };
     });
-    expect(r.maodo).toMatchObject({
+    expect(r.v1.length).toBe(3);
+    expect(r.v1.find((o) => o.mois === 7)).toMatchObject({ trimestre: 3 });
+    expect(r.v1.find((o) => o.mois === null)!.quantite).toBe(1200);
+    expect(r.v2).toBe(1);
+    expect(Number(r.mais.quantite)).toBe(120);
+    expect(r.ret.retire).toBe(true);
+    expect(r.reste).toBe(0);
+  });
+
+  test("objectif unitaire : annuel du site, mois, cible entreprise ; retrait en cascade", async () => {
+    const r = await scenario(async (q, c) => {
+      await as(q, P.dg);
+      await fixer(q, "mais", null, null, null, 5000); // cible entreprise
+      await fixer(q, "mais", null, null, c.champ, 1200); // année du site
+      await fixer(q, "mais", null, 4, c.champ, 90);
+      await fixer(q, "mais", null, 4, c.champ, 95); // mise à jour
+      await rejects(q, (sp) => fixer(sp, "mais", null, 4, null, 50), /pour un site/);
+      await rejects(q, (sp) => fixer(sp, "mais", null, 13, c.champ, 50), /Mois invalide/);
+      const avant = (await vue(q)).objectifs.length;
+      const [{ r: rs }] = await fixer(q, "mais", null, null, c.champ, null);
+      const apres = (await vue(q)).objectifs as { site_id: string | null }[];
+      return { avant, rs, apres };
+    });
+    expect(r.avant).toBe(3);
+    expect(r.rs.retires).toBe(2);
+    expect(r.apres.length).toBe(1);
+    expect(r.apres[0]!.site_id).toBeNull();
+  });
+
+  test("droits : DG cible ; Maodo sites, superficies, cultures ; autres refusés", async () => {
+    const r = await scenario(async (q, c) => {
+      await as(q, P.maodo);
+      await rejects(q, (sp) => fixer(sp, "mais", null, null, null, 1000), /Direction générale/);
+      await plan(q, "mais", c.champ, 250);
+      await q`select suivi_modifier_site(${c.champ}, 30, 27, null, 'location', true, 'test')`;
+      const cu = (
+        await q`select suivi_enregistrer_culture(null, ${c.champ}, 'Maïs', 'mais', 27, false, '') as r`
+      )[0]!.r;
+      await rejects(
+        q,
+        (sp) =>
+          sp`select suivi_enregistrer_culture(null, ${c.champ}, 'maïs', 'mais', 2, false, '')`,
+        /existe déjà/,
+      );
+      await rejects(
+        q,
+        (sp) => sp`select suivi_modifier_site(${c.champ}, 10, 27, null, 'location', false, '')`,
+        /dépasse/,
+      );
+      await q`select suivi_ajouter_site('Nouveau champ')`;
+      const maodo = await vue(q);
+      await as(q, P.president);
+      const pres = await vue(q);
+      await rejects(q, (sp) => plan(sp, "mais", c.champ, 10), /fixent les objectifs/);
+      await rejects(
+        q,
+        (sp) => sp`select suivi_modifier_site(${c.champ}, 1, 1, null, '', false, '')`,
+        /modifient un site/,
+      );
+      await rejects(
+        q,
+        (sp) => sp`select suivi_retirer_culture(${cu.id})`,
+        /modifient les cultures/,
+      );
+      await as(q, P.autreDir);
+      await rejects(q, (sp) => sp`select suivi_production_annee(${AN})`, /réservé/);
+      await rejects(q, (sp) => plan(sp, "mais", c.champ, 10), /fixent les objectifs/);
+      const lignes =
+        await q`select (select count(*) from suivi_objectifs)::int as o, (select count(*) from suivi_site_cultures)::int as c`;
+      await as(q, P.ouvrier);
+      await rejects(q, (sp) => sp`select suivi_ajouter_site('Autre champ')`, /ajoutent un site/);
+      return { maodo, pres, lignes: lignes[0]! };
+    });
+    expect(r.maodo.droits).toMatchObject({
       objectifs_annuels: false,
       objectifs: true,
       saisie: true,
-      sites: false,
+      sites: true,
     });
-    expect(r.presObjectifs).toBe(3);
-    expect(r.presDroits).toMatchObject({ objectifs: false, saisie: false });
-    expect(r.lignesAutre).toBe(0); // la politique de lecture cache les objectifs
+    const champ = r.maodo.sites.find((s: { code: string }) => s.code === "CHAMPTEST");
+    expect(champ).toMatchObject({
+      superficie_ha: 30,
+      superficie_exploitee_ha: 27,
+      foncier: "location",
+      a_confirmer: true,
+    });
+    expect(champ.cultures).toEqual([
+      expect.objectContaining({ libelle: "Maïs", produit_id: "mais", superficie_ha: 27 }),
+    ]);
+    expect(r.pres.objectifs.length).toBe(1);
+    expect(r.pres.droits).toMatchObject({ objectifs: false, saisie: false, sites: false });
+    expect(r.lignes).toEqual({ o: 0, c: 0 }); // la politique de lecture cache objectifs et cultures
+  });
+
+  test("référence du fichier Excel : 8 sites, superficies et cultures", async () => {
+    const r = await scenario(async (q) => {
+      await as(q, P.president);
+      return (await vue(q)).sites as {
+        nom: string;
+        superficie_exploitee_ha: number | null;
+        foncier: string;
+        cultures: { libelle: string; produit_id: string | null }[];
+      }[];
+    });
+    const par = Object.fromEntries(r.map((s) => [s.nom.toUpperCase().replace(/\s/g, ""), s]));
+    for (const code of [
+      "DIACKSAO1",
+      "DIACKSAO2",
+      "KAYAR",
+      "DJOLOFIRA",
+      "NGAZOBIL",
+      "PODOR",
+      "KOUNGUEUL",
+      "SANDIARA",
+    ])
+      expect(par[code]).toBeTruthy();
+    expect(par.NGAZOBIL).toMatchObject({ superficie_exploitee_ha: 37, foncier: "location" });
+    expect(par.PODOR!.cultures.map((c) => c.produit_id)).toEqual(["mais"]);
+    expect(par.SANDIARA!.cultures.map((c) => c.produit_id)).toEqual([null, "lait"]);
+    expect(par.KOUNGUEUL!.superficie_exploitee_ha).toBe(0);
   });
 });
 
@@ -249,7 +300,15 @@ d("Production — réalisé", () => {
     expect(r.a).toBe("enregistree");
     expect(r.b).toBe("deja_recue");
     expect(r.ecran.sites.length).toBe(1);
-    expect(r.ecran.produits.map((p: { id: string }) => p.id)).toEqual(["mais", "ensilage", "lait"]);
+    expect(r.ecran.produits.map((p: { id: string }) => p.id)).toEqual([
+      "mais",
+      "sorgho",
+      "ensilage",
+      "maralfalfa",
+      "citron",
+      "coco",
+      "lait",
+    ]);
     expect(r.ecran.saisies.length).toBe(2);
     const mois = new Date().getMonth() + 1;
     const somme = (

@@ -194,18 +194,59 @@ export const suiviApi = {
       p_quantite: o.quantite,
       p_note: o.note ?? "",
     }),
-  repartirObjectif: (
-    produit: string,
-    annee: number,
-    trimestre: number | null,
-    site: string | null,
-  ) =>
-    call<{ ok: boolean; crees: number }>("suivi_repartir_objectif", {
-      p_produit: produit,
-      p_annee: annee,
-      p_trimestre: trimestre,
-      p_site: site,
+  fixerPlanSite: (o: {
+    produit: string;
+    annee: number;
+    site: string;
+    annuel: number | null;
+    mois: (number | null)[];
+    note?: string;
+  }) =>
+    call<{ ok: boolean; annuel?: number; retire?: boolean }>("suivi_fixer_plan_site", {
+      p_produit: o.produit,
+      p_annee: o.annee,
+      p_site: o.site,
+      p_annuel: o.annuel,
+      p_mois: o.mois,
+      p_note: o.note ?? "",
     }),
+  modifierSite: (o: {
+    site: string;
+    superficie: number | null;
+    exploitee: number | null;
+    disponible: number | null;
+    foncier: "" | "propriete" | "location";
+    aConfirmer: boolean;
+    note: string;
+  }) =>
+    call<{ ok: boolean }>("suivi_modifier_site", {
+      p_site: o.site,
+      p_superficie: o.superficie,
+      p_exploitee: o.exploitee,
+      p_disponible: o.disponible,
+      p_foncier: o.foncier,
+      p_a_confirmer: o.aConfirmer,
+      p_note: o.note,
+    }),
+  enregistrerCulture: (o: {
+    id: string | null;
+    site: string;
+    libelle: string;
+    produit: string | null;
+    superficie: number | null;
+    aConfirmer: boolean;
+    note: string;
+  }) =>
+    call<{ ok: boolean; id: string }>("suivi_enregistrer_culture", {
+      p_id: o.id,
+      p_site: o.site,
+      p_libelle: o.libelle,
+      p_produit: o.produit,
+      p_superficie: o.superficie,
+      p_a_confirmer: o.aConfirmer,
+      p_note: o.note,
+    }),
+  retirerCulture: (id: string) => call<{ ok: boolean }>("suivi_retirer_culture", { p_id: id }),
   ajouterSite: (nom: string, activite: string) =>
     call<{ ok: boolean; id: string; code: string }>("suivi_ajouter_site", {
       p_nom: nom,

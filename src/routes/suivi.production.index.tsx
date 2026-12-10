@@ -9,6 +9,7 @@ import {
   SceneNiveau,
   texteNiveau,
 } from "@/components/suivi/ProductionUi";
+import { PartsSites, SurfacesSites } from "@/components/suivi/SitesProduction";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import { isoDay } from "@/lib/suivi/dates";
@@ -35,7 +36,8 @@ export const Route = createFileRoute("/suivi/production/")({
       { title: "Production — MELIFERA Suivi Projets" },
       {
         name: "description",
-        content: "Objectifs de production (maïs, ensilage, bœufs, lait) et météo du trimestre.",
+        content:
+          "Objectifs de production par site et par mois, météo, parts de production et de surface.",
       },
       { property: "og:title", content: "Production — MELIFERA Suivi Projets" },
       { property: "og:description", content: "Objectifs et météo de la production." },
@@ -48,7 +50,7 @@ export const Route = createFileRoute("/suivi/production/")({
     const t = Number(s["t"]);
     return {
       ...(Number.isInteger(annee) && annee >= 2020 && annee <= 2100 ? { annee } : {}),
-      ...(Number.isInteger(t) && t >= 1 && t <= 4 ? { t } : {}),
+      ...(Number.isInteger(t) && t >= 0 && t <= 4 ? { t } : {}),
     };
   },
   component: () => (
@@ -108,7 +110,7 @@ function Production() {
                 search={{ annee }}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-forest px-4 font-bold text-white hover:bg-forest-dark"
               >
-                <PencilLine className="size-4" /> Fixer les objectifs
+                <PencilLine className="size-4" /> Objectifs par site
               </Link>
             ) : null}
           </div>
@@ -150,11 +152,11 @@ function Production() {
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {meteo.niveau === "a_venir"
-                    ? "Le trimestre n'a pas encore commencé."
+                    ? "La période n'a pas encore commencé."
                     : meteo.score === null
                       ? meteo.produits.every((p) => p.objectif === null)
-                        ? "Aucun objectif fixé pour ce trimestre."
-                        : "Pas encore de production saisie pour ce trimestre."
+                        ? "Aucun objectif fixé sur cette période."
+                        : "Pas encore de production saisie sur cette période."
                       : `Réalisé par rapport à l'attendu à date, moyenne des produits (chacun compté au plus à ${PRODUCTION_CONFIG.plafond} %). Soleil à partir de ${PRODUCTION_CONFIG.seuils.soleil} %, orage sous ${PRODUCTION_CONFIG.seuils.eclaircie} %.`}
                 </p>
               </div>
@@ -162,101 +164,110 @@ function Production() {
           </section>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {meteo.produits.map((p, i) => (
-              <article key={p.produit.id} className="rounded-2xl border border-border bg-card p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-lg font-extrabold">{p.produit.nom}</h2>
-                    <BadgeNiveau niveau={p.niveau} score={p.score} />
+            {meteo.produits
+              .filter((p) => p.objectif !== null || p.realise > 0)
+              .map((p, i) => (
+                <article
+                  key={p.produit.id}
+                  className="rounded-2xl border border-border bg-card p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-lg font-extrabold">{p.produit.nom}</h2>
+                      <BadgeNiveau niveau={p.niveau} score={p.score} />
+                    </div>
+                    <SceneNiveau niveau={p.niveau} size={52} delay={i * 0.15} />
                   </div>
-                  <SceneNiveau niveau={p.niveau} size={52} delay={i * 0.15} />
-                </div>
-                {p.objectif !== null ? (
-                  <>
-                    <BarreObjectif
-                      objectif={p.objectif}
-                      attendu={p.attendu}
-                      realise={p.realise}
-                      niveau={p.niveau}
-                      unite={p.produit.unite}
-                    />
-                    <dl className="mt-3 grid grid-cols-3 gap-1 text-center text-xs">
-                      <div>
-                        <dt className="text-muted-foreground">Réalisé</dt>
-                        <dd className="text-[15px] font-extrabold">
-                          {fmtQte(p.realise, p.produit.unite)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Attendu à date</dt>
-                        <dd className="text-[15px] font-extrabold">
-                          {fmtQte(p.attendu, p.produit.unite)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Objectif T{trimestre}</dt>
-                        <dd className="text-[15px] font-extrabold">
-                          {fmtQte(p.objectif, p.produit.unite)}
-                        </dd>
-                      </div>
-                    </dl>
-                    {p.mode === "sites" ? (
-                      <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
-                        {p.lignes.map((l) => (
-                          <li key={l.site_id ?? "tous"} className="py-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="min-w-0 font-semibold">{l.site}</span>
-                              <BadgeNiveau niveau={l.niveau} score={l.score} />
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              {fmtQte(l.realise, p.produit.unite)} réalisés sur{" "}
-                              {fmtQte(l.objectif, p.produit.unite)}
-                            </p>
-                          </li>
-                        ))}
-                        {p.horsObjectif > 0 ? (
-                          <li className="py-2 text-xs text-muted-foreground">
-                            + {fmtQte(p.horsObjectif, p.produit.unite)} sur des sites sans objectif
-                          </li>
-                        ) : null}
-                      </ul>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    Aucun objectif pour ce trimestre.
-                    {p.realise > 0 ? ` Réalisé : ${fmtQte(p.realise, p.produit.unite)}.` : ""}
-                  </p>
-                )}
-                {p.produit.source === "registre" ? (
-                  <p className="mt-2 text-[11.5px] text-muted-foreground">
-                    Compté depuis le registre élevage (bœufs vendus ou abattus).
-                  </p>
-                ) : null}
-              </article>
-            ))}
+                  {p.objectif !== null ? (
+                    <>
+                      <BarreObjectif
+                        objectif={p.objectif}
+                        attendu={p.attendu}
+                        realise={p.realise}
+                        niveau={p.niveau}
+                        unite={p.produit.unite}
+                      />
+                      <dl className="mt-3 grid grid-cols-3 gap-1 text-center text-xs">
+                        <div>
+                          <dt className="text-muted-foreground">Réalisé</dt>
+                          <dd className="text-[15px] font-extrabold">
+                            {fmtQte(p.realise, p.produit.unite)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">Attendu à date</dt>
+                          <dd className="text-[15px] font-extrabold">
+                            {fmtQte(p.attendu, p.produit.unite)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">
+                            {trimestre === 0 ? "Objectif année" : `Objectif T${trimestre}`}
+                          </dt>
+                          <dd className="text-[15px] font-extrabold">
+                            {fmtQte(p.objectif, p.produit.unite)}
+                          </dd>
+                        </div>
+                      </dl>
+                      {p.mode === "sites" ? (
+                        <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
+                          {p.lignes.map((l) => (
+                            <li key={l.site_id ?? "tous"} className="py-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="min-w-0 font-semibold">{l.site}</span>
+                                <BadgeNiveau niveau={l.niveau} score={l.score} />
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {fmtQte(l.realise, p.produit.unite)} réalisés sur{" "}
+                                {fmtQte(l.objectif, p.produit.unite)}
+                              </p>
+                            </li>
+                          ))}
+                          {p.horsObjectif > 0 ? (
+                            <li className="py-2 text-xs text-muted-foreground">
+                              + {fmtQte(p.horsObjectif, p.produit.unite)} sur des sites sans
+                              objectif
+                            </li>
+                          ) : null}
+                        </ul>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      Aucun objectif sur cette période.
+                      {p.realise > 0 ? ` Réalisé : ${fmtQte(p.realise, p.produit.unite)}.` : ""}
+                    </p>
+                  )}
+                  {p.produit.source === "registre" ? (
+                    <p className="mt-2 text-[11.5px] text-muted-foreground">
+                      Compté depuis le registre élevage (bœufs vendus ou abattus).
+                    </p>
+                  ) : null}
+                </article>
+              ))}
           </div>
 
           {/* Objectifs de l'année */}
           <section className="mt-8">
             <h2 className="text-xl font-extrabold">Objectifs {annee}</h2>
             <p className="text-sm text-muted-foreground">
-              L'objectif annuel est réparti en trimestres, puis chaque trimestre en mois.
+              Somme des objectifs des sites (fixés mois par mois), par trimestre.
             </p>
-            {resumes.every((r) => r.objectif === null) ? (
+            {resumes.every((r) => r.sites === 0 && r.objectif === null) ? (
               <div className="mt-3 rounded-2xl border border-dashed border-border bg-card p-6 text-center">
                 <p className="font-bold">Aucun objectif fixé pour {annee}.</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  La Direction générale commence par l'objectif annuel de chaque produit.
+                  Le responsable production fixe la quantité à produire de chaque site, puis les
+                  mois.
                 </p>
               </div>
             ) : (
               <div className="mt-3 overflow-x-auto rounded-2xl border border-border bg-card">
-                <table className="w-full min-w-[640px] text-sm">
+                <table className="w-full min-w-[680px] text-sm">
                   <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2.5">Produit</th>
-                      <th className="px-3 py-2.5 text-right">Objectif annuel</th>
+                      <th className="px-3 py-2.5 text-right">Objectif des sites</th>
                       {[1, 2, 3, 4].map((t) => (
                         <th
                           key={t}
@@ -269,62 +280,68 @@ function Production() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {resumes.map((r) => {
-                      const ecart = texteEcart(r.reste, r.produit.unite);
-                      return (
-                        <tr key={r.produit.id}>
-                          <td className="px-3 py-3">
-                            <span className="font-bold">{r.produit.nom}</span>
-                            {ecart && !ecart.ok ? (
-                              <span className="block text-xs font-semibold text-wx-warn">
-                                {ecart.texte}
+                    {resumes
+                      .filter((r) => r.sites > 0 || r.objectif !== null || r.realise > 0)
+                      .map((r) => {
+                        const ecart = texteEcart(r.reste, r.produit.unite);
+                        return (
+                          <tr key={r.produit.id}>
+                            <td className="px-3 py-3">
+                              <span className="font-bold">{r.produit.nom}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {r.sites} site{r.sites > 1 ? "s" : ""}
+                                {r.objectif !== null
+                                  ? ` · cible entreprise ${fmtQte(r.objectif, r.produit.unite)}`
+                                  : ""}
                               </span>
-                            ) : null}
-                          </td>
-                          <td className="px-3 py-3 text-right font-extrabold">
-                            {fmtQte(r.objectif, r.produit.unite)}
-                          </td>
-                          {r.trimestres.map((q) => (
-                            <td
-                              key={q.t}
-                              className={cn(
-                                "px-3 py-3 text-right",
-                                q.t === trimestre && "bg-forest-soft/50",
-                              )}
-                            >
-                              <span className="font-semibold">
-                                {fmtQte(q.total, r.produit.unite)}
-                              </span>
-                              {q.mode === "sites" ? (
-                                <span className="block text-[11px] text-muted-foreground">
-                                  par site
-                                </span>
-                              ) : null}
-                              {q.realise > 0 ? (
-                                <span className="block text-[11px] text-muted-foreground">
-                                  fait {fmtQte(q.realise, r.produit.unite)}
+                              {ecart && !ecart.ok ? (
+                                <span className="block text-xs font-semibold text-wx-warn">
+                                  {ecart.texte}
                                 </span>
                               ) : null}
                             </td>
-                          ))}
-                          <td className="px-3 py-3 text-right">
-                            <span className="font-extrabold">
-                              {fmtQte(r.realise, r.produit.unite)}
-                            </span>
-                            {r.objectif ? (
-                              <span className="block text-[11px] text-muted-foreground">
-                                {fmtPct((r.realise / r.objectif) * 100)} de l'année
+                            <td className="px-3 py-3 text-right font-extrabold">
+                              {r.sites ? fmtQte(r.reparti, r.produit.unite) : "—"}
+                            </td>
+                            {r.trimestres.map((q) => (
+                              <td
+                                key={q.t}
+                                className={cn(
+                                  "px-3 py-3 text-right",
+                                  q.t === trimestre && "bg-forest-soft/50",
+                                )}
+                              >
+                                <span className="font-semibold">
+                                  {fmtQte(q.total, r.produit.unite)}
+                                </span>
+                                {q.realise > 0 ? (
+                                  <span className="block text-[11px] text-muted-foreground">
+                                    fait {fmtQte(q.realise, r.produit.unite)}
+                                  </span>
+                                ) : null}
+                              </td>
+                            ))}
+                            <td className="px-3 py-3 text-right">
+                              <span className="font-extrabold">
+                                {fmtQte(r.realise, r.produit.unite)}
                               </span>
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                              {r.reparti ? (
+                                <span className="block text-[11px] text-muted-foreground">
+                                  {fmtPct((r.realise / r.reparti) * 100)} de l'année
+                                </span>
+                              ) : null}
+                            </td>
+                          </tr>
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>
             )}
           </section>
+
+          <PartsSites data={data} />
+          <SurfacesSites data={data} />
         </>
       )}
     </SuiviShell>

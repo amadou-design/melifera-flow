@@ -1,12 +1,13 @@
-// Objectifs de production (embouche et agriculture) et météo du trimestre.
+// Objectifs de production par site et par mois, et météo.
 //
-// Trois niveaux reliés : annuel (toute l'entreprise) → trimestriel (tous
-// sites ou réparti par site) → mensuel (dans le trimestre, même site).
+// Modèle (comme le fichier Excel des sites) : pour chaque site et chaque
+// produit, une « quantité à produire » sur l'année, puis les 12 mois. Un
+// mois non fixé reçoit sa part du reste (année − mois fixés, à parts
+// égales). Les trimestres sont la somme de leurs mois. La cible annuelle
+// de l'entreprise (DG) est facultative et comparée à la somme des sites.
 //
-// Météo d'un trimestre, pour chaque produit :
-//   attendu à date = objectif de chaque mois × part du mois écoulée
-//     (sans objectifs mensuels : objectif du trimestre réparti à parts
-//     égales sur ses 3 mois) ;
+// Météo (d'un trimestre ou de l'année à date), pour chaque produit :
+//   attendu à date = objectif de chaque mois × part du mois écoulée ;
 //   score = réalisé ÷ attendu à date × 100.
 // Soleil à partir de 90 %, éclaircie de 70 % à moins de 90 %, orage sous 70 %.
 // « À renseigner » : produit saisi à la main sans aucune saisie sur le
@@ -56,11 +57,26 @@ export interface Produit {
   unite: string;
   source: "saisie" | "registre";
 }
+export interface Culture {
+  id: string;
+  libelle: string;
+  produit_id: string | null;
+  superficie_ha: number | null;
+  a_confirmer: boolean;
+  note: string;
+}
 export interface SiteProd {
   id: string;
   code: string;
   nom: string;
   activite: string;
+  superficie_ha?: number | null;
+  superficie_exploitee_ha?: number | null;
+  superficie_disponible_ha?: number | null;
+  foncier?: "" | "propriete" | "location";
+  a_confirmer?: boolean;
+  note?: string;
+  cultures?: Culture[];
 }
 export interface Objectif {
   id: string;
@@ -147,6 +163,7 @@ export function moisDuTrimestre(t: number): number[] {
   return [3 * t - 2, 3 * t - 1, 3 * t];
 }
 export function libelleTrimestre(t: number): string {
+  if (t === 0) return "Année à date";
   const m = moisDuTrimestre(t);
   return `T${t} (${MOIS_COURTS[m[0]! - 1]} – ${MOIS_COURTS[m[2]! - 1]})`;
 }
@@ -163,42 +180,96 @@ export function partEcoulee(annee: number, mois: number, aujourdhui: string): nu
 const n = (x: unknown) => Number(x ?? 0);
 
 export function objectifAnnuel(v: VueProduction, produit: string): Objectif | null {
-  return v.objectifs.find((o) => o.produit_id === produit && o.trimestre === null) ?? null;
-}
-
-export type ModeTrimestre = "aucun" | "global" | "sites";
-
-export interface ObjectifsTrimestre {
-  mode: ModeTrimestre;
-  /** Ligne globale (mode global) ou une ligne par site (mode sites). */
-  lignes: Objectif[];
-  total: number | null;
-}
-
-export function objectifsTrimestre(
-  v: VueProduction,
-  produit: string,
-  t: number,
-): ObjectifsTrimestre {
-  const lignes = v.objectifs.filter(
-    (o) => o.produit_id === produit && o.trimestre === t && o.mois === null,
+  return (
+    v.objectifs.find(
+      (o) => o.produit_id === produit && o.trimestre === null && o.site_id === null,
+    ) ?? null
   );
-  if (lignes.length === 0) return { mode: "aucun", lignes, total: null };
-  const mode: ModeTrimestre = lignes.some((o) => o.site_id !== null) ? "sites" : "global";
-  return { mode, lignes, total: lignes.reduce((s, o) => s + n(o.quantite), 0) };
 }
 
-export function objectifsMois(
-  v: VueProduction,
-  produit: string,
-  t: number,
-  site: string | null,
-): Objectif[] {
-  return v.objectifs
-    .filter(
-      (o) => o.produit_id === produit && o.trimestre === t && o.mois !== null && o.site_id === site,
-    )
-    .sort((a, b) => n(a.mois) - n(b.mois));
+export type ModeTrimestre = "aucun" | "sites";
+
+/** Cible annuelle de l'entreprise (DG), facultative. */
+export function cibleEntreprise(v: VueProduction, produit: string): number | null {
+  const o = v.objectifs.find(
+    (x) =>
+      x.produit_id === produit && x.site_id === null && x.mois === null && x.trimestre === null,
+  );
+  return o ? n(o.quantite) : null;
+}
+
+export interface MoisPlan {
+  mois: number;
+  quantite: number;
+  /** true : fixé ; false : part du reste de l'année. */
+  fixe: boolean;
+}
+export interface PlanSite {
+  produit_id: string;
+  site_id: string;
+  annuel: number;
+  mois: MoisPlan[];
+  /** Année − somme des mois fixés (ce qui est réparti sur les mois non fixés). */
+  reste: number;
+  note: string;
+  maj_par: string | null;
+  maj_le: string;
+}
+
+/** Plan d'un site pour un produit (null si aucune quantité à produire). */
+export function planSite(v: VueProduction, produit: string, site: string): PlanSite | null {
+  const lignes = v.objectifs.filter((o) => o.produit_id === produit && o.site_id === site);
+  const a = lignes.find((o) => o.mois === null);
+  if (!a) return null;
+  const fixes = new Map(
+    lignes.filter((o) => o.mois !== null).map((o) => [n(o.mois), n(o.quantite)]),
+  );
+  const somme = [...fixes.values()].reduce((s, q) => s + q, 0);
+  const annuel = n(a.quantite);
+  const reste = annuel - somme;
+  const libres = 12 - fixes.size;
+  const part = libres > 0 ? Math.max(0, reste) / libres : 0;
+  return {
+    produit_id: produit,
+    site_id: site,
+    annuel,
+    reste,
+    note: a.note,
+    maj_par: a.maj_par,
+    maj_le: a.maj_le,
+    mois: Array.from({ length: 12 }, (_, i) => {
+      const m = i + 1;
+      const f = fixes.get(m);
+      return { mois: m, quantite: f ?? part, fixe: f !== undefined };
+    }),
+  };
+}
+
+/** Tous les plans de site d'un produit. */
+export function plansProduit(v: VueProduction, produit: string): PlanSite[] {
+  const sites = [
+    ...new Set(
+      v.objectifs
+        .filter((o) => o.produit_id === produit && o.site_id !== null && o.mois === null)
+        .map((o) => o.site_id as string),
+    ),
+  ];
+  return sites.flatMap((s) => {
+    const p = planSite(v, produit, s);
+    return p ? [p] : [];
+  });
+}
+
+/** Objectif et attendu à date d'un plan sur des mois donnés. */
+export function objectifSur(v: VueProduction, plan: PlanSite, mois: number[]) {
+  let objectif = 0;
+  let attendu = 0;
+  for (const m of plan.mois) {
+    if (!mois.includes(m.mois)) continue;
+    objectif += m.quantite;
+    attendu += m.quantite * partEcoulee(v.annee, m.mois, v.aujourdhui);
+  }
+  return { objectif, attendu };
 }
 
 /** Réalisé d'un produit sur des mois, pour un site (ou tous si null). */
@@ -219,29 +290,6 @@ export function realiseSur(
     if (!derniere || r.derniere > derniere) derniere = r.derniere;
   }
   return { quantite, saisies, derniere };
-}
-
-/**
- * Attendu à date pour une ligne trimestrielle (site ou global) : objectifs
- * mensuels × part écoulée ; un mois sans objectif reçoit sa part du reste.
- */
-export function attenduTrimestre(
-  v: VueProduction,
-  produit: string,
-  t: number,
-  site: string | null,
-  objectif: number,
-): number {
-  const mensuels = objectifsMois(v, produit, t, site);
-  const fixes = new Map(mensuels.map((o) => [n(o.mois), n(o.quantite)]));
-  const mois = moisDuTrimestre(t);
-  const manquants = mois.filter((m) => !fixes.has(m));
-  const reste = Math.max(0, objectif - [...fixes.values()].reduce((s, q) => s + q, 0));
-  const parManquant = manquants.length ? reste / manquants.length : 0;
-  return mois.reduce(
-    (s, m) => s + (fixes.get(m) ?? parManquant) * partEcoulee(v.annee, m, v.aujourdhui),
-    0,
-  );
 }
 
 export function niveauDeScoreProd(score: number | null): NiveauProd {
@@ -270,13 +318,14 @@ export interface ProduitMeteo {
   score: number | null;
   niveau: NiveauProd;
   lignes: LigneMeteo[];
-  /** Réalisé sur des sites sans objectif ce trimestre (mode par site). */
+  /** Réalisé sur des sites sans objectif sur la période. */
   horsObjectif: number;
   phrase: string;
 }
 
 export interface MeteoTrimestre {
   annee: number;
+  /** 1 à 4, ou 0 pour l'année à date. */
   trimestre: number;
   commence: boolean;
   produits: ProduitMeteo[];
@@ -293,7 +342,7 @@ function evaluer(
   commence: boolean,
 ): { score: number | null; niveau: NiveauProd } {
   if (!commence) return { score: null, niveau: "a_venir" };
-  if (produit.source === "saisie" && saisies === 0 && objectif > 0)
+  if (produit.source === "saisie" && saisies === 0 && attendu > 0)
     return { score: null, niveau: "a_renseigner" };
   if (attendu <= 0)
     return objectif > 0
@@ -305,25 +354,49 @@ function evaluer(
 
 export function fmtQte(q: number | null | undefined, unite = ""): string {
   if (q === null || q === undefined || Number.isNaN(q)) return "—";
-  const s = q.toLocaleString("fr-FR", { maximumFractionDigits: unite === "têtes" ? 0 : 1 });
+  const s = q.toLocaleString("fr-FR", {
+    maximumFractionDigits: unite === "têtes" || unite === "noix" ? 0 : 1,
+  });
   return unite ? `${s} ${unite}` : s;
 }
 export function fmtPct(score: number | null): string {
   return score === null ? "—" : `${Math.round(score)} %`;
 }
+export function fmtHa(ha: number | null | undefined): string {
+  if (ha === null || ha === undefined) return "—";
+  return `${ha.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ha`;
+}
 
-export function meteoTrimestre(v: VueProduction, t: number): MeteoTrimestre {
-  const mois = moisDuTrimestre(t);
+export function nomSite(v: VueProduction, id: string | null): string {
+  return id === null ? "Tous sites" : (v.sites.find((s) => s.id === id)?.nom ?? "Site");
+}
+
+/** Météo d'une période : un trimestre (1 à 4) ou l'année à date (0). */
+export function meteoPeriode(v: VueProduction, t: number): MeteoTrimestre {
+  const mois = t === 0 ? Array.from({ length: 12 }, (_, i) => i + 1) : moisDuTrimestre(t);
   const commence = partEcoulee(v.annee, mois[0]!, v.aujourdhui) > 0;
-  const nomSite = (id: string | null) =>
-    id === null ? "Tous sites" : (v.sites.find((s) => s.id === id)?.nom ?? "Site");
   const produits: ProduitMeteo[] = v.produits.map((p) => {
-    const ot = objectifsTrimestre(v, p.id, t);
+    const plans = plansProduit(v, p.id);
     const tous = realiseSur(v, p.id, mois);
-    if (ot.mode === "aucun") {
+    const lignes: LigneMeteo[] = plans
+      .map((pl) => {
+        const r = realiseSur(v, p.id, mois, pl.site_id);
+        const o = objectifSur(v, pl, mois);
+        const e = evaluer(p, o.objectif, o.attendu, r.quantite, r.saisies, commence);
+        return {
+          site_id: pl.site_id,
+          site: nomSite(v, pl.site_id),
+          objectif: o.objectif,
+          attendu: o.attendu,
+          realise: r.quantite,
+          ...e,
+        };
+      })
+      .filter((l) => l.objectif > 0 || l.realise > 0);
+    if (lignes.length === 0) {
       return {
         produit: p,
-        mode: ot.mode,
+        mode: "aucun",
         objectif: null,
         attendu: 0,
         realise: tous.quantite,
@@ -331,37 +404,23 @@ export function meteoTrimestre(v: VueProduction, t: number): MeteoTrimestre {
         niveau: commence ? "sans_objectif" : "a_venir",
         lignes: [],
         horsObjectif: 0,
-        phrase: "Aucun objectif fixé pour ce trimestre.",
+        phrase: "Aucun objectif fixé sur cette période.",
       };
     }
-    const lignes: LigneMeteo[] = ot.lignes.map((o) => {
-      const r = realiseSur(v, p.id, mois, o.site_id);
-      const attendu = attenduTrimestre(v, p.id, t, o.site_id, n(o.quantite));
-      const e = evaluer(p, n(o.quantite), attendu, r.quantite, r.saisies, commence);
-      return {
-        site_id: o.site_id,
-        site: nomSite(o.site_id),
-        objectif: n(o.quantite),
-        attendu,
-        realise: r.quantite,
-        ...e,
-      };
-    });
-    lignes.sort((a, b) => a.site.localeCompare(b.site));
-    const objectif = ot.total ?? 0;
+    lignes.sort((a, b) => b.objectif - a.objectif || a.site.localeCompare(b.site));
+    const objectif = lignes.reduce((s, l) => s + l.objectif, 0);
     const attendu = lignes.reduce((s, l) => s + l.attendu, 0);
     const realise = tous.quantite;
-    const horsObjectif =
-      ot.mode === "sites" ? realise - lignes.reduce((s, l) => s + l.realise, 0) : 0;
+    const horsObjectif = realise - lignes.reduce((s, l) => s + l.realise, 0);
     const e = evaluer(p, objectif, attendu, realise, tous.saisies, commence);
     let phrase: string;
-    if (e.niveau === "a_venir") phrase = "Le trimestre n'a pas commencé.";
-    else if (e.niveau === "a_renseigner") phrase = "Aucune production saisie sur ce trimestre.";
+    if (e.niveau === "a_venir") phrase = "La période n'a pas commencé.";
+    else if (e.niveau === "a_renseigner") phrase = "Aucune production saisie sur cette période.";
     else
       phrase = `${fmtQte(realise, p.unite)} réalisés pour ${fmtQte(attendu, p.unite)} attendus à date (objectif ${fmtQte(objectif, p.unite)}).`;
     return {
       produit: p,
-      mode: ot.mode,
+      mode: "sites",
       objectif,
       attendu,
       realise,
@@ -385,37 +444,136 @@ export function meteoTrimestre(v: VueProduction, t: number): MeteoTrimestre {
   return { annee: v.annee, trimestre: t, commence, produits, score, niveau };
 }
 
+export function meteoTrimestre(v: VueProduction, t: number): MeteoTrimestre {
+  return meteoPeriode(v, t);
+}
+
 export interface ResumeAnnuel {
   produit: Produit;
+  /** Cible annuelle de l'entreprise (DG), facultative. */
   objectif: number | null;
-  /** Somme des objectifs des trimestres fixés. */
+  /** Somme des quantités à produire des sites. */
   reparti: number;
-  trimestres: { t: number; mode: ModeTrimestre; total: number | null; realise: number }[];
+  sites: number;
+  trimestres: { t: number; total: number | null; realise: number }[];
   realise: number;
-  /** Objectif annuel moins somme des trimestres (négatif = dépassement). */
+  /** Cible entreprise moins somme des sites (négatif = sites au-dessus). */
   reste: number | null;
 }
 
 export function resumeAnnuel(v: VueProduction, produit: Produit): ResumeAnnuel {
-  const a = objectifAnnuel(v, produit.id);
+  const plans = plansProduit(v, produit.id);
+  const cible = cibleEntreprise(v, produit.id);
   const trimestres = [1, 2, 3, 4].map((t) => {
-    const ot = objectifsTrimestre(v, produit.id, t);
-    return {
-      t,
-      mode: ot.mode,
-      total: ot.total,
-      realise: realiseSur(v, produit.id, moisDuTrimestre(t)).quantite,
-    };
+    const mois = moisDuTrimestre(t);
+    const total = plans.length
+      ? plans.reduce((s, pl) => s + objectifSur(v, pl, mois).objectif, 0)
+      : null;
+    return { t, total, realise: realiseSur(v, produit.id, mois).quantite };
   });
-  const reparti = trimestres.reduce((s, x) => s + (x.total ?? 0), 0);
+  const reparti = plans.reduce((s, pl) => s + pl.annuel, 0);
   return {
     produit,
-    objectif: a ? n(a.quantite) : null,
+    objectif: cible,
     reparti,
+    sites: plans.length,
     trimestres,
     realise: trimestres.reduce((s, x) => s + x.realise, 0),
-    reste: a ? n(a.quantite) - reparti : null,
+    reste: cible === null ? null : cible - reparti,
   };
+}
+
+/** Surface d'un site consacrée à un produit (somme de ses cultures), null si inconnue. */
+export function surfaceProduit(site: SiteProd, produit: string): number | null {
+  const cs = (site.cultures ?? []).filter((c) => c.produit_id === produit);
+  if (!cs.length || cs.every((c) => c.superficie_ha === null)) return null;
+  return cs.reduce((s, c) => s + n(c.superficie_ha), 0);
+}
+
+export interface PartSite {
+  site: SiteProd;
+  surface: number | null;
+  realise: number;
+  objectif: number;
+  partProduction: number | null;
+  partSurface: number | null;
+  /** Réalisé par hectare (null si surface inconnue ou nulle). */
+  rendement: number | null;
+  /** Objectif par hectare. */
+  rendementObjectif: number | null;
+  aConfirmer: boolean;
+}
+
+/**
+ * Part de chaque site dans la production d'un produit (réalisé de l'année
+ * à date) face à sa part de la surface consacrée à ce produit.
+ */
+export function partsSites(
+  v: VueProduction,
+  produit: string,
+): { lignes: PartSite[]; totalRealise: number; totalSurface: number; surfacesInconnues: number } {
+  const mois = Array.from({ length: 12 }, (_, i) => i + 1);
+  const lignes0 = v.sites
+    .map((site) => {
+      const cultive = (site.cultures ?? []).some((c) => c.produit_id === produit);
+      const pl = planSite(v, produit, site.id);
+      const realise = realiseSur(v, produit, mois, site.id).quantite;
+      if (!cultive && !pl && realise === 0) return null;
+      return {
+        site,
+        surface: surfaceProduit(site, produit),
+        realise,
+        objectif: pl?.annuel ?? 0,
+        aConfirmer: (site.cultures ?? []).some((c) => c.produit_id === produit && c.a_confirmer),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const totalRealise = lignes0.reduce((s, l) => s + l.realise, 0);
+  const totalSurface = lignes0.reduce((s, l) => s + (l.surface ?? 0), 0);
+  const lignes: PartSite[] = lignes0
+    .map((l) => ({
+      ...l,
+      partProduction: totalRealise > 0 ? (l.realise / totalRealise) * 100 : null,
+      partSurface: l.surface !== null && totalSurface > 0 ? (l.surface / totalSurface) * 100 : null,
+      rendement: l.surface ? l.realise / l.surface : null,
+      rendementObjectif: l.surface && l.objectif ? l.objectif / l.surface : null,
+    }))
+    .sort((a, b) => b.realise - a.realise || (b.surface ?? 0) - (a.surface ?? 0));
+  return {
+    lignes,
+    totalRealise,
+    totalSurface,
+    surfacesInconnues: lignes.filter((l) => l.surface === null).length,
+  };
+}
+
+/** Sites avec une surface (production agricole), et leur part de la surface exploitée. */
+export function surfacesSites(v: VueProduction) {
+  const sites = v.sites.filter((s) => s.superficie_ha != null || s.superficie_exploitee_ha != null);
+  const exploitee = sites.reduce((s, x) => s + n(x.superficie_exploitee_ha), 0);
+  const totale = sites.reduce((s, x) => s + n(x.superficie_ha ?? x.superficie_exploitee_ha), 0);
+  const disponible = sites.reduce((s, x) => s + n(x.superficie_disponible_ha), 0);
+  return {
+    sites: sites.map((s) => ({
+      site: s,
+      part: exploitee > 0 ? (n(s.superficie_exploitee_ha) / exploitee) * 100 : null,
+    })),
+    exploitee,
+    totale,
+    disponible,
+    location: sites
+      .filter((s) => s.foncier === "location")
+      .reduce((a, x) => a + n(x.superficie_exploitee_ha), 0),
+  };
+}
+
+/** Produits suivis sur un site (ceux de ses cultures, dans l'ordre des produits). */
+export function produitsDuSite(v: VueProduction, site: SiteProd): Produit[] {
+  const ids = new Set((site.cultures ?? []).map((c) => c.produit_id).filter(Boolean));
+  const avecPlan = new Set(
+    v.objectifs.filter((o) => o.site_id === site.id).map((o) => o.produit_id),
+  );
+  return v.produits.filter((p) => ids.has(p.id) || avecPlan.has(p.id));
 }
 
 /** Écart entre un objectif et la somme de ses sous-objectifs, en clair. */

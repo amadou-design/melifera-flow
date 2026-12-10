@@ -31,7 +31,7 @@ export function ChoixPeriode({
       <div className="flex items-center rounded-full border border-border bg-card">
         <Link
           to={to}
-          search={{ annee: annee - 1, ...(trimestre ? { t: trimestre } : {}) }}
+          search={{ annee: annee - 1, ...(trimestre !== undefined ? { t: trimestre } : {}) }}
           className="flex size-11 items-center justify-center rounded-full hover:bg-muted"
           aria-label="Année précédente"
         >
@@ -40,16 +40,16 @@ export function ChoixPeriode({
         <span className="min-w-[56px] text-center text-lg font-extrabold">{annee}</span>
         <Link
           to={to}
-          search={{ annee: annee + 1, ...(trimestre ? { t: trimestre } : {}) }}
+          search={{ annee: annee + 1, ...(trimestre !== undefined ? { t: trimestre } : {}) }}
           className="flex size-11 items-center justify-center rounded-full hover:bg-muted"
           aria-label="Année suivante"
         >
           <ChevronRight className="size-5" />
         </Link>
       </div>
-      {trimestre ? (
-        <div className="flex gap-2">
-          {[1, 2, 3, 4].map((t) => (
+      {trimestre !== undefined ? (
+        <div className="flex flex-wrap gap-2">
+          {[1, 2, 3, 4, 0].map((t) => (
             <Link
               key={t}
               to={to}
@@ -59,7 +59,7 @@ export function ChoixPeriode({
                 t === trimestre ? "border-forest bg-forest text-white" : "border-border bg-card",
               )}
             >
-              T{t}
+              {t === 0 ? "Année" : `T${t}`}
               {annee === courant.annee && t === courant.trimestre ? (
                 <span className="ml-1.5 text-[11px] font-semibold opacity-80">
                   <span className="hidden sm:inline">en cours</span>

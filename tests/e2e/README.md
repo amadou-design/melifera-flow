@@ -92,3 +92,16 @@ tests/db/reset.sh
 # doublure + application comme ci-dessus, puis :
 node tests/e2e/stocks.cjs
 ```
+
+## Production par site
+
+Le responsable production fixe la quantité à produire d'un site puis ses 12 mois et corrige
+une superficie ; la DG (ordinateur) et la Présidence (téléphone, lecture seule) lisent la météo
+à date, la part de chaque site (production et surface) et les sites exploités. Les données
+`supabase/seed/suivi_test_production_sites.sql` (marquées [TEST]) sont chargées par le test :
+
+```bash
+tests/db/reset.sh && bun test tests/db
+# doublure + application comme ci-dessus, puis :
+node tests/e2e/production.cjs
+```
