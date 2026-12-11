@@ -6,7 +6,7 @@ import { champ, SitePicker } from "@/components/suivi/ElevageUi";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { useSuiviAuth } from "@/lib/suivi/auth";
 import { fmtDay, fmtKg, isoDay } from "@/lib/suivi/dates";
-import { CATEGORIE_LABEL, nomAnimal, SAISIE_ROLES, useElevageSaisie } from "@/lib/suivi/elevage";
+import { CATEGORIE_LABEL, estPese, nomAnimal, SAISIE_ROLES, useElevageSaisie } from "@/lib/suivi/elevage";
 import { newId } from "@/lib/suivi/pesee-queue";
 import { validatePesee, type PeseeDraft, type PeseeErrors } from "@/lib/suivi/pesee-rules";
 import { usePeseeQueue } from "@/lib/suivi/queue-context";
@@ -68,7 +68,7 @@ function PeserUnAnimal() {
       </SuiviShell>
     );
   const site = data.site;
-  const bovins = data.bovins;
+  const bovins = data.bovins.filter((b) => estPese(b.categorie));
   const known = bovins.find((b) => b.boucle === draft.boucle.trim().toUpperCase());
 
   const set = (k: keyof PeseeDraft, v: string) => {

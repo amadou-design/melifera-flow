@@ -1630,6 +1630,7 @@ export type Database = {
         Returns: Json
       }
       suivi_dirige: { Args: { p_chantier: string }; Returns: boolean }
+      suivi_elevage_journal: { Args: { p_jours?: number }; Returns: Json }
       suivi_elevage_saisie: { Args: { p_site?: string }; Returns: Json }
       suivi_elevage_synthese: { Args: { p_jours?: number }; Returns: Json }
       suivi_enregistrer_animal: {

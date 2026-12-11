@@ -66,3 +66,10 @@ describe("Donner l'aliment", () => {
     expect(momentDuJour(new Date(2026, 0, 1, 18))).toBe("soir");
   });
 });
+
+import { estPese } from "../src/lib/suivi/elevage";
+test("seuls les veaux et les bœufs d'engraissement sont pesés", () => {
+  expect(estPese("veau")).toBe(true);
+  expect(estPese("boeuf")).toBe(true);
+  expect(estPese("vache_laitiere")).toBe(false);
+});

@@ -8,6 +8,7 @@ import { fmtDay, fmtKg } from "@/lib/suivi/dates";
 import {
   CATEGORIE_COULEUR,
   CATEGORIE_LABEL,
+  estPese,
   fmtGmq,
   fmtIc,
   icPertinent,
@@ -172,67 +173,71 @@ function Fiche() {
             <BarresConso data={data.conso} couleur={couleur} />
           </div>
         </section>
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="font-extrabold">Courbe de croissance</h2>
-          <p className="text-sm text-muted-foreground">
-            Poids à chaque pesée
-            {gainTotal !== null
-              ? ` · ${gainTotal >= 0 ? "+" : ""}${gainTotal.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg depuis le ${fmtDay(data.points[0]!.jour)}`
-              : ""}
-          </p>
-          <div className="mt-3">
-            {data.points.length ? (
-              <CourbePoids data={data.points} couleur={couleur} />
-            ) : (
-              <p className="py-10 text-center text-muted-foreground">
-                Aucune pesée pour l'instant.
-              </p>
-            )}
-          </div>
-        </section>
+        {estPese(a.categorie) ? (
+          <section className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="font-extrabold">Courbe de croissance</h2>
+            <p className="text-sm text-muted-foreground">
+              Poids à chaque pesée
+              {gainTotal !== null
+                ? ` · ${gainTotal >= 0 ? "+" : ""}${gainTotal.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg depuis le ${fmtDay(data.points[0]!.jour)}`
+                : ""}
+            </p>
+            <div className="mt-3">
+              {data.points.length ? (
+                <CourbePoids data={data.points} couleur={couleur} />
+              ) : (
+                <p className="py-10 text-center text-muted-foreground">
+                  Aucune pesée pour l'instant.
+                </p>
+              )}
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card">
-          <h2 className="px-4 pt-4 font-extrabold">Pesées et gain de poids</h2>
-          <table className="mt-2 w-full text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                {["Date", "Poids", "Gain", "GMQ"].map((h) => (
-                  <th key={h} className="px-4 py-2 font-bold">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[...data.points].reverse().map((p) => (
-                <tr key={p.jour} className="border-t border-border">
-                  <td className="px-4 py-2">
-                    {fmtDay(p.jour)}
-                    {p.source === "entrée" ? (
-                      <span className="text-xs text-muted-foreground"> (entrée)</span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-2 font-bold tabular-nums">{fmtKg(p.poids)}</td>
-                  <td className="px-4 py-2 tabular-nums">
-                    {p.gain === null
-                      ? "—"
-                      : `${p.gain >= 0 ? "+" : ""}${Number(p.gain).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg en ${p.jours} j`}
-                  </td>
-                  <td
-                    className={cn(
-                      "px-4 py-2 font-bold tabular-nums",
-                      (p.gmq ?? 0) < 0 ? "text-wx-bad" : "text-forest",
-                    )}
-                  >
-                    {fmtGmq(p.gmq)}
-                  </td>
+        {estPese(a.categorie) ? (
+          <section className="rounded-2xl border border-border bg-card">
+            <h2 className="px-4 pt-4 font-extrabold">Pesées et gain de poids</h2>
+            <table className="mt-2 w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  {["Date", "Poids", "Gain", "GMQ"].map((h) => (
+                    <th key={h} className="px-4 py-2 font-bold">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+              <tbody>
+                {[...data.points].reverse().map((p) => (
+                  <tr key={p.jour} className="border-t border-border">
+                    <td className="px-4 py-2">
+                      {fmtDay(p.jour)}
+                      {p.source === "entrée" ? (
+                        <span className="text-xs text-muted-foreground"> (entrée)</span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-2 font-bold tabular-nums">{fmtKg(p.poids)}</td>
+                    <td className="px-4 py-2 tabular-nums">
+                      {p.gain === null
+                        ? "—"
+                        : `${p.gain >= 0 ? "+" : ""}${Number(p.gain).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg en ${p.jours} j`}
+                    </td>
+                    <td
+                      className={cn(
+                        "px-4 py-2 font-bold tabular-nums",
+                        (p.gmq ?? 0) < 0 ? "text-wx-bad" : "text-forest",
+                      )}
+                    >
+                      {fmtGmq(p.gmq)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
 
         <section className="rounded-2xl border border-border bg-card p-4">
           <h2 className="font-extrabold">Ce qu'il a mangé sur {data.conso.length} jours</h2>

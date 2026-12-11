@@ -32,7 +32,8 @@ export function SitePicker({
 }: {
   sites: { id: string; nom: string; tetes?: number }[];
   current: string;
-  to: "/suivi/elevage" | "/suivi/elevage/aliment" | "/suivi/elevage/pesee" | "/suivi/stocks/aliment";
+  to:
+    "/suivi/elevage" | "/suivi/elevage/aliment" | "/suivi/elevage/pesee" | "/suivi/stocks/aliment";
 }) {
   if (sites.length < 2) return null;
   return (
@@ -149,9 +150,11 @@ const kg = (v: unknown) =>
 export function CourbeConsoCategories({
   data,
   categories,
+  avecTotal = false,
 }: {
-  data: ({ jour: string } & Partial<Record<Categorie, number>>)[];
+  data: ({ jour: string; total?: number } & Partial<Record<Categorie, number>>)[];
   categories: Categorie[];
+  avecTotal?: boolean;
 }) {
   return (
     <div className="h-72">
@@ -162,6 +165,16 @@ export function CourbeConsoCategories({
           <YAxis width={76} tick={{ fontSize: 12 }} tickFormatter={axeKg} />
           <Tooltip labelFormatter={(l) => fmtDay(String(l))} formatter={(v) => kg(v)} />
           <Legend formatter={(v) => <span style={{ color: "var(--ink)" }}>{v}</span>} />
+          {avecTotal ? (
+            <Line
+              isAnimationActive={false}
+              dataKey="total"
+              name="Total"
+              stroke="var(--ink)"
+              strokeWidth={2.5}
+              dot={false}
+            />
+          ) : null}
           {categories.map((c) => (
             <Line
               isAnimationActive={false}

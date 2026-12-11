@@ -258,6 +258,29 @@ export const fmtIc = (ic: number | null | undefined) =>
 
 /** L'indice de consommation n'a de sens que pour les animaux en croissance. */
 export const icPertinent = (c: Categorie) => c !== "vache_laitiere";
+/** Seuls les veaux et les bœufs d'engraissement sont pesés ; les vaches laitières gardent leur aliment. */
+export const estPese = (c: Categorie) => c !== "vache_laitiere";
+
+export interface SaisieTablette {
+  id: string;
+  date: string;
+  moment: string;
+  enclos: string | null;
+  categories: Categorie[];
+  aliment: string;
+  kg: number;
+  donne_par: string;
+  saisi_par: string;
+  saisie_le: string;
+}
+
+export interface ElevageJournal {
+  du: string;
+  au: string;
+  jours: number;
+  saisies: SaisieTablette[];
+  conso: ({ jour: string; total: number } & Record<Categorie, number>)[];
+}
 
 // ---------------------------------------------------------------------
 // Formulaire « Donner l'aliment »

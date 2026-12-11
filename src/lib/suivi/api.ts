@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
 import type { LigneCharge, VueCharges } from "./charges";
-import type { AnimalForm, ElevageSaisie, ElevageSynthese, FicheAnimal, Registre } from "./elevage";
+import type { AnimalForm, ElevageJournal, ElevageSaisie, ElevageSynthese, FicheAnimal, Registre } from "./elevage";
 import type { EcranSaisieProduction, VueProduction } from "./production";
 import type { StockAliment, StockViande, TypeViande, VueStocks } from "./stocks";
 import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
@@ -91,6 +91,8 @@ export const suiviApi = {
     }),
   elevageSaisie: (siteId: string | null) =>
     call<ElevageSaisie>("suivi_elevage_saisie", { p_site: siteId }),
+  elevageJournal: (jours: number) =>
+    call<ElevageJournal>("suivi_elevage_journal", { p_jours: jours }),
   elevageSynthese: (jours: number) =>
     call<ElevageSynthese>("suivi_elevage_synthese", { p_jours: jours }),
   ficheAnimal: (id: string, jours: number) =>

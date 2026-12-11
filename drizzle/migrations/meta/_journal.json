@@ -169,6 +169,13 @@
       "when": 1796982142371,
       "tag": "0023_suivi_charges_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796985005616,
+      "tag": "0024_suivi_elevage_journal_tablette",
+      "breakpoints": true
     }
   ]
 }
