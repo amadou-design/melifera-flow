@@ -485,18 +485,41 @@ export type Database = {
         }
         Relationships: []
       }
+      suivi_charge_comptes: {
+        Row: {
+          classe: string
+          libelle: string
+          numero: string
+        }
+        ComputedFields: never
+        Insert: {
+          classe?: string
+          libelle?: string
+          numero: string
+        }
+        Update: {
+          classe?: string
+          libelle?: string
+          numero?: string
+        }
+        Relationships: []
+      }
       suivi_charges: {
         Row: {
+          analytique: string | null
           annee: number
           categorie_id: string
           commentaire: string | null
+          compte_numero: string | null
           compte_origine: string | null
           created_at: string
           date_charge: string | null
           id: string
+          journal: string | null
           libelle: string
           ligne: number
           montant: number
+          partenaire: string | null
           piece: string | null
           remarque: string | null
           site: string | null
@@ -506,16 +529,20 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          analytique?: string | null
           annee: number
           categorie_id: string
           commentaire?: string | null
+          compte_numero?: string | null
           compte_origine?: string | null
           created_at?: string
           date_charge?: string | null
           id?: string
+          journal?: string | null
           libelle?: string
           ligne: number
           montant: number
+          partenaire?: string | null
           piece?: string | null
           remarque?: string | null
           site?: string | null
@@ -524,16 +551,20 @@ export type Database = {
           traitement?: string | null
         }
         Update: {
+          analytique?: string | null
           annee?: number
           categorie_id?: string
           commentaire?: string | null
+          compte_numero?: string | null
           compte_origine?: string | null
           created_at?: string
           date_charge?: string | null
           id?: string
+          journal?: string | null
           libelle?: string
           ligne?: number
           montant?: number
+          partenaire?: string | null
           piece?: string | null
           remarque?: string | null
           site?: string | null
@@ -550,6 +581,155 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      suivi_charges_controle: {
+        Row: {
+          nb_lignes: number | null
+          total_odoo: number
+          trimestre: string
+        }
+        ComputedFields: never
+        Insert: {
+          nb_lignes?: number | null
+          total_odoo: number
+          trimestre: string
+        }
+        Update: {
+          nb_lignes?: number | null
+          total_odoo?: number
+          trimestre?: string
+        }
+        Relationships: []
+      }
+      suivi_charges_import_controle: {
+        Row: {
+          import_id: string
+          nb_lignes: number | null
+          total_odoo: number
+          trimestre: string
+        }
+        ComputedFields: never
+        Insert: {
+          import_id: string
+          nb_lignes?: number | null
+          total_odoo: number
+          trimestre: string
+        }
+        Update: {
+          import_id?: string
+          nb_lignes?: number | null
+          total_odoo?: number
+          trimestre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_charges_import_controle_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_charges_imports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_charges_import_lignes: {
+        Row: {
+          analytique: string | null
+          avoir: boolean
+          categorie: string
+          classe: string | null
+          compte: string | null
+          compte_libelle: string | null
+          date_charge: string
+          doublon: string | null
+          import_id: string
+          journal: string | null
+          libelle: string | null
+          ligne: number
+          montant: number
+          nature: string
+          partenaire: string | null
+          piece: string | null
+          raison: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          analytique?: string | null
+          avoir?: boolean
+          categorie: string
+          classe?: string | null
+          compte?: string | null
+          compte_libelle?: string | null
+          date_charge: string
+          doublon?: string | null
+          import_id: string
+          journal?: string | null
+          libelle?: string | null
+          ligne: number
+          montant: number
+          nature: string
+          partenaire?: string | null
+          piece?: string | null
+          raison?: string | null
+        }
+        Update: {
+          analytique?: string | null
+          avoir?: boolean
+          categorie?: string
+          classe?: string | null
+          compte?: string | null
+          compte_libelle?: string | null
+          date_charge?: string
+          doublon?: string | null
+          import_id?: string
+          journal?: string | null
+          libelle?: string | null
+          ligne?: number
+          montant?: number
+          nature?: string
+          partenaire?: string | null
+          piece?: string | null
+          raison?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_charges_import_lignes_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_charges_imports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suivi_charges_imports: {
+        Row: {
+          created_at: string
+          fichier: string
+          id: string
+          par: string
+          resume: Json | null
+          statut: string
+          valide_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fichier: string
+          id?: string
+          par?: string
+          resume?: Json | null
+          statut?: string
+          valide_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          fichier?: string
+          id?: string
+          par?: string
+          resume?: Json | null
+          statut?: string
+          valide_at?: string | null
+        }
+        Relationships: []
       }
       suivi_invitations: {
         Row: {
@@ -1592,6 +1772,22 @@ export type Database = {
         Returns: Json
       }
       suivi_chantiers: { Args: Record<PropertyKey, never>; Returns: Json }
+      suivi_charges_import_controle: {
+        Args: { p_controle: Json; p_import: string }
+        Returns: number
+      }
+      suivi_charges_import_debut: {
+        Args: { p_fichier: string }
+        Returns: string
+      }
+      suivi_charges_import_lot: {
+        Args: { p_import: string; p_lignes: Json }
+        Returns: number
+      }
+      suivi_charges_import_valider: {
+        Args: { p_attendu: number; p_import: string }
+        Returns: Json
+      }
       suivi_charges_lignes: {
         Args: { p_annee?: number; p_categorie: string }
         Returns: Json
@@ -1770,6 +1966,10 @@ export type Database = {
       }
       suivi_gere_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_gere_viande: { Args: Record<PropertyKey, never>; Returns: boolean }
+      suivi_importe_charges: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       suivi_indicateurs_bovin: { Args: { p_bovin: string }; Returns: Json }
       suivi_journaliser: {
         Args: { p_chantier: string; p_texte: string; p_type: string }
