@@ -22,6 +22,8 @@ for f in tests/db/supabase-shim.sql supabase/migrations/20260822122818_*.sql sup
          supabase/migrations/20261202100000_*.sql supabase/migrations/20261202100000_*.sql \
          drizzle/migrations/0018_*.sql drizzle/migrations/0020_*.sql \
          supabase/migrations/20261210090000_*.sql supabase/migrations/20261210090000_*.sql \
+         supabase/migrations/20261211100000_*.sql supabase/migrations/20261211100000_*.sql \
+         supabase/migrations/20261211100100_*.sql supabase/migrations/20261211100100_*.sql \
          supabase/seed/achats_demo_seed.sql supabase/seed/achats_demo_seed.sql; do
   $P -d $DB -f "$f" >/dev/null 2>&1 || { echo "Échec : $f"; $P -d $DB -f "$f"; exit 1; }
 done

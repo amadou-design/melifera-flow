@@ -20,6 +20,7 @@ import { Route as RequetesIndexRouteImport } from './routes/requetes.index'
 import { Route as RequetesIdRouteImport } from './routes/requetes.$id'
 import { Route as RequetesCorbeilleRouteImport } from './routes/requetes.corbeille'
 import { Route as SuiviIndexRouteImport } from './routes/suivi.index'
+import { Route as SuiviChargesRouteImport } from './routes/suivi.charges'
 import { Route as SuiviConnexionRouteImport } from './routes/suivi.connexion'
 import { Route as SuiviDirectionRouteImport } from './routes/suivi.direction'
 import { Route as SuiviMeteoChefsRouteImport } from './routes/suivi.meteo-chefs'
@@ -98,6 +99,11 @@ const RequetesCorbeilleRoute = RequetesCorbeilleRouteImport.update({
 const SuiviIndexRoute = SuiviIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviChargesRoute = SuiviChargesRouteImport.update({
+  id: '/charges',
+  path: '/charges',
   getParentRoute: () => SuiviRoute,
 } as any)
 const SuiviConnexionRoute = SuiviConnexionRouteImport.update({
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
+  '/suivi/charges': typeof SuiviChargesRoute
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
+  '/suivi/charges': typeof SuiviChargesRoute
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
@@ -306,6 +314,7 @@ export interface FileRoutesById {
   '/validations': typeof ValidationsRoute
   '/requetes/$id': typeof RequetesIdRoute
   '/requetes/corbeille': typeof RequetesCorbeilleRoute
+  '/suivi/charges': typeof SuiviChargesRoute
   '/suivi/connexion': typeof SuiviConnexionRoute
   '/suivi/direction': typeof SuiviDirectionRoute
   '/suivi/meteo-chefs': typeof SuiviMeteoChefsRoute
@@ -345,6 +354,7 @@ export interface FileRouteTypes {
     | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
+    | '/suivi/charges'
     | '/suivi/connexion'
     | '/suivi/direction'
     | '/suivi/meteo-chefs'
@@ -381,6 +391,7 @@ export interface FileRouteTypes {
     | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
+    | '/suivi/charges'
     | '/suivi/connexion'
     | '/suivi/direction'
     | '/suivi/meteo-chefs'
@@ -418,6 +429,7 @@ export interface FileRouteTypes {
     | '/validations'
     | '/requetes/$id'
     | '/requetes/corbeille'
+    | '/suivi/charges'
     | '/suivi/connexion'
     | '/suivi/direction'
     | '/suivi/meteo-chefs'
@@ -536,6 +548,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/suivi/'
       preLoaderRoute: typeof SuiviIndexRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/charges': {
+      id: '/suivi/charges'
+      path: '/charges'
+      fullPath: '/suivi/charges'
+      preLoaderRoute: typeof SuiviChargesRouteImport
       parentRoute: typeof SuiviRoute
     }
     '/suivi/connexion': {
@@ -710,6 +729,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface SuiviRouteChildren {
+  SuiviChargesRoute: typeof SuiviChargesRoute
   SuiviConnexionRoute: typeof SuiviConnexionRoute
   SuiviDirectionRoute: typeof SuiviDirectionRoute
   SuiviMeteoChefsRoute: typeof SuiviMeteoChefsRoute
@@ -738,6 +758,7 @@ interface SuiviRouteChildren {
 }
 
 const SuiviRouteChildren: SuiviRouteChildren = {
+  SuiviChargesRoute: SuiviChargesRoute,
   SuiviConnexionRoute: SuiviConnexionRoute,
   SuiviDirectionRoute: SuiviDirectionRoute,
   SuiviMeteoChefsRoute: SuiviMeteoChefsRoute,

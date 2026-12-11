@@ -9,6 +9,7 @@ import {
   LogOut,
   Package,
   PawPrint,
+  Receipt,
   Scale,
   Sprout,
   Wheat,
@@ -62,6 +63,7 @@ function navFor(
     elevage?: { saisie: boolean; gestion: boolean } | undefined;
     stocks?: { lecture: boolean; viande_gestion: boolean; viande_sortie: boolean } | undefined;
     production?: { lecture: boolean; objectifs: boolean; saisie: boolean } | undefined;
+    charges?: { lecture: boolean } | undefined;
   },
 ): NavItem[] {
   if (!role) return [];
@@ -96,6 +98,12 @@ function navFor(
       items.unshift({ to: "/suivi/production", label: "Production", icon: Sprout });
     if (elevage?.saisie)
       items.push({ to: "/suivi/elevage/aliment", label: "Aliment", icon: Wheat });
+    return items;
+  }
+  if ((role === "dg" || role === "president") && droits?.charges?.lecture) {
+    // Charges : CEO et Président seulement (droit vérifié par la base).
+    const items = [...base];
+    items.splice(3, 0, { to: "/suivi/charges", label: "Charges", icon: Receipt });
     return items;
   }
   return base;
@@ -142,6 +150,7 @@ export function SuiviShell({
     elevage: moi?.elevage,
     stocks: moi?.stocks,
     production: moi?.production,
+    charges: moi?.charges,
   });
   // Entrée active : celle dont le chemin correspond le plus précisément.
   const activeTo = items
