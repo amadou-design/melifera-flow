@@ -33,7 +33,7 @@ export interface Moi {
   /** Droits sur les objectifs de production (absent si la migration n'est pas appliquée). */
   production?: { lecture: boolean; objectifs: boolean; saisie: boolean };
   /** Charges par catégorie : CEO et Président seulement (absent si la migration n'est pas appliquée). */
-  charges?: { lecture: boolean };
+  charges?: { lecture: boolean; import?: boolean };
 }
 
 export interface BovinSite {
