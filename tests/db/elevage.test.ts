@@ -224,3 +224,59 @@ d("Élevage — registre", () => {
     });
   });
 });
+
+d("Élevage — journal de la tablette et vaches laitières", () => {
+  test("Maodo voit ce que la tablette a saisi dans la journée : distributions, totaux par catégorie, pesées", async () => {
+    const r = await scenario(async (q, c) => {
+      await q`reset role`;
+      await q`insert into suivi_bovins (site_id, lot_id, boucle, categorie) values (${c.ferme}, null, 'VL-9', 'vache_laitiere')`;
+      await q`set local role authenticated`;
+      await as(q, P.ouvrier);
+      await q`select suivi_enregistrer_ration(${uuid()}, ${c.ferme}, null, ${c.lot}, 'maralfalfa', 100, current_date, 'matin', 'Ibou')`;
+      await q`select suivi_enregistrer_ration(${uuid()}, ${c.ferme}, 'VL-9', null, 'foin', 12, current_date, 'soir', 'Awa')`;
+      await q`select suivi_enregistrer_pesee(${uuid()}, ${c.ferme}, 'T-1', 330, current_date)`;
+      await as(q, P.maodo);
+      const [{ j }] = await q`select suivi_elevage_journal(current_date) as j`;
+      return j;
+    });
+    expect(r.rations).toHaveLength(2);
+    expect(r.rations[0]).toMatchObject({ cible: "Enclos E9", tetes: 4, kg_tete: 25, donne_par: "Ibou", auteur: "Tablette T", moment: "matin" });
+    expect(r.rations[1]).toMatchObject({ cible: "VL-9", categories: ["vache_laitiere"], aliment: "Foin" });
+    const boeuf = r.totaux.find((t: { categorie: string }) => t.categorie === "boeuf");
+    expect(boeuf).toMatchObject({ tetes: 4 });
+    expect(Number(boeuf.kg)).toBe(100);
+    expect(Number(boeuf.kg_tete)).toBe(25);
+    expect(r.pesees[0]).toMatchObject({ boucle: "T-1", precedent: 300, gmq: 1000 });
+  });
+
+  test("le journal est réservé : l'ouvrier et un directeur hors embouche ne le lisent pas", async () => {
+    await scenario(async (q) => {
+      for (const u of [P.ouvrier, P.autreDir]) {
+        await as(q, u);
+        await rejects(q, (sp) => sp`select suivi_elevage_journal(current_date)`, /Réservé/);
+      }
+      await as(q, P.president);
+      await rejects(q, (sp) => sp`select suivi_elevage_journal(current_date + 1)`, /13 derniers mois/);
+    });
+  });
+
+  test("une vache laitière se nourrit mais ne se pèse pas ; la synthèse ne lui calcule ni poids ni alerte de pesée", async () => {
+    const s = await scenario(async (q, c) => {
+      await q`reset role`;
+      await q`insert into suivi_bovins (site_id, boucle, categorie, poids_entree_kg, date_entree) values (${c.ferme}, 'VL-9', 'vache_laitiere', 400, current_date - 60)`;
+      await q`set local role authenticated`;
+      await as(q, P.ouvrier);
+      await q`select suivi_enregistrer_ration(${uuid()}, ${c.ferme}, 'VL-9', null, 'foin', 12, current_date)`;
+      await rejects(q, (sp) => sp`select suivi_enregistrer_pesee(${uuid()}, ${c.ferme}, 'VL-9', 420, current_date)`, /vaches laitières ne sont pas pesées/);
+      await as(q, P.dg);
+      const [{ s }] = await q`select suivi_elevage_synthese(30) as s` ;
+      return s;
+    });
+    const vl = s.categories.find((k: { categorie: string }) => k.categorie === "vache_laitiere");
+    expect(vl).toMatchObject({ pesee: false, poids_moyen: null, gmq_moyen: null, sans_pesee_30j: 0, effectif: 1 });
+    expect(Number(vl.conso_periode)).toBe(12);
+    expect(s.croissance.every((w: Record<string, unknown>) => !("vache_laitiere" in w))).toBe(true);
+    const bo = s.categories.find((k: { categorie: string }) => k.categorie === "boeuf");
+    expect(bo.pesee).toBe(true);
+  });
+});

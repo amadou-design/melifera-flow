@@ -3,6 +3,7 @@ import { AlertTriangle, BookOpen, ChevronRight, TrendingDown } from "lucide-reac
 import { useEffect, useMemo, useState } from "react";
 
 import { CourbeConsoCategories, CourbeCroissanceCategories } from "@/components/suivi/ElevageUi";
+import { JournalTablette } from "@/components/suivi/JournalTablette";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import { fmtDateTime, fmtDay, fmtKg } from "@/lib/suivi/dates";
@@ -11,6 +12,7 @@ import {
   CATEGORIE_LABEL,
   CATEGORIE_PLURIEL,
   CATEGORIES,
+  estPesee,
   fmtGmq,
   fmtIc,
   icPertinent,
@@ -73,14 +75,17 @@ function Synthese() {
       CATEGORIES.filter((c) => data?.categories.some((k) => k.categorie === c && k.effectif > 0)),
     [data],
   );
+  // Courbe de croissance : seulement les catégories pesées (pas les vaches laitières).
+  const pesees = useMemo(() => presentes.filter(estPesee), [presentes]);
   const alertes = useMemo(() => {
     const a = data?.animaux ?? [];
     return {
       perte: a.filter((x) => (x.indicateurs.gmq_recent ?? 0) < 0),
       sansPesee: a.filter(
         (x) =>
-          !x.indicateurs.derniere_pesee ||
-          Date.now() - Date.parse(x.indicateurs.derniere_pesee) > 30 * 86_400_000,
+          estPesee(x.categorie) &&
+          (!x.indicateurs.derniere_pesee ||
+            Date.now() - Date.parse(x.indicateurs.derniere_pesee) > 30 * 86_400_000),
       ),
       nonNourris: a.filter((x) => x.indicateurs.jours_nourris_7j === 0),
     };
@@ -90,10 +95,12 @@ function Synthese() {
     const rang = (x: AnimalSynthese) =>
       (x.indicateurs.gmq_recent ?? 0) < 0
         ? 0
-        : !x.indicateurs.derniere_pesee ||
-            Date.now() - Date.parse(x.indicateurs.derniere_pesee) > 30 * 86_400_000
-          ? 1
-          : 2;
+        : !estPesee(x.categorie)
+          ? 2
+          : !x.indicateurs.derniere_pesee ||
+              Date.now() - Date.parse(x.indicateurs.derniere_pesee) > 30 * 86_400_000
+            ? 1
+            : 2;
     return (data?.animaux ?? [])
       .filter((x) => filtre === "tous" || x.categorie === filtre)
       .sort((a, b) => rang(a) - rang(b));
@@ -184,27 +191,36 @@ function Synthese() {
                     <dt className="text-muted-foreground">Mange par tête</dt>
                     <dd className="text-lg font-extrabold">{kgj(k.conso_tete_jour)}</dd>
                   </div>
-                  <div>
-                    <dt className="text-muted-foreground">Gain de poids (GMQ)</dt>
-                    <dd
-                      className={cn(
-                        "text-lg font-extrabold",
-                        (k.gmq_moyen ?? 0) < 0 && "text-wx-bad",
-                      )}
-                    >
-                      {fmtGmq(k.gmq_moyen)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Poids moyen</dt>
-                    <dd className="font-bold">{fmtKg(k.poids_moyen)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Indice de conso.</dt>
-                    <dd className="font-bold">
-                      {icPertinent(k.categorie) ? fmtIc(k.ic_moyen) : "—"}
-                    </dd>
-                  </div>
+                  {estPesee(k.categorie) ? (
+                    <>
+                      <div>
+                        <dt className="text-muted-foreground">Gain de poids (GMQ)</dt>
+                        <dd
+                          className={cn(
+                            "text-lg font-extrabold",
+                            (k.gmq_moyen ?? 0) < 0 && "text-wx-bad",
+                          )}
+                        >
+                          {fmtGmq(k.gmq_moyen)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Poids moyen</dt>
+                        <dd className="font-bold">{fmtKg(k.poids_moyen)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Indice de conso.</dt>
+                        <dd className="font-bold">
+                          {icPertinent(k.categorie) ? fmtIc(k.ic_moyen) : "—"}
+                        </dd>
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <dt className="text-muted-foreground">Pesée</dt>
+                      <dd className="text-sm font-semibold">Non pesées (aliment seulement)</dd>
+                    </div>
+                  )}
                   <div className="col-span-2">
                     <dt className="text-muted-foreground">Total mangé sur {data.jours} jours</dt>
                     <dd className="font-bold">{fmtKg(k.conso_periode)}</dd>
@@ -229,8 +245,10 @@ function Synthese() {
             GMQ : gain moyen quotidien entre les pesées (grammes par jour). Indice de consommation :
             kilos d'aliment (poids brut, fourrage vert compris) pour 1 kg de poids gagné ; plus il
             est bas, mieux c'est. Il n'est pas calculé pour les vaches laitières (la production de
-            lait n'est pas suivie).
+            lait n'est pas suivie). Seuls les veaux et les bœufs d'engraissement sont pesés.
           </p>
+
+          <JournalTablette />
 
           {alertes.perte.length ? (
             <section className="mt-5 rounded-2xl border border-wx-bad/40 bg-wx-bad-bg p-4">
@@ -253,7 +271,7 @@ function Synthese() {
           ) : null}
 
           {presentes.length ? (
-            <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <div className={cn("mt-5 grid gap-5", pesees.length && "lg:grid-cols-2")}>
               <section className="rounded-2xl border border-border bg-card p-4">
                 <h2 className="font-extrabold">Courbe de consommation</h2>
                 <p className="text-sm text-muted-foreground">
@@ -263,16 +281,22 @@ function Synthese() {
                   <CourbeConsoCategories data={data.conso} categories={presentes} />
                 </div>
               </section>
-              <section className="rounded-2xl border border-border bg-card p-4">
-                <h2 className="font-extrabold">Courbe de croissance</h2>
-                <p className="text-sm text-muted-foreground">
-                  Kilos gagnés en moyenne par tête depuis le {fmtDay(data.croissance[0]?.jour)},
-                  semaine après semaine.
-                </p>
-                <div className="mt-3">
-                  <CourbeCroissanceCategories data={data.croissance} categories={presentes} />
-                </div>
-              </section>
+              {pesees.length ? (
+                <section className="rounded-2xl border border-border bg-card p-4">
+                  <h2 className="font-extrabold">Courbe de croissance</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Kilos gagnés en moyenne par tête depuis le {fmtDay(data.croissance[0]?.jour)},
+                    semaine après semaine.
+                  </p>
+                  <div className="mt-3">
+                    <CourbeCroissanceCategories data={data.croissance} categories={pesees} />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Veaux et bœufs d'engraissement seulement : les vaches laitières ne sont pas
+                    pesées.
+                  </p>
+                </section>
+              ) : null}
             </div>
           ) : null}
 
@@ -355,7 +379,7 @@ function Synthese() {
                         </td>
                         <td className="px-3 py-2">{a.enclos ?? "—"}</td>
                         <td className="px-3 py-2 tabular-nums">
-                          {fmtKg(a.indicateurs.dernier_poids)}
+                          {estPesee(a.categorie) ? fmtKg(a.indicateurs.dernier_poids) : "—"}
                         </td>
                         <td
                           className={cn(
@@ -363,7 +387,11 @@ function Synthese() {
                             (a.indicateurs.gmq_recent ?? 0) < 0 ? "text-wx-bad" : "text-forest",
                           )}
                         >
-                          {fmtGmq(a.indicateurs.gmq_recent)}
+                          {estPesee(a.categorie) ? (
+                            fmtGmq(a.indicateurs.gmq_recent)
+                          ) : (
+                            <span className="font-normal text-muted-foreground">Non pesée</span>
+                          )}
                         </td>
                         <td className="px-3 py-2 tabular-nums">
                           {kgj(a.indicateurs.conso_jour_7j)}
@@ -371,7 +399,9 @@ function Synthese() {
                         <td className="px-3 py-2 tabular-nums">
                           {icPertinent(a.categorie) ? fmtIc(a.indicateurs.ic) : "—"}
                         </td>
-                        <td className="px-3 py-2">{fmtDay(a.indicateurs.derniere_pesee)}</td>
+                        <td className="px-3 py-2">
+                          {estPesee(a.categorie) ? fmtDay(a.indicateurs.derniere_pesee) : "—"}
+                        </td>
                         <td className="px-2 py-2">
                           <Link
                             to="/suivi/elevage/animal/$id"

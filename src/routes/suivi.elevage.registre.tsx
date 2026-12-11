@@ -28,7 +28,7 @@ export const Route = createFileRoute("/suivi/elevage/registre")({
       {
         name: "description",
         content:
-          "Vaches laitières, bœufs d'embouche et veaux : boucles, enclos, entrées et sorties.",
+          "Vaches laitières, bœufs d'engraissement et veaux : boucles, enclos, entrées et sorties.",
       },
       { property: "og:title", content: "Registre des animaux — MELIFERA Suivi Projets" },
       { property: "og:description", content: "Registre des animaux de la ferme." },

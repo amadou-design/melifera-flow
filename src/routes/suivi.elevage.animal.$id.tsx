@@ -10,6 +10,7 @@ import {
   CATEGORIE_LABEL,
   fmtGmq,
   fmtIc,
+  estPesee,
   icPertinent,
   LECTURE_ROLES,
   STATUT_LABEL,
@@ -110,26 +111,32 @@ function Fiche() {
       {a.note ? <p className="mt-1 text-sm">{a.note}</p> : null}
 
       <section className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Tuile
-          label="Poids actuel"
-          value={fmtKg(ind.dernier_poids)}
-          hint={ind.derniere_pesee ? `le ${fmtDay(ind.derniere_pesee)}` : undefined}
-        />
-        <Tuile
-          label="Gain depuis la pesée précédente"
-          value={fmtGmq(ind.gmq_recent)}
-          tone={ind.gmq_recent === null ? undefined : ind.gmq_recent < 0 ? "bad" : "ok"}
-          hint={
-            ind.precedent_poids !== null && ind.dernier_poids !== null
-              ? `${ind.dernier_poids - ind.precedent_poids >= 0 ? "+" : ""}${(ind.dernier_poids - ind.precedent_poids).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg depuis le ${fmtDay(ind.precedente_pesee)}`
-              : "Une 2e pesée est nécessaire"
-          }
-        />
-        <Tuile
-          label="GMQ sur la période"
-          value={fmtGmq(ind.gmq_periode)}
-          hint={ind.periode_du ? `depuis le ${fmtDay(ind.periode_du)}` : undefined}
-        />
+        {estPesee(a.categorie) ? (
+          <>
+            <Tuile
+              label="Poids actuel"
+              value={fmtKg(ind.dernier_poids)}
+              hint={ind.derniere_pesee ? `le ${fmtDay(ind.derniere_pesee)}` : undefined}
+            />
+            <Tuile
+              label="Gain depuis la pesée précédente"
+              value={fmtGmq(ind.gmq_recent)}
+              tone={ind.gmq_recent === null ? undefined : ind.gmq_recent < 0 ? "bad" : "ok"}
+              hint={
+                ind.precedent_poids !== null && ind.dernier_poids !== null
+                  ? `${ind.dernier_poids - ind.precedent_poids >= 0 ? "+" : ""}${(ind.dernier_poids - ind.precedent_poids).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg depuis le ${fmtDay(ind.precedente_pesee)}`
+                  : "Une 2e pesée est nécessaire"
+              }
+            />
+            <Tuile
+              label="GMQ sur la période"
+              value={fmtGmq(ind.gmq_periode)}
+              hint={ind.periode_du ? `depuis le ${fmtDay(ind.periode_du)}` : undefined}
+            />
+          </>
+        ) : (
+          <Tuile label="Pesée" value="Non pesée" hint="Vache laitière : aliment seulement" />
+        )}
         <Tuile
           label="Mange par jour (7 j)"
           value={kgj(ind.conso_jour_7j)}
@@ -172,67 +179,71 @@ function Fiche() {
             <BarresConso data={data.conso} couleur={couleur} />
           </div>
         </section>
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="font-extrabold">Courbe de croissance</h2>
-          <p className="text-sm text-muted-foreground">
-            Poids à chaque pesée
-            {gainTotal !== null
-              ? ` · ${gainTotal >= 0 ? "+" : ""}${gainTotal.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg depuis le ${fmtDay(data.points[0]!.jour)}`
-              : ""}
-          </p>
-          <div className="mt-3">
-            {data.points.length ? (
-              <CourbePoids data={data.points} couleur={couleur} />
-            ) : (
-              <p className="py-10 text-center text-muted-foreground">
-                Aucune pesée pour l'instant.
-              </p>
-            )}
-          </div>
-        </section>
+        {estPesee(a.categorie) ? (
+          <section className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="font-extrabold">Courbe de croissance</h2>
+            <p className="text-sm text-muted-foreground">
+              Poids à chaque pesée
+              {gainTotal !== null
+                ? ` · ${gainTotal >= 0 ? "+" : ""}${gainTotal.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg depuis le ${fmtDay(data.points[0]!.jour)}`
+                : ""}
+            </p>
+            <div className="mt-3">
+              {data.points.length ? (
+                <CourbePoids data={data.points} couleur={couleur} />
+              ) : (
+                <p className="py-10 text-center text-muted-foreground">
+                  Aucune pesée pour l'instant.
+                </p>
+              )}
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card">
-          <h2 className="px-4 pt-4 font-extrabold">Pesées et gain de poids</h2>
-          <table className="mt-2 w-full text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                {["Date", "Poids", "Gain", "GMQ"].map((h) => (
-                  <th key={h} className="px-4 py-2 font-bold">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[...data.points].reverse().map((p) => (
-                <tr key={p.jour} className="border-t border-border">
-                  <td className="px-4 py-2">
-                    {fmtDay(p.jour)}
-                    {p.source === "entrée" ? (
-                      <span className="text-xs text-muted-foreground"> (entrée)</span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-2 font-bold tabular-nums">{fmtKg(p.poids)}</td>
-                  <td className="px-4 py-2 tabular-nums">
-                    {p.gain === null
-                      ? "—"
-                      : `${p.gain >= 0 ? "+" : ""}${Number(p.gain).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg en ${p.jours} j`}
-                  </td>
-                  <td
-                    className={cn(
-                      "px-4 py-2 font-bold tabular-nums",
-                      (p.gmq ?? 0) < 0 ? "text-wx-bad" : "text-forest",
-                    )}
-                  >
-                    {fmtGmq(p.gmq)}
-                  </td>
+        {estPesee(a.categorie) ? (
+          <section className="rounded-2xl border border-border bg-card">
+            <h2 className="px-4 pt-4 font-extrabold">Pesées et gain de poids</h2>
+            <table className="mt-2 w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  {["Date", "Poids", "Gain", "GMQ"].map((h) => (
+                    <th key={h} className="px-4 py-2 font-bold">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+              <tbody>
+                {[...data.points].reverse().map((p) => (
+                  <tr key={p.jour} className="border-t border-border">
+                    <td className="px-4 py-2">
+                      {fmtDay(p.jour)}
+                      {p.source === "entrée" ? (
+                        <span className="text-xs text-muted-foreground"> (entrée)</span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-2 font-bold tabular-nums">{fmtKg(p.poids)}</td>
+                    <td className="px-4 py-2 tabular-nums">
+                      {p.gain === null
+                        ? "—"
+                        : `${p.gain >= 0 ? "+" : ""}${Number(p.gain).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg en ${p.jours} j`}
+                    </td>
+                    <td
+                      className={cn(
+                        "px-4 py-2 font-bold tabular-nums",
+                        (p.gmq ?? 0) < 0 ? "text-wx-bad" : "text-forest",
+                      )}
+                    >
+                      {fmtGmq(p.gmq)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
 
         <section className="rounded-2xl border border-border bg-card p-4">
           <h2 className="font-extrabold">Ce qu'il a mangé sur {data.conso.length} jours</h2>

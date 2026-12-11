@@ -20,12 +20,12 @@ export const CATEGORIES: Categorie[] = ["vache_laitiere", "boeuf", "veau"];
 
 export const CATEGORIE_LABEL: Record<Categorie, string> = {
   vache_laitiere: "Vache laitière",
-  boeuf: "Bœuf d'embouche",
+  boeuf: "Bœuf d'engraissement",
   veau: "Veau",
 };
 export const CATEGORIE_PLURIEL: Record<Categorie, string> = {
   vache_laitiere: "Vaches laitières",
-  boeuf: "Bœufs d'embouche",
+  boeuf: "Bœufs d'engraissement",
   veau: "Veaux",
 };
 // Couleurs des séries (validées daltonisme et contraste sur fond blanc).
@@ -34,6 +34,10 @@ export const CATEGORIE_COULEUR: Record<Categorie, string> = {
   boeuf: "#C0862B",
   veau: "#2E7D4F",
 };
+
+/** Seuls les veaux et les bœufs d'engraissement sont pesés ; les vaches laitières sont seulement nourries. */
+export const estPesee = (c: Categorie) => c !== "vache_laitiere";
+export const CATEGORIES_PESEES: Categorie[] = CATEGORIES.filter(estPesee);
 
 export const STATUT_LABEL: Record<string, string> = {
   present: "Présent",
@@ -165,6 +169,8 @@ export interface CategorieSynthese {
   effectif: number;
   conso_periode: number;
   conso_tete_jour: number;
+  /** false pour les vaches laitières (jamais pesées). */
+  pesee?: boolean;
   poids_moyen: number | null;
   gmq_moyen: number | null;
   ic_moyen: number | null;
@@ -194,6 +200,43 @@ export interface ElevageSynthese {
   croissance: ({ jour: string } & Record<Categorie, number | null>)[];
   aliments: { id: string; nom: string; kg: number }[];
   saisies: { aujourdhui: number; derniere: string | null };
+}
+
+/** Ce que la tablette a saisi pour un jour (suivi_elevage_journal). */
+export interface JournalRation {
+  id: string;
+  moment: "" | "matin" | "midi" | "soir";
+  site: string;
+  cible: string;
+  categories: Categorie[];
+  tetes: number;
+  aliment: string;
+  kg: number;
+  kg_tete: number;
+  donne_par: string;
+  auteur: string;
+  saisie_le: string;
+  annulee: boolean;
+}
+export interface JournalPesee {
+  id: string;
+  bovin_id: string;
+  boucle: string;
+  nom: string;
+  categorie: Categorie;
+  poids: number;
+  precedent: number | null;
+  precedent_le: string | null;
+  gmq: number | null;
+  auteur: string;
+  saisie_le: string;
+}
+export interface ElevageJournal {
+  jour: string;
+  totaux: { categorie: Categorie; kg: number; tetes: number; kg_tete: number | null }[];
+  non_nourris: { categorie: Categorie; n: number }[];
+  rations: JournalRation[];
+  pesees: JournalPesee[];
 }
 
 export interface AnimalRegistre {

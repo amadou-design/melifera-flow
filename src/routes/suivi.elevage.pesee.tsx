@@ -6,7 +6,13 @@ import { champ, SitePicker } from "@/components/suivi/ElevageUi";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { useSuiviAuth } from "@/lib/suivi/auth";
 import { fmtDay, fmtKg, isoDay } from "@/lib/suivi/dates";
-import { CATEGORIE_LABEL, nomAnimal, SAISIE_ROLES, useElevageSaisie } from "@/lib/suivi/elevage";
+import {
+  CATEGORIE_LABEL,
+  estPesee,
+  nomAnimal,
+  SAISIE_ROLES,
+  useElevageSaisie,
+} from "@/lib/suivi/elevage";
 import { newId } from "@/lib/suivi/pesee-queue";
 import { validatePesee, type PeseeDraft, type PeseeErrors } from "@/lib/suivi/pesee-rules";
 import { usePeseeQueue } from "@/lib/suivi/queue-context";
@@ -68,7 +74,11 @@ function PeserUnAnimal() {
       </SuiviShell>
     );
   const site = data.site;
-  const bovins = data.bovins;
+  // Seuls les veaux et les bœufs d'engraissement se pèsent (pas les vaches laitières).
+  const bovins = data.bovins.filter((b) => estPesee(b.categorie));
+  const laitiere = data.bovins.find(
+    (b) => !estPesee(b.categorie) && b.boucle === draft.boucle.trim().toUpperCase(),
+  );
   const known = bovins.find((b) => b.boucle === draft.boucle.trim().toUpperCase());
 
   const set = (k: keyof PeseeDraft, v: string) => {
@@ -82,6 +92,12 @@ function PeserUnAnimal() {
     e.preventDefault();
     if (busy) return;
     setServerError(null);
+    if (laitiere) {
+      setErrors({
+        boucle: `${nomAnimal(laitiere)} est une vache laitière : elles ne sont pas pesées.`,
+      });
+      return;
+    }
     const v = validatePesee(draft, bovins, site.nom);
     setErrors(v.errors);
     if (Object.keys(v.errors).length) return;
@@ -177,6 +193,9 @@ function PeserUnAnimal() {
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
           <b className="text-ink">{site.nom}</b> · saisie par <b className="text-ink">{moi?.nom}</b>
           {fromCache ? " · hors connexion" : ""}
+          <span className="block">
+            Veaux et bœufs d'engraissement seulement (les vaches laitières ne se pèsent pas).
+          </span>
         </p>
         <SitePicker sites={data.sites} current={site.id} to="/suivi/elevage/pesee" />
 
@@ -221,9 +240,11 @@ function PeserUnAnimal() {
             )}
           >
             {errors.boucle ??
-              (known
-                ? `${nomAnimal(known)} · ${CATEGORIE_LABEL[known.categorie]} · dernier poids ${fmtKg(known.dernier_poids)} le ${fmtDay(known.derniere_date)} (${known.source}).`
-                : `Choisissez un animal de ${site.nom} dans la liste.`)}
+              (laitiere
+                ? `${nomAnimal(laitiere)} est une vache laitière : elles ne sont pas pesées.`
+                : known
+                  ? `${nomAnimal(known)} · ${CATEGORIE_LABEL[known.categorie]} · dernier poids ${fmtKg(known.dernier_poids)} le ${fmtDay(known.derniere_date)} (${known.source}).`
+                  : `Choisissez un animal de ${site.nom} dans la liste.`)}
           </p>
         </div>
 
