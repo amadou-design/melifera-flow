@@ -162,6 +162,13 @@
       "when": 1796901225899,
       "tag": "0022_suivi_sites_superficies_objectifs_mensuels",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796982142371,
+      "tag": "0023_suivi_charges_categories",
+      "breakpoints": true
     }
   ]
 }

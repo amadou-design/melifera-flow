@@ -460,6 +460,97 @@ export type Database = {
           },
         ]
       }
+      suivi_charge_categories: {
+        Row: {
+          description: string
+          id: string
+          libelle: string
+          nature: string
+          ordre: number
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string
+          id: string
+          libelle: string
+          nature: string
+          ordre?: number
+        }
+        Update: {
+          description?: string
+          id?: string
+          libelle?: string
+          nature?: string
+          ordre?: number
+        }
+        Relationships: []
+      }
+      suivi_charges: {
+        Row: {
+          annee: number
+          categorie_id: string
+          commentaire: string | null
+          compte_origine: string | null
+          created_at: string
+          date_charge: string | null
+          id: string
+          libelle: string
+          ligne: number
+          montant: number
+          piece: string | null
+          remarque: string | null
+          site: string | null
+          source: string
+          statut: string
+          traitement: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          annee: number
+          categorie_id: string
+          commentaire?: string | null
+          compte_origine?: string | null
+          created_at?: string
+          date_charge?: string | null
+          id?: string
+          libelle?: string
+          ligne: number
+          montant: number
+          piece?: string | null
+          remarque?: string | null
+          site?: string | null
+          source?: string
+          statut?: string
+          traitement?: string | null
+        }
+        Update: {
+          annee?: number
+          categorie_id?: string
+          commentaire?: string | null
+          compte_origine?: string | null
+          created_at?: string
+          date_charge?: string | null
+          id?: string
+          libelle?: string
+          ligne?: number
+          montant?: number
+          piece?: string | null
+          remarque?: string | null
+          site?: string | null
+          source?: string
+          statut?: string
+          traitement?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_charges_categorie_id_fkey"
+            columns: ["categorie_id"]
+            isOneToOne: false
+            referencedRelation: "suivi_charge_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suivi_invitations: {
         Row: {
           active_le: string | null
@@ -1501,6 +1592,11 @@ export type Database = {
         Returns: Json
       }
       suivi_chantiers: { Args: Record<PropertyKey, never>; Returns: Json }
+      suivi_charges_lignes: {
+        Args: { p_annee?: number; p_categorie: string }
+        Returns: Json
+      }
+      suivi_charges_vue: { Args: Record<PropertyKey, never>; Returns: Json }
       suivi_conso_bovin: {
         Args: { p_au: string; p_bovin: string; p_du: string }
         Returns: {
@@ -1859,6 +1955,7 @@ export type Database = {
       }
       suivi_voit_bovin: { Args: { p_bovin: string }; Returns: boolean }
       suivi_voit_chantier: { Args: { p_chantier: string }; Returns: boolean }
+      suivi_voit_charges: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_voit_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_voit_lot: { Args: { p_lot: string }; Returns: boolean }
       suivi_voit_production: {
