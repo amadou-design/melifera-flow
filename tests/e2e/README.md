@@ -105,3 +105,13 @@ tests/db/reset.sh && bun test tests/db
 # doublure + application comme ci-dessus, puis :
 node tests/e2e/production.cjs
 ```
+
+## Charges par catégorie
+
+Lecture réservée à la DG et au Président (courbes, montants, écritures) ; un directeur est refusé :
+
+```bash
+tests/db/reset.sh
+# doublure + application comme ci-dessus, puis :
+node tests/e2e/charges.cjs
+```

@@ -32,6 +32,8 @@ export interface Moi {
   stocks?: { lecture: boolean; viande_gestion: boolean; viande_sortie: boolean };
   /** Droits sur les objectifs de production (absent si la migration n'est pas appliquée). */
   production?: { lecture: boolean; objectifs: boolean; saisie: boolean };
+  /** Charges par catégorie : CEO et Président seulement (absent si la migration n'est pas appliquée). */
+  charges?: { lecture: boolean };
 }
 
 export interface BovinSite {
