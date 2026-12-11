@@ -107,6 +107,16 @@ function Charges() {
   const mois = filtrerAnnee(data, annee);
   const nat = totauxNatures(data, mois);
   const exploitation = nat.fixe + nat.variable;
+  const total = NATURES.reduce((t, n) => t + nat[n], 0);
+  const moisTries = mois.map((m) => m.mois).sort();
+  const periode =
+    moisTries.length > 0
+      ? `${moisAnnee(`${moisTries[0]}-01`)} à ${moisAnnee(`${moisTries[moisTries.length - 1]}-01`)}`
+      : "";
+  const parAnnee = annees.map((a) => ({
+    annee: a,
+    total: NATURES.reduce((t, n) => t + totauxNatures(data, filtrerAnnee(data, a))[n], 0),
+  }));
   const c = data.controle;
 
   return (
@@ -153,11 +163,38 @@ function Charges() {
       </div>
 
       {/* Chiffres clés */}
-      <section className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5" data-testid="charges-tuiles">
+      <section className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="charges-tuiles">
+        <div
+          className="col-span-2 rounded-2xl bg-forest-dark p-4 text-white"
+          data-testid="total-depenses"
+        >
+          <p className="text-sm text-cream">
+            Total des dépenses{annee === null ? "" : ` ${annee}`}
+          </p>
+          <p className="mt-1 text-[32px] leading-tight font-extrabold">{fmtFCourt(total)}</p>
+          <p className="text-xs text-cream/80">
+            {periode ? `${periode} · ` : ""}fixes + variables + investissements + à vérifier
+          </p>
+          {annee === null && parAnnee.length > 1 ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {parAnnee.map((a) => (
+                <button
+                  key={a.annee}
+                  type="button"
+                  onClick={() => setAnnee(a.annee)}
+                  className="rounded-xl bg-white/10 px-3 py-1.5 text-left hover:bg-white/20"
+                >
+                  <span className="block text-[11px] text-cream/80">{a.annee}</span>
+                  <span className="block text-sm font-extrabold">{fmtFCourt(a.total)}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <TuileMontant
           label="Charges d'exploitation"
           montant={exploitation}
-          aide="fixes + variables"
+          aide={`fixes + variables, hors investissements${total > 0 ? ` · ${Math.round((exploitation / total) * 100)} % du total` : ""}`}
           fort
         />
         {NATURES.map((n) => (
@@ -297,8 +334,8 @@ function TuileMontant({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "rounded-2xl border border-border bg-card p-3 text-left sm:p-4",
-        fort && "col-span-2 bg-forest text-white lg:col-span-1",
+        "flex flex-col items-stretch justify-start rounded-2xl border border-border bg-card p-3 text-left sm:p-4",
+        fort && "col-span-2 border-forest/30 bg-forest-soft",
         onClick && "hover:border-forest",
         actif && "border-forest ring-1 ring-forest",
       )}
@@ -306,7 +343,7 @@ function TuileMontant({
       <p
         className={cn(
           "flex items-center gap-2 text-sm",
-          fort ? "text-cream" : "text-muted-foreground",
+          fort ? "font-semibold text-forest-dark" : "text-muted-foreground",
         )}
       >
         {couleur ? (
@@ -317,8 +354,8 @@ function TuileMontant({
       <p className="mt-1 text-2xl font-extrabold">{fmtFCourt(montant)}</p>
       <p
         className={cn(
-          "mt-0.5 hidden text-xs sm:block",
-          fort ? "text-cream/80" : "text-muted-foreground",
+          "mt-0.5 text-xs",
+          fort ? "text-forest-dark/80" : "hidden text-muted-foreground sm:block",
         )}
       >
         {aide}

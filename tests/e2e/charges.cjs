@@ -73,6 +73,15 @@ const shot = (page, name, fullPage = true) =>
   await dg.waitForSelector("[data-testid=rapprochement-odoo]");
   const tuiles = await dg.locator("[data-testid=charges-tuiles]").innerText();
   check("DG : chiffres clés affichés", /F/.test(tuiles), tuiles.replace(/\s+/g, " ").slice(0, 160));
+  const totalTxt = (await dg.locator("[data-testid=total-depenses]").innerText()).replace(
+    /\s+/g,
+    " ",
+  );
+  check(
+    "DG : total des dépenses en premier",
+    /Total des dépenses/.test(totalTxt),
+    totalTxt.slice(0, 120),
+  );
   await dg.click("[data-testid=rapprochement-odoo] button");
   check("DG : 4 courbes par nature", (await dg.locator(".recharts-line").count()) === 4);
   await shot(dg, "01-dg-vue-ensemble-ordinateur");
