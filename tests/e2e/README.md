@@ -115,3 +115,7 @@ tests/db/reset.sh
 # doublure + application comme ci-dessus, puis :
 node tests/e2e/charges.cjs
 ```
+
+Import du fichier « Charges détaillées » par la DG (aperçu, rapprochement Odoo, remplacement) :
+`CHARGES_XLSX=/chemin/Charges_detaillees.xlsx node tests/e2e/charges.cjs` (par défaut, le petit fichier
+`tests/fixtures/charges-detaillees-mini.xlsx`).

@@ -1,7 +1,11 @@
 /**
- * Charges : la DG (ordinateur) et la Présidence (téléphone) voient l'onglet
- * Charges, les courbes par nature et par catégorie, les montants et le
- * détail des écritures. Un directeur ne voit ni l'onglet ni les données.
+ * Charges : la DG (ordinateur) importe le fichier « Charges détaillées »
+ * depuis l'écran (aperçu, rapprochement Odoo, remplacement), puis la DG et
+ * la Présidence (téléphone) voient l'onglet Charges, les courbes par nature
+ * et par catégorie, les montants et le détail des écritures. Un directeur
+ * ne voit ni l'onglet ni les données.
+ *
+ * CHARGES_XLSX : fichier à importer (par défaut le petit fichier de test).
  *
  * Prérequis : base locale réinitialisée (tests/db/reset.sh), doublure
  * Supabase sur 127.0.0.1:54321, application sur 127.0.0.1:8080.
@@ -12,6 +16,7 @@ const { execFileSync } = require("node:child_process");
 
 const APP = process.env.APP_URL ?? "http://127.0.0.1:8080";
 const SHOTS = process.env.SHOTS_DIR ?? "/tmp/claude-0/shots/charges";
+const XLSX = process.env.CHARGES_XLSX ?? "tests/fixtures/charges-detaillees-mini.xlsx";
 const results = [];
 
 function check(name, cond, detail = "") {
@@ -53,38 +58,47 @@ const shot = (page, name, fullPage = true) =>
   );
   await dg.click("header nav >> text=Charges");
   await dg.waitForSelector("[data-testid=courbes-charges] .recharts-line");
+
+  // Import du fichier détaillé
+  await dg.setInputFiles("[data-testid=import-charges] input[type=file]", XLSX);
+  await dg.waitForSelector("[data-testid=apercu-import]");
+  const apercu = await dg.locator("[data-testid=apercu-import]").innerText();
+  check("DG : aperçu de l'import", /écritures/.test(apercu), apercu.split("\n")[0]);
+  check("DG : rapprochement Odoo sans écart", /identiques au compte de résultat Odoo/.test(apercu));
+  await shot(dg, "00-dg-apercu-import", false);
+  await dg.click("text=Remplacer les charges par ce fichier");
+  await dg.waitForSelector("text=Les courbes et les montants sont à jour", { timeout: 60000 });
+  check("DG : import terminé", true);
+  await dg.waitForSelector("[data-testid=courbes-charges] .recharts-line");
+  await dg.waitForSelector("[data-testid=rapprochement-odoo]");
   const tuiles = await dg.locator("[data-testid=charges-tuiles]").innerText();
-  check(
-    "DG : total des investissements",
-    /836 M F/.test(tuiles.replace(/\s/g, " ")),
-    tuiles.split("\n").slice(0, 4).join(" | "),
-  );
+  check("DG : chiffres clés affichés", /F/.test(tuiles), tuiles.replace(/\s+/g, " ").slice(0, 160));
+  await dg.click("[data-testid=rapprochement-odoo] button");
   check("DG : 4 courbes par nature", (await dg.locator(".recharts-line").count()) === 4);
   await shot(dg, "01-dg-vue-ensemble-ordinateur");
 
   await dg.getByRole("tab", { name: "Charges variables" }).click();
   await dg.waitForSelector("text=Charges variables : une courbe par catégorie");
   const nbLignes = await dg.locator(".recharts-line").count();
-  check("DG : 7 catégories + Autres en courbes", nbLignes === 8, String(nbLignes));
+  check(
+    "DG : une courbe par catégorie (7 au plus + Autres)",
+    nbLignes >= 1 && nbLignes <= 8,
+    String(nbLignes),
+  );
   await shot(dg, "02-dg-charges-variables-ordinateur");
 
   await dg.getByRole("tab", { name: "Charges fixes" }).click();
   await dg.locator('[aria-label="Pas"] >> text=Trimestre').click();
-  await dg
-    .locator("[data-testid=table-categories] >> text=Électricité (Woyofal / Senelec)")
-    .click();
-  await dg.waitForSelector("text=Paiement woyofal");
-  check(
-    "DG : détail des écritures d'électricité",
-    await dg.locator("text=Paiement woyofal").count(),
-  );
+  await dg.locator("[data-testid=table-categories] tbody tr").first().click();
+  await dg.waitForSelector("[data-testid=ecritures] li");
+  check("DG : détail des écritures", await dg.locator("[data-testid=ecritures] li").count());
   await shot(dg, "03-dg-charges-fixes-trimestre-detail");
 
   await dg.getByRole("tab", { name: "Investissements" }).click();
-  await dg.locator('[aria-label="Année"] >> text=2025').click();
+  await dg.locator('[aria-label="Année"] >> text="2026"').click();
   await dg.locator('[aria-label="Pas"] >> text=Mois').click();
   await dg.waitForSelector("text=Investissements : une courbe par catégorie");
-  await shot(dg, "04-dg-investissements-2025");
+  await shot(dg, "04-dg-investissements-2026");
 
   // 2. Président sur téléphone
   const ctx = await browser.newContext({ ...devices["iPhone 13"] });

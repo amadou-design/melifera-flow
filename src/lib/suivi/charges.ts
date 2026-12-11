@@ -22,9 +22,21 @@ export interface MoisCharge {
   nb: number;
 }
 
+export interface TrimestreControle {
+  trimestre: string;
+  /** Total des comptes 6 et 8 importés. */
+  extrait: number;
+  /** Total des charges du compte de résultat Odoo. */
+  odoo: number;
+  /** Comptes 2 (investissements), hors compte de résultat. */
+  investissements: number;
+}
+
 export interface VueCharges {
   categories: CategorieCharge[];
   mois: MoisCharge[];
+  trimestres?: TrimestreControle[];
+  droits?: { import: boolean };
   controle: {
     lignes: number;
     doublons_possibles: { nb: number; montant: number };
@@ -33,6 +45,8 @@ export interface VueCharges {
     premiere: string | null;
     derniere: string | null;
     import: string | null;
+    avoirs?: { nb: number; montant: number };
+    dernier_import?: { fichier: string; le: string; par: string | null } | null;
   };
 }
 
@@ -45,6 +59,8 @@ export interface LigneCharge {
   montant: number;
   site: string | null;
   compte: string | null;
+  partenaire?: string | null;
+  analytique?: string | null;
   statut: "compte" | "doublon_possible" | "nul" | "report";
   remarque: string | null;
   commentaire: string | null;
@@ -63,10 +79,10 @@ export const NATURE_LABEL: Record<Nature, string> = {
 };
 
 export const NATURE_AIDE: Record<Nature, string> = {
-  fixe: "électricité, eau, loyers, assurances, prestations…",
-  variable: "bétail, aliment, carburant, entretien, travaux…",
-  investissement: "bâtiments, matériel, cheptel…",
-  a_verifier: "montants dont la nature reste à confirmer",
+  fixe: "rémunérations, loyers, électricité, assurances…",
+  variable: "bétail, semences, aliment, carburant, frais bancaires…",
+  investissement: "installations, matériel, bâtiments, véhicules…",
+  a_verifier: "écritures dont l'imputation reste à confirmer",
 };
 
 /** Palette catégorielle validée (ordre fixe), « Autres » en gris. */

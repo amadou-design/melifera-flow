@@ -4,7 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
 import type { LigneCharge, VueCharges } from "./charges";
-import type { AnimalForm, ElevageJournal, ElevageSaisie, ElevageSynthese, FicheAnimal, Registre } from "./elevage";
+import type { ControleImport, LigneImport } from "./charges-import";
+import type {
+  AnimalForm,
+  ElevageJournal,
+  ElevageSaisie,
+  ElevageSynthese,
+  FicheAnimal,
+  Registre,
+} from "./elevage";
 import type { EcranSaisieProduction, VueProduction } from "./production";
 import type { StockAliment, StockViande, TypeViande, VueStocks } from "./stocks";
 import type { Chantier, Moi, PeseesLot, SiteDetail, Tenable } from "./types";
@@ -133,6 +141,17 @@ export const suiviApi = {
   charges: () => call<VueCharges>("suivi_charges_vue"),
   chargesLignes: (categorie: string, annee: number | null) =>
     call<LigneCharge[]>("suivi_charges_lignes", { p_categorie: categorie, p_annee: annee }),
+  chargesImportDebut: (fichier: string) =>
+    call<string>("suivi_charges_import_debut", { p_fichier: fichier }),
+  chargesImportLot: (importId: string, lignes: LigneImport[]) =>
+    call<number>("suivi_charges_import_lot", { p_import: importId, p_lignes: lignes }),
+  chargesImportControle: (importId: string, controle: ControleImport[]) =>
+    call<number>("suivi_charges_import_controle", { p_import: importId, p_controle: controle }),
+  chargesImportValider: (importId: string, attendu: number) =>
+    call<{ lignes: number; categories: number; natures: Record<string, number> }>(
+      "suivi_charges_import_valider",
+      { p_import: importId, p_attendu: attendu },
+    ),
   stockAliment: (siteId: string | null) =>
     call<StockAliment>("suivi_stock_aliment", { p_site: siteId }),
   enregistrerStockAliment: (a: {

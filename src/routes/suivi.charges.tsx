@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, Info, Lock } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Info, Lock } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { ImportCharges } from "@/components/suivi/ChargesImport";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import {
@@ -37,6 +38,7 @@ import {
   type LigneCharge,
   type Nature,
   type Pas,
+  type TrimestreControle,
   type VueCharges,
 } from "@/lib/suivi/charges";
 import { fmtDay } from "@/lib/suivi/dates";
@@ -72,6 +74,8 @@ function Charges() {
   const [pas, setPas] = useState<Pas>("trimestre");
   const [onglet, setOnglet] = useState<Onglet>("ensemble");
 
+  const [version, setVersion] = useState(0);
+
   useEffect(() => {
     let alive = true;
     suiviApi
@@ -81,7 +85,7 @@ function Charges() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [version]);
 
   if (err)
     return (
@@ -112,9 +116,15 @@ function Charges() {
       </p>
       <h1 className="text-[30px] font-extrabold md:text-[34px]">Charges</h1>
       <p className="text-muted-foreground">
-        Classification des charges Melifera
-        {c.premiere && c.derniere ? ` : ${moisAnnee(c.premiere)} à ${moisAnnee(c.derniere)}` : ""}.
+        Charges Melifera
+        {c.premiere && c.derniere ? `, ${moisAnnee(c.premiere)} à ${moisAnnee(c.derniere)}` : ""}
+        {c.dernier_import
+          ? ` · fichier « ${c.dernier_import.fichier} » importé le ${fmtDay(c.dernier_import.le.slice(0, 10)).replace(/\.$/, "")}`
+          : ""}
+        .
       </p>
+
+      {data.droits?.import ? <ImportCharges onImporte={() => setVersion((v) => v + 1)} /> : null}
 
       {/* Filtres : une seule rangée au-dessus des graphiques */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -122,7 +132,10 @@ function Charges() {
           label="Année"
           valeur={annee === null ? "tout" : String(annee)}
           options={[
-            { v: "tout", l: "2024-2026" },
+            {
+              v: "tout",
+              l: annees.length > 1 ? `${annees[0]}-${annees[annees.length - 1]}` : "Tout",
+            },
             ...annees.map((a) => ({ v: String(a), l: String(a) })),
           ]}
           onChange={(v) => setAnnee(v === "tout" ? null : Number(v))}
@@ -193,10 +206,10 @@ function Charges() {
       <aside className="mt-6 flex gap-2 rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" />
         <p>
-          {c.lignes.toLocaleString("fr-FR")} écritures importées du fichier. Les doublons exacts
-          signalés par le fichier ne sont pas repris.{" "}
+          {c.lignes.toLocaleString("fr-FR")} écritures comptables (montants nets : les avoirs et
+          extournes sont négatifs, comme dans Odoo).{" "}
           {c.doublons_possibles.nb > 0
-            ? `${c.doublons_possibles.nb} lignes « doublon possible » (${fmtFCourt(c.doublons_possibles.montant)}) sont comptées en attendant vérification. `
+            ? `${c.doublons_possibles.nb} lignes signalées « doublon possible » (${fmtFCourt(c.doublons_possibles.montant)}) restent comptées en attendant vérification, comme dans Odoo. `
             : ""}
           {c.reports.nb > 0
             ? `${c.reports.nb} reports d'exercice (${fmtFCourt(c.reports.montant)}) sont visibles dans le détail mais pas recomptés : ils l'ont été l'année d'origine.`
@@ -492,6 +505,8 @@ function VueEnsemble({ data, annee, pas }: { data: VueCharges; annee: number | n
         </div>
       </section>
 
+      <Rapprochement trimestres={data.trimestres ?? []} />
+
       <TableCategories
         data={data}
         annee={annee}
@@ -721,7 +736,7 @@ function TableCategories({
                     {parAnnee.map((p, i) => (
                       <td
                         key={annees[i]}
-                        className="hidden px-3 py-2.5 text-right tabular-nums sm:table-cell"
+                        className="hidden px-3 py-2.5 text-right whitespace-nowrap tabular-nums sm:table-cell"
                       >
                         {p.get(c.id) ? fmtFCourt(p.get(c.id)) : "—"}
                       </td>
@@ -763,6 +778,90 @@ function TableCategories({
   );
 }
 
+/** Contrôle : comptes 6 et 8 importés face au compte de résultat Odoo, par trimestre. */
+function Rapprochement({ trimestres }: { trimestres: TrimestreControle[] }) {
+  const [ouvert, setOuvert] = useState(false);
+  if (trimestres.length === 0) return null;
+  const ecarts = trimestres.filter((t) => t.extrait !== t.odoo);
+  return (
+    <section
+      className="mt-4 overflow-hidden rounded-2xl border border-border bg-card"
+      data-testid="rapprochement-odoo"
+    >
+      <button
+        type="button"
+        onClick={() => setOuvert((o) => !o)}
+        aria-expanded={ouvert}
+        className="flex min-h-[56px] w-full items-center gap-2 px-4 text-left"
+      >
+        <CheckCircle2
+          className={cn("size-5 shrink-0", ecarts.length ? "text-wx-bad" : "text-forest")}
+        />
+        <span className="flex-1">
+          <span className="block font-extrabold">Contrôle avec le compte de résultat Odoo</span>
+          <span className="block text-sm text-muted-foreground">
+            {ecarts.length
+              ? `Écart sur ${ecarts.length} trimestre(s) : ${ecarts.map((e) => libellePeriode(e.trimestre, "trimestre")).join(", ")}`
+              : `Identique sur les ${trimestres.length} trimestres (comptes 6 et 8)`}
+          </span>
+        </span>
+        {ouvert ? (
+          <ChevronDown className="size-4 text-muted-foreground" />
+        ) : (
+          <ChevronRight className="size-4 text-muted-foreground" />
+        )}
+      </button>
+      {ouvert ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-y border-border bg-muted/50 text-left text-xs text-muted-foreground">
+                <th className="px-4 py-2 font-bold">Trimestre</th>
+                <th className="px-2 py-2 text-right font-bold">Charges importées</th>
+                <th className="px-2 py-2 text-right font-bold">Odoo</th>
+                <th className="px-2 py-2 text-right font-bold">Écart</th>
+                <th className="hidden px-4 py-2 text-right font-bold sm:table-cell">
+                  Investissements
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {trimestres.map((t) => (
+                <tr key={t.trimestre} className="border-b border-border last:border-0">
+                  <td className="px-4 py-2 font-semibold whitespace-nowrap">
+                    {libellePeriode(t.trimestre, "trimestre")}
+                  </td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
+                    {fmtFCourt(t.extrait)}
+                  </td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
+                    {fmtFCourt(t.odoo)}
+                  </td>
+                  <td
+                    className={cn(
+                      "px-2 py-2 text-right font-bold whitespace-nowrap tabular-nums",
+                      t.extrait !== t.odoo ? "text-wx-bad" : "text-forest",
+                    )}
+                  >
+                    {t.extrait === t.odoo ? "0" : fmtF(t.extrait - t.odoo)}
+                  </td>
+                  <td className="hidden px-4 py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">
+                    {fmtFCourt(t.investissements)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="px-4 py-3 text-xs text-muted-foreground">
+            Les investissements (comptes 2) ne figurent pas au compte de résultat : ils sont montrés
+            à part.
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function Ecritures({ categorie, annee }: { categorie: string; annee: number | null }) {
   const [lignes, setLignes] = useState<LigneCharge[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -781,7 +880,7 @@ function Ecritures({ categorie, annee }: { categorie: string; annee: number | nu
   if (lignes.length === 0)
     return <p className="p-4 text-sm text-muted-foreground">Aucune écriture.</p>;
   return (
-    <ul className="max-h-[420px] divide-y divide-border overflow-y-auto">
+    <ul className="max-h-[420px] divide-y divide-border overflow-y-auto" data-testid="ecritures">
       {lignes.map((l) => (
         <li
           key={l.id}
@@ -792,7 +891,9 @@ function Ecritures({ categorie, annee }: { categorie: string; annee: number | nu
             <p className="text-xs text-muted-foreground">
               {l.date ? fmtDay(l.date) : `Exercice ${l.annee}`}
               {l.piece ? ` · ${l.piece}` : ""}
+              {l.partenaire ? ` · ${l.partenaire}` : ""}
               {l.site ? ` · ${l.site}` : ""}
+              {l.compte ? ` · ${l.compte}` : ""}
             </p>
             {l.statut !== "compte" || l.commentaire ? (
               <p className="mt-0.5 text-xs">
