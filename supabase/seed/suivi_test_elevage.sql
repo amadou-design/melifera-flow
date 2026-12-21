@@ -93,7 +93,8 @@ begin
          current_date - j, v_auteur, now()
   from _t t join public.suivi_bovins bv on bv.boucle = t.boucle
   cross join unnest(array[55, 41, 27, 13]) as j
-  where j < t.entree and (j > 27 or t.peser_fin);
+  where j < t.entree and (j > 27 or t.peser_fin)
+    and bv.categorie <> 'vache_laitiere'; -- les vaches laitières ne sont pas pesées
 
   -- Aliment : matin et soir par enclos, quantités par tête qui suivent la croissance.
   for v_lot in select l.id, l.code from public.suivi_lots l where l.site_id = v_site and l.code like 'TEST-%' loop

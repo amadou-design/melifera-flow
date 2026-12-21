@@ -8,6 +8,7 @@ import { fmtDay, fmtKg } from "@/lib/suivi/dates";
 import {
   CATEGORIE_COULEUR,
   CATEGORIE_LABEL,
+  enclosAnimal,
   estPese,
   fmtGmq,
   fmtIc,
@@ -97,7 +98,7 @@ function Fiche() {
       </h1>
       <p className="text-muted-foreground">
         {[
-          a.lot ? `Enclos ${a.lot}` : "Sans enclos",
+          a.lot ? enclosAnimal(a.lot) : "Sans enclos",
           a.site,
           a.race,
           a.sexe === "M" ? "Mâle" : a.sexe === "F" ? "Femelle" : "",

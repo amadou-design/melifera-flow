@@ -113,7 +113,7 @@ const shot = (page, name, fullPage = true) => page.screenshot({ path: `${SHOTS}/
   check("pesée enregistrée avec le gain depuis la pesée précédente", /Pesée enregistrée/.test(cp) && /g par jour/.test(cp), cp.replace(/\s+/g, " ").slice(0, 140));
   await shot(tab, "05-tablette-pesee");
   await tab.goto(`${APP}/suivi/elevage`);
-  await tab.waitForSelector("text=Saisies d'aujourd'hui");
+  await tab.waitForSelector("text=Ce que j'ai enregistré");
   await tab.waitForTimeout(500);
   await shot(tab, "06-tablette-saisies-du-jour");
   const r1 = await rpc(tab, "suivi_elevage_synthese", { p_jours: 30 });

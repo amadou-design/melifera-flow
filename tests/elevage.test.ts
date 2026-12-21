@@ -1,7 +1,12 @@
 // Règles du formulaire « Donner l'aliment » (sans base).
 import { describe, expect, test } from "bun:test";
 
-import { momentDuJour, validateRation, type RationDraft } from "../src/lib/suivi/elevage";
+import {
+  enclosAnimal,
+  momentDuJour,
+  validateRation,
+  type RationDraft,
+} from "../src/lib/suivi/elevage";
 
 const data = {
   site: { id: "s", code: "FERME", nom: "Ferme Melifera" },
@@ -41,8 +46,15 @@ describe("Donner l'aliment", () => {
     const v = validateRation(base, data, now);
     expect(v.errors).toEqual({});
     expect(v.tetes).toBe(6);
-    expect(v.label).toBe("Enclos E1");
+    // Nom réel de l'enclos (libellé), plus le code.
+    expect(v.label).toBe("Embouche");
     expect(v.warning).toBeNull();
+  });
+  test("enclos nommé avec son étable : « Étable · Enclos »", () => {
+    const lots = data.lots.map((l) => ({ ...l, etable: "Étable Nord" }));
+    expect(validateRation(base, { ...data, lots }, now).label).toBe("Étable Nord · Embouche");
+    expect(enclosAnimal("E1")).toBe("Enclos E1");
+    expect(enclosAnimal("Étable Nord · Veaux")).toBe("Étable Nord · Veaux");
   });
   test("virgule décimale acceptée ; boucle en minuscules reconnue", () => {
     const v = validateRation({ ...base, cible: "bovin", boucle: " b-01", quantite: "1,5" }, data, now);
