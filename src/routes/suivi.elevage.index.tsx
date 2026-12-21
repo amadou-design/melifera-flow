@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { BookOpen, Package, PawPrint, Scale, Wheat } from "lucide-react";
 import { useEffect } from "react";
 
+import Etable1 from "@/components/suivi/Etable1";
 import { SaisiesEnAttente, SitePicker } from "@/components/suivi/ElevageUi";
 import { MesSaisies } from "@/components/suivi/MesSaisies";
 import { RequireSuivi, SuiviShell, useOnline } from "@/components/suivi/SuiviShell";
@@ -139,6 +140,12 @@ function SaisieElevage() {
         online={online && !fromCache}
         recharger={reload}
       />
+
+      <section className="mt-8" aria-label="Plan de l'étable 1">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <Etable1 height="min(860px, calc(100dvh - 80px))" />
+        </div>
+      </section>
     </SuiviShell>
   );
 }

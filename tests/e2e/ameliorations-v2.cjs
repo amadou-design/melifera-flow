@@ -156,6 +156,13 @@ const shot = (page, name, fullPage = true) =>
     resume.trim(),
   );
   await shot(tab, "03-tablette-ce-que-j-ai-enregistre");
+  // Kit « Étable 1 » en bas de la saisie élevage : la maquette se charge et les bovins bougent.
+  const cadre = tab.frameLocator("iframe[title='Étable 1 · Melifera']");
+  await cadre.locator("h1:has-text('Étable 1')").waitFor({ timeout: 20000 });
+  await tab.locator("iframe[title='Étable 1 · Melifera']").scrollIntoViewIfNeeded();
+  await tab.waitForTimeout(1500);
+  check("le plan animé de l'étable 1 s'affiche en bas de la saisie élevage", (await cadre.locator("#cattle").count()) === 1);
+  await shot(tab, "03b-tablette-etable-1", false);
   await tab.click("button:has-text('Corriger')");
   await tab.getByLabel(/Bon poids de TEST-B001/).fill("315");
   await tab.click("form >> button:has-text('Enregistrer')");
@@ -227,8 +234,8 @@ const shot = (page, name, fullPage = true) =>
 
   // 4. Saisie par mois et par site (Kao).
   await kao.goto(`${APP}/suivi/production/saisie`);
-  await kao.click("button:has-text('Par mois et par site')");
   await kao.waitForSelector("text=Une case par mois");
+  check("la saisie s'ouvre par mois et par site", (await kao.locator("button[aria-pressed=true]:has-text('Par mois et par site')").count()) === 1);
   await kao.click("nav[aria-label=Site] >> button:has-text('Sandiara')");
   const nomMois = [
     "janvier",

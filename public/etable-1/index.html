@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#064f3c">
+<title>Étable 1 · Melifera</title>
+<link rel="stylesheet" href="style.css?v=5">
+<link rel="preload" as="font" type="font/ttf" href="DMSans_700Bold.ttf" crossorigin>
+</head>
+<body>
+<header>
+<img class="logo" src="melifera.png" alt="Melifera">
+<div class="crumb"><i data-i="barn"></i>Élevage <i data-i="next"></i><b>Plan des étables</b></div>
+<div id="finder">
+<div class="input"><i data-i="search"></i><input id="query" placeholder="Rechercher une boucle, un enclos…" autocomplete="off" aria-label="Rechercher une boucle ou un enclos"><kbd>/</kbd><button hidden class="icon" id="clear" aria-label="Effacer la recherche"><i data-i="x"></i></button></div>
+<div id="results" class="card" hidden></div>
+</div>
+<div class="admin"><span>AD</span><b>Administrateur</b></div>
+</header>
+<main>
+<div id="workspace">
+<div class="top">
+<div class="title">
+<div class="hrow"><h1>Étable 1</h1><button id="demo" aria-label="À propos des données de démonstration"><i data-i="lab"></i>Démo</button></div>
+<div id="summary"></div>
+</div>
+<div class="views"><button id="roof" class="card" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="m2 11 10-7 10 7v4L12 8 2 15Zm3 2v7m14-7v7"/></svg><span>Voir le toit</span></button><div class="modes card">
+<button data-mode="3d" aria-pressed="true"><i data-i="cube"></i><span>Vue </span>3D</button>
+<button data-mode="2d" aria-pressed="false"><i data-i="plan"></i><span>Plan </span>2D</button></div>
+</div>
+</div>
+<div id="stage" aria-label="Maquette interactive de l’étable 1">
+<div id="model">
+<img id="barn" draggable="false" alt="">
+<canvas id="cattle" aria-hidden="true"></canvas>
+<svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="labels"></div>
+</div>
+<div id="tip" hidden></div>
+</div>
+<div class="controls">
+<div class="legend" role="group" aria-label="Mettre en évidence les enclos">
+<button data-filter="ok"><em class="ok"></em>Occupé</button>
+<button data-filter="warn"><em class="warn"></em>À surveiller</button>
+<button data-filter="empty"><em class="empty"></em>Vide</button>
+</div>
+<div class="tools card">
+<button class="icon" id="playback" aria-label="Suspendre les déplacements"></button>
+<button class="icon" id="less" title="Zoom arrière" aria-label="Zoom arrière"><i data-i="minus"></i></button><button id="percent" title="Recentrer la vue">100 %</button><button class="icon" id="more" title="Zoom avant" aria-label="Zoom avant"><i data-i="plus"></i></button><s></s>
+<button class="icon" id="flip" title="Voir l’autre côté" aria-label="Voir l’autre côté"><i data-i="rotate"></i></button>
+<button class="icon" id="fit" title="Recentrer" aria-label="Recentrer"><i data-i="fit"></i></button>
+<button class="icon" id="full" title="Plein écran" aria-label="Plein écran"><i data-i="full"></i></button>
+</div>
+<button class="listBtn card" id="list"><i data-i="list"></i>Liste des enclos</button>
+</div>
+</div>
+<aside hidden class="card" id="panel" aria-label="Détails du registre"></aside>
+</main>
+<dialog id="info" class="card"><div class="spread"><h2>À propos de la maquette</h2><button class="icon" id="closeInfo" aria-label="Fermer"><i data-i="x"></i></button></div>
+<p>Les parcs 1 et 2 se trouvent à gauche en entrant dans l’allée centrale. À droite, une barrière sépare les deux enclos du parc 3. Le 3A se trouve côté entrée et le 3B au fond. Les parcs 2 et 3 sont ouverts jusqu’à l’allée centrale, sans box au fond.</p>
+<p>Les 14 box sont numérotés depuis l’entrée. Les repères sont provisoires et l’emplacement des équipements est approximatif.</p>
+<p>Les déplacements sont simulés. Les bovins, leurs emplacements, les pesées et les alertes sont fictifs. Le registre Melifera n’est pas connecté.</p>
+<p>Choisissez un box ou un parc pour voir ses bovins ou recherchez un numéro de boucle. Pour explorer le plan, déplacez-le avec la souris ou le doigt et zoomez avec la molette ou deux doigts.</p>
+</dialog>
+<script src="geometry.js?v=5"></script>
+<script src="placements.js?v=5"></script>
+<script src="motion.js?v=5"></script>
+<script src="app.js?v=5"></script>
+<script src="animation.js?v=5"></script>
+</body></html>
