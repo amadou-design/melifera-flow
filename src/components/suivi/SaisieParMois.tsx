@@ -12,6 +12,7 @@ import {
   MOIS_COURTS,
   MOIS_NOMS,
   partEcoulee,
+  planSite,
   produitsDuSite,
   realiseSur,
   type Produit,
@@ -193,6 +194,7 @@ function LigneProduit({
   const [mois, setMois] = useState(initial);
   const [envoi, setEnvoi] = useState(false);
   useEffect(() => setMois(initial), [initial]);
+  const plan = planSite(data, produit.id, site.id);
   const ouverts = Array.from(
     { length: 12 },
     (_, i) => partEcoulee(data.annee, i + 1, data.aujourdhui) > 0,
@@ -242,6 +244,12 @@ function LigneProduit({
         <h3 className="text-xl font-extrabold">{produit.nom}</h3>
         <p className="text-sm">
           Total {data.annee} : <b>{fmtQte(total, produit.unite)}</b>
+          {plan ? (
+            <span className="text-muted-foreground">
+              {" "}
+              · objectif {fmtQte(plan.annuel, produit.unite)}
+            </span>
+          ) : null}
         </p>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12">
@@ -265,7 +273,9 @@ function LigneProduit({
               aria-label={`${produit.nom} ${site.nom} ${MOIS_NOMS[i]} (${produit.unite})`}
               className="mt-0.5 h-10 w-full rounded-lg border bg-card px-1 text-center font-bold placeholder:font-normal placeholder:text-muted-foreground/70 focus:border-forest focus:outline-2 focus:outline-forest-soft disabled:bg-muted disabled:opacity-60"
             />
-            <span className="block text-[11px] text-muted-foreground">{produit.unite}</span>
+            <span className="block text-[11px] text-muted-foreground" title="Objectif du mois">
+              {plan ? `obj. ${fmtQte(plan.mois[i]!.quantite, "")}` : produit.unite}
+            </span>
           </label>
         ))}
       </div>

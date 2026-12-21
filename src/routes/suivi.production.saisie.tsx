@@ -36,7 +36,9 @@ type Mode = "jour" | "mois";
 function Saisie() {
   const { moi } = useSuiviAuth();
   const parMois = moi?.production?.objectifs === true;
-  const [mode, setMode] = useState<Mode>("jour");
+  // La saisie se fait par mois et par site (comme les objectifs) ; le jour le
+  // jour reste pour ceux qui n'ont pas ce droit, et en second choix.
+  const [mode, setMode] = useState<Mode>("mois");
   const [data, setData] = useState<EcranSaisieProduction | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [produit, setProduit] = useState("");
@@ -120,8 +122,8 @@ function Saisie() {
         <div className="mt-3 inline-flex rounded-xl border border-border bg-card p-1 font-bold">
           {(
             [
-              ["jour", "Au jour le jour"],
               ["mois", "Par mois et par site"],
+              ["jour", "Au jour le jour"],
             ] as const
           ).map(([m, l]) => (
             <button
