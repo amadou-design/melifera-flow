@@ -5,6 +5,7 @@ import {
   Building2,
   ClipboardList,
   Home,
+  LayoutGrid,
   LineChart,
   LogOut,
   Package,
@@ -30,14 +31,16 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/pesee", label: "Peser", icon: Scale },
   ],
   directeur: [{ to: "/suivi/chantiers", label: "Mes chantiers", icon: ClipboardList }],
+  // Accueil : la vue d'ensemble des BU (CEO et Président seulement).
   // Recentré sur la production (embouche et agriculture). Les autres écrans
   // (par activité, météo des chefs, stocks) restent ouverts par leur adresse
   // et depuis l'onglet Chantiers.
   dg: [
-    { to: "/suivi/production", label: "Production", icon: Sprout },
-    { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
-    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
-    { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
+    { to: "/suivi/bu", label: "Vue d'ensemble", court: "BU", icon: LayoutGrid },
+    { to: "/suivi/production", label: "Production", court: "Prod.", icon: Sprout },
+    { to: "/suivi/elevage/synthese", label: "Élevage", court: "Élevage", icon: PawPrint },
+    { to: "/suivi/resultats", label: "Résultats", court: "Résult.", icon: LineChart },
+    { to: "/suivi/direction", label: "Chantiers", court: "Chant.", icon: Building2 },
   ],
   ouvrier: [
     { to: "/suivi/elevage", label: "Saisie", icon: Home },
@@ -46,10 +49,11 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/production/saisie", label: "Production", court: "Récolte", icon: Sprout },
   ],
   president: [
-    { to: "/suivi/production", label: "Production", icon: Sprout },
-    { to: "/suivi/elevage/synthese", label: "Élevage", icon: PawPrint },
-    { to: "/suivi/resultats", label: "Résultats", icon: LineChart },
-    { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
+    { to: "/suivi/bu", label: "Vue d'ensemble", court: "BU", icon: LayoutGrid },
+    { to: "/suivi/production", label: "Production", court: "Prod.", icon: Sprout },
+    { to: "/suivi/elevage/synthese", label: "Élevage", court: "Élevage", icon: PawPrint },
+    { to: "/suivi/resultats", label: "Résultats", court: "Résult.", icon: LineChart },
+    { to: "/suivi/direction", label: "Chantiers", court: "Chant.", icon: Building2 },
   ],
 };
 
@@ -103,7 +107,7 @@ function navFor(
   if ((role === "dg" || role === "president") && droits?.charges?.lecture) {
     // Charges : CEO et Président seulement (droit vérifié par la base).
     const items = [...base];
-    items.splice(3, 0, { to: "/suivi/charges", label: "Charges", icon: Receipt });
+    items.splice(4, 0, { to: "/suivi/charges", label: "Charges", icon: Receipt });
     return items;
   }
   return base;

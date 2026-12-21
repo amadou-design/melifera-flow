@@ -1,0 +1,132 @@
+/**
+ * Vue d'ensemble des BU : la CEO (ordinateur) et le Président (téléphone)
+ * arrivent sur les 4 BU ; Production ouvre l'écran Production, les autres
+ * BU montrent le responsable et ses chantiers. Un directeur n'y a pas accès.
+ *
+ * Prérequis : base locale réinitialisée (tests/db/reset.sh), doublure
+ * Supabase sur 127.0.0.1:54321, application sur 127.0.0.1:8080.
+ *   node tests/e2e/vue-bu.cjs
+ */
+const { chromium, devices } = require("playwright");
+const { execFileSync } = require("node:child_process");
+
+const APP = process.env.APP_URL ?? "http://127.0.0.1:8080";
+const SHOTS = process.env.SHOTS_DIR ?? "/tmp/claude-0/shots/vue-bu";
+const PG = ["-h", "/var/tmp/pgsuivi", "-p", "54329", "-U", "postgres", "-d", "suivi_test"];
+const results = [];
+const db = (q) =>
+  execFileSync("psql", [...PG, "-tAc", q])
+    .toString()
+    .trim();
+function check(name, cond, detail = "") {
+  results.push({ name, ok: Boolean(cond), detail });
+  console.log(`${cond ? "✔" : "✘"} ${name}${detail ? ` — ${detail}` : ""}`);
+}
+async function login(page, email, password = "Pilote-2026!") {
+  await page.goto(`${APP}/suivi/connexion`);
+  await page.waitForSelector("button[type=submit]:not([disabled])");
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await page.click("button[type=submit]");
+  await page.waitForURL(/\/suivi\/(site|chantiers|direction|elevage|production|bu)/, {
+    timeout: 15000,
+  });
+}
+const shot = (page, name, fullPage = true) =>
+  page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage });
+
+(async () => {
+  execFileSync("mkdir", ["-p", SHOTS]);
+  execFileSync("psql", [...PG, "-q", "-f", "supabase/seed/suivi_test_production_sites.sql"]);
+  // Comptes de démonstration reliés aux responsables de BU.
+  db(`update suivi_invitations set user_id = null where id in ('gora-faye','bertrand-moliere')`);
+  db(
+    `update suivi_invitations set user_id = (select id from auth.users where email='moussa.sarr@demo.melifera.test') where id='gora-faye'`,
+  );
+  db(
+    `update suivi_invitations set user_id = (select id from auth.users where email='ousmane.ba@demo.melifera.test') where id='bertrand-moliere'`,
+  );
+  const browser = await chromium.launch();
+
+  // 1. CEO sur ordinateur.
+  const dg = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  await login(dg, "dg@demo.melifera.test");
+  check("La CEO arrive sur la vue d'ensemble des BU", dg.url().endsWith("/suivi/bu"), dg.url());
+  await dg.waitForSelector("[data-testid=bu-mflow]");
+  await dg.waitForSelector("text=Météo du");
+  await dg.waitForTimeout(1200);
+  const t = await dg.locator("main").innerText();
+  for (const nom of ["Production", "Immobilier", "Valorisation et dev", "MFlow"])
+    check(`Carte ${nom}`, t.includes(nom));
+  check(
+    "Valorisation reliée au compte du responsable",
+    /Valorisation et dev[\s\S]*Moussa Sarr/.test(t),
+  );
+  check(
+    "MFlow : Amadou Cissé, compte pas encore activé",
+    /Amadou Cissé\s*· compte pas encore activé/.test(t),
+  );
+  await shot(dg, "01-ceo-vue-ensemble-ordinateur");
+
+  await dg.click("[data-testid=bu-production]");
+  await dg.waitForURL(/\/suivi\/production$/);
+  await dg.waitForSelector("text=Météo de la production");
+  check("Production ouvre l'écran Production actuel", true);
+
+  await dg.goto(`${APP}/suivi/bu`);
+  await dg.click("[data-testid=bu-valorisation]");
+  await dg.waitForURL(/\/suivi\/bu\/valorisation$/);
+  await dg.waitForSelector("[data-testid=chantiers-bu] a");
+  const n = await dg.locator("[data-testid=chantiers-bu] a").count();
+  check("Valorisation : les chantiers de son responsable", n === 2, `${n}`);
+  check("Valorisation : lien Stock viande", (await dg.getByText("Stock viande").count()) > 0);
+  await dg.waitForTimeout(800);
+  await shot(dg, "02-ceo-bu-valorisation");
+  await dg.goto(`${APP}/suivi/bu/mflow`);
+  await dg.waitForSelector("text=Tableaux de la BU");
+  check(
+    "MFlow : lien Charges",
+    (await dg.locator("main").getByText("Charges", { exact: true }).count()) > 0,
+  );
+  await shot(dg, "03-ceo-bu-mflow");
+
+  // 2. Président sur téléphone.
+  const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  const pres = await ctx.newPage();
+  await login(pres, "president@demo.melifera.test");
+  check("Le Président arrive sur la vue d'ensemble", pres.url().endsWith("/suivi/bu"), pres.url());
+  await pres.waitForSelector("[data-testid=bu-mflow]");
+  await pres.waitForSelector("text=Météo du");
+  await pres.waitForTimeout(1200);
+  await shot(pres, "04-president-telephone-haut", false);
+  await shot(pres, "05-president-telephone-complet");
+  await pres.click("[data-testid=bu-immobilier]");
+  await pres.waitForURL(/\/suivi\/bu\/immobilier$/);
+  await pres.waitForSelector("[data-testid=chantiers-bu] a");
+  await pres.waitForTimeout(800);
+  check(
+    "Le Président n'a pas « Nouveau chantier »",
+    (await pres.getByText("Nouveau chantier").count()) === 0,
+  );
+  await shot(pres, "06-president-bu-immobilier");
+
+  // 3. Un directeur (Moussa, responsable de la Valorisation) n'y a pas accès.
+  const dir = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  await login(dir, "moussa.sarr@demo.melifera.test");
+  check(
+    "Le directeur n'a pas l'entrée « Vue d'ensemble »",
+    (await dir.getByText("Vue d'ensemble").count()) === 0,
+  );
+  await dir.goto(`${APP}/suivi/bu`);
+  await dir.waitForSelector("text=Accès non autorisé");
+  check("Le directeur est refusé sur /suivi/bu", true);
+  await shot(dir, "07-directeur-acces-refuse");
+
+  await browser.close();
+  const ko = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - ko.length}/${results.length} vérifications OK`);
+  process.exit(ko.length ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

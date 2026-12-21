@@ -29,6 +29,8 @@ import { Route as SuiviPeseeRouteImport } from './routes/suivi.pesee'
 import { Route as SuiviPresidentRouteImport } from './routes/suivi.president'
 import { Route as SuiviResultatsRouteImport } from './routes/suivi.resultats'
 import { Route as SuiviSiteRouteImport } from './routes/suivi.site'
+import { Route as SuiviBuIndexRouteImport } from './routes/suivi.bu.index'
+import { Route as SuiviBuIdRouteImport } from './routes/suivi.bu.$id'
 import { Route as SuiviChantiersIndexRouteImport } from './routes/suivi.chantiers.index'
 import { Route as SuiviChantiersIdRouteImport } from './routes/suivi.chantiers.$id'
 import { Route as SuiviElevageIndexRouteImport } from './routes/suivi.elevage.index'
@@ -146,6 +148,16 @@ const SuiviSiteRoute = SuiviSiteRouteImport.update({
   path: '/site',
   getParentRoute: () => SuiviRoute,
 } as any)
+const SuiviBuIndexRoute = SuiviBuIndexRouteImport.update({
+  id: '/bu/',
+  path: '/bu/',
+  getParentRoute: () => SuiviRoute,
+} as any)
+const SuiviBuIdRoute = SuiviBuIdRouteImport.update({
+  id: '/bu/$id',
+  path: '/bu/$id',
+  getParentRoute: () => SuiviRoute,
+} as any)
 const SuiviChantiersIndexRoute = SuiviChantiersIndexRouteImport.update({
   id: '/chantiers/',
   path: '/chantiers/',
@@ -249,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
+  '/suivi/bu/$id': typeof SuiviBuIdRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
   '/suivi/elevage/aliment': typeof SuiviElevageAlimentRoute
   '/suivi/elevage/pesee': typeof SuiviElevagePeseeRoute
@@ -260,6 +273,7 @@ export interface FileRoutesByFullPath {
   '/suivi/stocks/aliment': typeof SuiviStocksAlimentRoute
   '/suivi/stocks/viande': typeof SuiviStocksViandeRoute
   '/suivi/tache/$id': typeof SuiviTacheIdRoute
+  '/suivi/bu/': typeof SuiviBuIndexRoute
   '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
   '/suivi/elevage/': typeof SuiviElevageIndexRoute
   '/suivi/production/': typeof SuiviProductionIndexRoute
@@ -286,6 +300,7 @@ export interface FileRoutesByTo {
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes': typeof RequetesIndexRoute
   '/suivi': typeof SuiviIndexRoute
+  '/suivi/bu/$id': typeof SuiviBuIdRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
   '/suivi/elevage/aliment': typeof SuiviElevageAlimentRoute
   '/suivi/elevage/pesee': typeof SuiviElevagePeseeRoute
@@ -297,6 +312,7 @@ export interface FileRoutesByTo {
   '/suivi/stocks/aliment': typeof SuiviStocksAlimentRoute
   '/suivi/stocks/viande': typeof SuiviStocksViandeRoute
   '/suivi/tache/$id': typeof SuiviTacheIdRoute
+  '/suivi/bu': typeof SuiviBuIndexRoute
   '/suivi/chantiers': typeof SuiviChantiersIndexRoute
   '/suivi/elevage': typeof SuiviElevageIndexRoute
   '/suivi/production': typeof SuiviProductionIndexRoute
@@ -325,6 +341,7 @@ export interface FileRoutesById {
   '/suivi/site': typeof SuiviSiteRoute
   '/requetes/': typeof RequetesIndexRoute
   '/suivi/': typeof SuiviIndexRoute
+  '/suivi/bu/$id': typeof SuiviBuIdRoute
   '/suivi/chantiers/$id': typeof SuiviChantiersIdRoute
   '/suivi/elevage/aliment': typeof SuiviElevageAlimentRoute
   '/suivi/elevage/pesee': typeof SuiviElevagePeseeRoute
@@ -336,6 +353,7 @@ export interface FileRoutesById {
   '/suivi/stocks/aliment': typeof SuiviStocksAlimentRoute
   '/suivi/stocks/viande': typeof SuiviStocksViandeRoute
   '/suivi/tache/$id': typeof SuiviTacheIdRoute
+  '/suivi/bu/': typeof SuiviBuIndexRoute
   '/suivi/chantiers/': typeof SuiviChantiersIndexRoute
   '/suivi/elevage/': typeof SuiviElevageIndexRoute
   '/suivi/production/': typeof SuiviProductionIndexRoute
@@ -365,6 +383,7 @@ export interface FileRouteTypes {
     | '/suivi/site'
     | '/requetes/'
     | '/suivi/'
+    | '/suivi/bu/$id'
     | '/suivi/chantiers/$id'
     | '/suivi/elevage/aliment'
     | '/suivi/elevage/pesee'
@@ -376,6 +395,7 @@ export interface FileRouteTypes {
     | '/suivi/stocks/aliment'
     | '/suivi/stocks/viande'
     | '/suivi/tache/$id'
+    | '/suivi/bu/'
     | '/suivi/chantiers/'
     | '/suivi/elevage/'
     | '/suivi/production/'
@@ -402,6 +422,7 @@ export interface FileRouteTypes {
     | '/suivi/site'
     | '/requetes'
     | '/suivi'
+    | '/suivi/bu/$id'
     | '/suivi/chantiers/$id'
     | '/suivi/elevage/aliment'
     | '/suivi/elevage/pesee'
@@ -413,6 +434,7 @@ export interface FileRouteTypes {
     | '/suivi/stocks/aliment'
     | '/suivi/stocks/viande'
     | '/suivi/tache/$id'
+    | '/suivi/bu'
     | '/suivi/chantiers'
     | '/suivi/elevage'
     | '/suivi/production'
@@ -440,6 +462,7 @@ export interface FileRouteTypes {
     | '/suivi/site'
     | '/requetes/'
     | '/suivi/'
+    | '/suivi/bu/$id'
     | '/suivi/chantiers/$id'
     | '/suivi/elevage/aliment'
     | '/suivi/elevage/pesee'
@@ -451,6 +474,7 @@ export interface FileRouteTypes {
     | '/suivi/stocks/aliment'
     | '/suivi/stocks/viande'
     | '/suivi/tache/$id'
+    | '/suivi/bu/'
     | '/suivi/chantiers/'
     | '/suivi/elevage/'
     | '/suivi/production/'
@@ -613,6 +637,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviSiteRouteImport
       parentRoute: typeof SuiviRoute
     }
+    '/suivi/bu/': {
+      id: '/suivi/bu/'
+      path: '/bu'
+      fullPath: '/suivi/bu/'
+      preLoaderRoute: typeof SuiviBuIndexRouteImport
+      parentRoute: typeof SuiviRoute
+    }
+    '/suivi/bu/$id': {
+      id: '/suivi/bu/$id'
+      path: '/bu/$id'
+      fullPath: '/suivi/bu/$id'
+      preLoaderRoute: typeof SuiviBuIdRouteImport
+      parentRoute: typeof SuiviRoute
+    }
     '/suivi/chantiers/': {
       id: '/suivi/chantiers/'
       path: '/chantiers'
@@ -739,6 +777,7 @@ interface SuiviRouteChildren {
   SuiviResultatsRoute: typeof SuiviResultatsRoute
   SuiviSiteRoute: typeof SuiviSiteRoute
   SuiviIndexRoute: typeof SuiviIndexRoute
+  SuiviBuIdRoute: typeof SuiviBuIdRoute
   SuiviChantiersIdRoute: typeof SuiviChantiersIdRoute
   SuiviElevageAlimentRoute: typeof SuiviElevageAlimentRoute
   SuiviElevagePeseeRoute: typeof SuiviElevagePeseeRoute
@@ -750,6 +789,7 @@ interface SuiviRouteChildren {
   SuiviStocksAlimentRoute: typeof SuiviStocksAlimentRoute
   SuiviStocksViandeRoute: typeof SuiviStocksViandeRoute
   SuiviTacheIdRoute: typeof SuiviTacheIdRoute
+  SuiviBuIndexRoute: typeof SuiviBuIndexRoute
   SuiviChantiersIndexRoute: typeof SuiviChantiersIndexRoute
   SuiviElevageIndexRoute: typeof SuiviElevageIndexRoute
   SuiviProductionIndexRoute: typeof SuiviProductionIndexRoute
@@ -768,6 +808,7 @@ const SuiviRouteChildren: SuiviRouteChildren = {
   SuiviResultatsRoute: SuiviResultatsRoute,
   SuiviSiteRoute: SuiviSiteRoute,
   SuiviIndexRoute: SuiviIndexRoute,
+  SuiviBuIdRoute: SuiviBuIdRoute,
   SuiviChantiersIdRoute: SuiviChantiersIdRoute,
   SuiviElevageAlimentRoute: SuiviElevageAlimentRoute,
   SuiviElevagePeseeRoute: SuiviElevagePeseeRoute,
@@ -779,6 +820,7 @@ const SuiviRouteChildren: SuiviRouteChildren = {
   SuiviStocksAlimentRoute: SuiviStocksAlimentRoute,
   SuiviStocksViandeRoute: SuiviStocksViandeRoute,
   SuiviTacheIdRoute: SuiviTacheIdRoute,
+  SuiviBuIndexRoute: SuiviBuIndexRoute,
   SuiviChantiersIndexRoute: SuiviChantiersIndexRoute,
   SuiviElevageIndexRoute: SuiviElevageIndexRoute,
   SuiviProductionIndexRoute: SuiviProductionIndexRoute,
