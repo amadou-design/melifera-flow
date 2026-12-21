@@ -11,6 +11,7 @@ import {
 } from "@/components/suivi/ProductionUi";
 import { DetailProduit } from "@/components/suivi/ProductionDetail";
 import { PartsSites, SurfacesSites } from "@/components/suivi/SitesProduction";
+import { ProductionTabs } from "@/components/suivi/ProductionTabs";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import { isoDay } from "@/lib/suivi/dates";
@@ -92,6 +93,7 @@ function Production() {
 
   return (
     <SuiviShell>
+      <ProductionTabs />
       <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
         Embouche et agriculture
       </p>

@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { ProductionTabs } from "@/components/suivi/ProductionTabs";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { suiviApi, type ResultatMensuel } from "@/lib/suivi/api";
@@ -82,6 +83,7 @@ function Resultats() {
 
   return (
     <SuiviShell>
+      <ProductionTabs />
       <h1 className="text-2xl font-extrabold">Résultats de l'embouche bovine</h1>
       <p className="text-muted-foreground">
         Ce qui est entré (ventes), sorti (coûts directs) et gagné (marge brute), mois par mois en 2026.

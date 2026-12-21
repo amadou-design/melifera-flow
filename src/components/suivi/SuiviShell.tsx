@@ -6,7 +6,7 @@ import {
   ClipboardList,
   Home,
   LayoutGrid,
-  LineChart,
+  Target,
   LogOut,
   Package,
   PawPrint,
@@ -18,12 +18,23 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { suiviApi } from "@/lib/suivi/api";
 import { homeForRole, useSuiviAuth } from "@/lib/suivi/auth";
 import { ROLE_LABEL, type SuiviRole } from "@/lib/suivi/types";
 import { cn } from "@/lib/utils";
 
 /** `court` : libellé de la barre du bas sur téléphone, quand il y a beaucoup d'entrées. */
-type NavItem = { to: string; label: string; icon: typeof Home; court?: string };
+type NavItem = {
+  to: string;
+  label: string;
+  icon: typeof Home;
+  court?: string;
+  /** Autres écrans où cette entrée reste allumée. */
+  aussi?: string[];
+};
+
+/** Écrans de la BU Production, ouverts depuis la vue d'ensemble. */
+const PRODUCTION_BU = ["/suivi/production", "/suivi/elevage", "/suivi/resultats"];
 
 const NAV: Record<SuiviRole, NavItem[]> = {
   chef_site: [
@@ -31,16 +42,11 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/pesee", label: "Peser", icon: Scale },
   ],
   directeur: [{ to: "/suivi/chantiers", label: "Mes chantiers", icon: ClipboardList }],
-  // Accueil : la vue d'ensemble des BU (CEO et Président seulement).
-  // Recentré sur la production (embouche et agriculture). Les autres écrans
-  // (par activité, météo des chefs, stocks) restent ouverts par leur adresse
-  // et depuis l'onglet Chantiers.
+  // CEO et Président : la vue d'ensemble des BU ; Production, Élevage et
+  // Résultats ne s'ouvrent que depuis la carte Production (onglets de la BU).
   dg: [
-    { to: "/suivi/bu", label: "Vue d'ensemble", court: "BU", icon: LayoutGrid },
-    { to: "/suivi/production", label: "Production", court: "Prod.", icon: Sprout },
-    { to: "/suivi/elevage/synthese", label: "Élevage", court: "Élevage", icon: PawPrint },
-    { to: "/suivi/resultats", label: "Résultats", court: "Résult.", icon: LineChart },
-    { to: "/suivi/direction", label: "Chantiers", court: "Chant.", icon: Building2 },
+    { to: "/suivi/bu", label: "Vue d'ensemble", icon: LayoutGrid, aussi: PRODUCTION_BU },
+    { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
   ],
   ouvrier: [
     { to: "/suivi/elevage", label: "Saisie", icon: Home },
@@ -49,11 +55,8 @@ const NAV: Record<SuiviRole, NavItem[]> = {
     { to: "/suivi/production/saisie", label: "Production", court: "Récolte", icon: Sprout },
   ],
   president: [
-    { to: "/suivi/bu", label: "Vue d'ensemble", court: "BU", icon: LayoutGrid },
-    { to: "/suivi/production", label: "Production", court: "Prod.", icon: Sprout },
-    { to: "/suivi/elevage/synthese", label: "Élevage", court: "Élevage", icon: PawPrint },
-    { to: "/suivi/resultats", label: "Résultats", court: "Résult.", icon: LineChart },
-    { to: "/suivi/direction", label: "Chantiers", court: "Chant.", icon: Building2 },
+    { to: "/suivi/bu", label: "Vue d'ensemble", icon: LayoutGrid, aussi: PRODUCTION_BU },
+    { to: "/suivi/direction", label: "Chantiers", icon: Building2 },
   ],
 };
 
@@ -69,6 +72,7 @@ function navFor(
     production?: { lecture: boolean; objectifs: boolean; saisie: boolean } | undefined;
     charges?: { lecture: boolean } | undefined;
   },
+  mesBu: { id: string; nom: string }[] = [],
 ): NavItem[] {
   if (!role) return [];
   const base = NAV[role];
@@ -94,6 +98,15 @@ function navFor(
       });
     if (stocks?.lecture && !production?.objectifs)
       items.push({ to: "/suivi/stocks", label: "Stocks", icon: Package });
+    // Responsable d'une BU : ses objectifs (ex. Bertrand, Immobilier).
+    for (const b of mesBu)
+      if (b.id !== "production")
+        items.push({
+          to: `/suivi/bu/${b.id}`,
+          label: `Objectifs ${b.nom}`,
+          court: "Objectifs",
+          icon: Target,
+        });
     return items;
   }
   if (role === "chef_site") {
@@ -107,10 +120,42 @@ function navFor(
   if ((role === "dg" || role === "president") && droits?.charges?.lecture) {
     // Charges : CEO et Président seulement (droit vérifié par la base).
     const items = [...base];
-    items.splice(4, 0, { to: "/suivi/charges", label: "Charges", icon: Receipt });
+    items.splice(1, 0, { to: "/suivi/charges", label: "Charges", icon: Receipt });
     return items;
   }
   return base;
+}
+
+/** BU dont la personne est responsable (gardées sur l'appareil pour le hors connexion). */
+function useMesBu(uid: string | undefined): { id: string; nom: string }[] {
+  const [bus, setBus] = useState<{ id: string; nom: string }[]>([]);
+  useEffect(() => {
+    if (!uid) return setBus([]);
+    const key = `melifera.suivi.mesbu.${uid}`;
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) setBus(JSON.parse(raw) as { id: string; nom: string }[]);
+    } catch {
+      /* ignore */
+    }
+    let alive = true;
+    suiviApi
+      .mesBu()
+      .then((b) => {
+        if (!alive) return;
+        setBus(b);
+        try {
+          localStorage.setItem(key, JSON.stringify(b));
+        } catch {
+          /* ignore */
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
+  return bus;
 }
 
 export function useOnline(): boolean {
@@ -143,22 +188,29 @@ export function SuiviShell({
   back,
 }: {
   children: ReactNode;
-  back?: { to: string; label: string };
+  back?: { to: string; label: string } | undefined;
 }) {
   const { moi, role, setRole, signOut } = useSuiviAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const online = useOnline();
   const [menu, setMenu] = useState(false);
-  const items = navFor(role, {
-    elevage: moi?.elevage,
-    stocks: moi?.stocks,
-    production: moi?.production,
-    charges: moi?.charges,
-  });
+  const mesBu = useMesBu(role === "directeur" ? moi?.id : undefined);
+  const items = navFor(
+    role,
+    {
+      elevage: moi?.elevage,
+      stocks: moi?.stocks,
+      production: moi?.production,
+      charges: moi?.charges,
+    },
+    mesBu,
+  );
   // Entrée active : celle dont le chemin correspond le plus précisément.
   const activeTo = items
-    .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
+    .filter((i) =>
+      [i.to, ...(i.aussi ?? [])].some((p) => pathname === p || pathname.startsWith(`${p}/`)),
+    )
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
 
   const switchRole = (r: SuiviRole) => {
