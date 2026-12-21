@@ -5,11 +5,11 @@
 // fictifs. Si le registre change (ajout, sortie, changement d'enclos), la page
 // renvoie la liste et la maquette se recharge avec le nouveau troupeau.
 //
-// Emplacement : un enclos du registre nommé comme un box ou un parc de la
-// maquette (« A01 », « Box B03 », « Parc 2 », « P3A »…) y place ses bovins.
+// Emplacement : un enclos du registre nommé comme un box ou un enclos de la
+// maquette (« BG3 », « Box BD1 », « Enclos G2 », « D1 »…) y place ses bovins.
 // Sinon, emplacement indicatif par type : veaux dans les box (2 par box),
-// bœufs d'engraissement dans les parcs 1 et 2, vaches laitières dans les
-// parcs 3A et 3B. Les bovins d'un même enclos du registre restent ensemble.
+// bœufs d'engraissement dans les enclos G1 et G2, vaches laitières dans les
+// enclos D1 et D2. Les bovins d'un même enclos du registre restent ensemble.
 (() => {
   const zones = geometry.zones;
   const byId = Object.fromEntries(zones.map((z) => [z.id, z]));
@@ -26,11 +26,18 @@
       .sort()
       .join("|");
 
+  // Nomenclature Melifera : enclos G1, G2 (gauche) et D1, D2 (droite) ; box
+  // BG1…BG7 et BD1…BD7. Les anciens noms (A01, B03, Parc 2, P3A) restent compris.
+  const ENCLOS = { G1: "P1", G2: "P2", D1: "P3A", D2: "P3B" };
   function zoneNommee(b) {
-    const texte = ((b.lot_code || "") + " " + (b.lot || "")).toUpperCase();
-    let m = texte.match(/(?:^|[^A-Z0-9])(?:BOX\s*)?([AB])\s*0?([1-7])(?![0-9A-Z])/);
+    const texte = " " + ((b.lot_code || "") + " " + (b.lot || "")).toUpperCase() + " ";
+    let m = texte.match(/[^A-Z0-9](?:BOX\s*)?B\s*([GD])\s*([1-7])(?![0-9A-Z])/);
+    if (m) return (m[1] === "G" ? "A0" : "B0") + m[2];
+    m = texte.match(/[^A-Z0-9](?:ENCLOS\s*)?([GD])\s*([12])(?![0-9A-Z])/);
+    if (m) return ENCLOS[m[1] + m[2]];
+    m = texte.match(/[^A-Z0-9](?:BOX\s*)?([AB])\s*0?([1-7])(?![0-9A-Z])/);
     if (m) return m[1] + "0" + m[2];
-    m = texte.match(/PARC\s*(3\s*[AB]|[12])(?![0-9A-Z])/) || texte.match(/(?:^|[^A-Z0-9])P(3[AB]|[12])(?![0-9A-Z])/);
+    m = texte.match(/PARC\s*(3\s*[AB]|[12])(?![0-9A-Z])/) || texte.match(/[^A-Z0-9]P(3[AB]|[12])(?![0-9A-Z])/);
     if (m) return "P" + m[1].replace(/\s+/g, "");
     return null;
   }
@@ -134,7 +141,7 @@
     construire(bovins);
     window.REGISTRE.signature = sig;
     if (attente) attente.hidden = true;
-    charger(["app.js?v=6", "animation.js?v=6"]);
+    charger(["app.js?v=7", "animation.js?v=7"]);
   }
 
   window.addEventListener("message", (e) => {

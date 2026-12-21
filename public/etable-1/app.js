@@ -19,6 +19,8 @@ $$('[data-i]').forEach(el=>el.innerHTML=svg(el.dataset.i));
 const barn=$('#barn'),stage=$('#stage'),model=$('#model'),map=$('#map'),labels=$('#labels'),panel=$('#panel'),tip=$('#tip'),workspace=$('#workspace'),query=$('#query'),results=$('#results');
 const pens=[],animals=[],byID={},statusNames={ok:'Occupé',warn:'À surveiller',empty:'Vide'};
 // Registre Melifera (voir registre.js) : bovins présents, rangés par enclos.
+// Nomenclature Melifera : enclos G1, G2 à gauche et D1, D2 à droite en entrant ; box BG1…BG7 (gauche) et BD1…BD7 (droite), numérotés depuis l'entrée.
+const NOMS={P1:'G1',P2:'G2',P3A:'D1',P3B:'D2'};for(let i=1;i<=7;i++){NOMS['A0'+i]='BG'+i;NOMS['B0'+i]='BD'+i}
 const REG=window.REGISTRE,CAT={veau:'Veau',boeuf:'Bœuf d’engraissement',vache_laitiere:'Vache laitière'};
 const PESE={veau:true,boeuf:true};
 const jours=d=>d?Math.floor((Date.now()-Date.parse(d))/864e5):null;
@@ -30,7 +32,7 @@ const when=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toLocaleDate
 const num=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:1});
 function registrePen(z){
  const {id}=z,park=id.startsWith('P');
- const pen={...z,park,name:park?'Parc '+id.slice(1):'Box '+id,animals:[],alert:null,mid:z.focus[0]};
+ const code=NOMS[id]||id,pen={...z,park,code,name:park?'Enclos '+code:'Box '+code,animals:[],alert:null,mid:z.focus[0]};
  for(const ix of z.members){
    const b=REG.bovins[ix],late=PESE[b.categorie]&&(jours(b.date_poids)??99)>30;
    const a={pen,id:b.id,tag:b.boucle,breed:CAT[b.categorie]||b.categorie,categorie:b.categorie,race:b.race||'',
@@ -45,11 +47,10 @@ function registrePen(z){
 }
 geometry.zones.forEach(registrePen);
 const np=pens.filter(p=>p.park).length;
-const parkCount=new Set(pens.filter(p=>p.park).map(p=>p.id.match(/^P[0-9]+/)[0])).size;
 let covered=false;
 const roof=$('#roof');
 const summary=$('#summary');
-summary.innerHTML='<span>'+icon('cow')+nBov(animals.length)+'</span><span>'+icon('grid')+(pens.length-np)+' box et '+parkCount+' parcs</span><button id="alerts">'+icon('alert')+(n=>n+' alerte'+(n>1?'s':''))(pens.filter(p=>p.alert).length)+'</button>';
+summary.innerHTML='<span>'+icon('cow')+nBov(animals.length)+'</span><span>'+icon('grid')+(pens.length-np)+' box et '+np+' enclos</span><button id="alerts">'+icon('alert')+(n=>n+' alerte'+(n>1?'s':''))(pens.filter(p=>p.alert).length)+'</button>';
 let mode='3d',reverse=false,zoom=1,dx=0,dy=0,selected=null,filter='',hover=null,tab='all',page='',view='',picture='',base=1,ww,hh,tx,ty,vertical=false;
 const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
 const pt=(x,y,z=1)=>{
@@ -151,7 +152,7 @@ function draw(){
    markup+='<polygon data-id="'+p.id+'" points="'+corners.join(' ')+'" class="'+cls+'"/>';
    if(p.park&&mode==='3d')leads+='<line class="lead" x1="'+start[0]+'" y1="'+start[1]+'" x2="'+x+'" y2="'+y+'"/>';
    const compact=wide?scale<7.7:scale<4.9;
-   const label=p.park?((wide||mode==='2d'&&scale>10?p.name:p.id)+' <strong>'+p.count+'</strong>'):p.id;
+   const label=p.park?((wide||mode==='2d'&&scale>10?p.name:p.code)+' <strong>'+p.count+'</strong>'):p.code;
    pins+='<button style="left:'+((x+ww/2)*scale)+'px;top:'+((y+hh/2)*scale)+'px;font-size:'+(p.park?clip(scale*1.25,11,15):font)+'px" data-id="'+p.id+'" class="pin '+(p.park?'park ':compact?'dot ':'')+cls+'" aria-label="'+p.name+', '+nBov(p.animals.length)+', '+statusNames[p.status]+'" aria-pressed="'+(p===selected)+'"><em></em>'+label+'</button>'
  }
  if(lid){
@@ -283,10 +284,10 @@ function showList(t='all'){
 function showPen(p){
  const index=pens.indexOf(p),prev=pens[(index+pens.length-1)%pens.length],next=pens[(index+1)%pens.length];
  const nav=back('Liste des enclos','list');
- const description=p.id==='P3A'?'Côté entrée':p.id==='P3B'?'Côté fond':p.park?'Espace collectif sans box':'Rangée '+p.id[0];
+ const description=p.park?(p.side?'À droite en entrant':'À gauche en entrant')+(p.id==='P1'||p.id==='P3A'?', côté entrée':', côté fond'):'Box '+(p.side?'droite':'gauche')+', n° '+p.id.slice(-1)+' depuis l’entrée';
  const h=header(nav,p.name,'<div class="subtitle">'+chip(p)+' '+nBov(p.animals.length)+' · '+description+'</div>');
  const rows=p.animals.map(a=>'<button class="row" data-tag="'+esc(a.tag)+'"><i class="badge">'+svg('cow')+'</i><div>'+esc(a.tag)+'<small>'+esc(a.breed)+'</small></div><div class="right">'+(a.weight!=null?num(a.weight)+' kg':'—')+'<small class="'+(a.alert?'warn':'')+'">'+dateFr(a.date)+'</small></div>'+icon('next')+'</button>').join('');
- const footer='<div class="panelbottom spread"><button class="bottom-btn" data-pen="'+prev.id+'">'+icon('prev')+prev.id+'</button><small>Étable 1 · Registre</small><button class="bottom-btn" data-pen="'+next.id+'">'+next.id+icon('next')+'</button></div>';
+ const footer='<div class="panelbottom spread"><button class="bottom-btn" data-pen="'+prev.id+'">'+icon('prev')+prev.code+'</button><small>Étable 1 · Registre</small><button class="bottom-btn" data-pen="'+next.id+'">'+next.code+icon('next')+'</button></div>';
  const content=rows?((p.alert?'<div class="alert">'+icon('alert')+esc(p.alert)+'</div>':'')+'<h3>Bovins présents</h3>'+rows+'<p class="muted" style="padding:16px 6px">Emplacement dans l’étable indicatif : '+esc([...new Set(p.animals.map(a=>a.lot||'sans enclos'))].join(', '))+' au registre.</p>'):'<div class="blank">'+icon('barn')+'Aucun bovin dans cet enclos.</div>';
  display(h+'<div class="scroll">'+content+'</div>'+footer,'pen',p)
 }
@@ -316,10 +317,10 @@ function search(){clearTip();
  const clean=s=>s.toLowerCase().replace(/[\s-]/g,'');
  const q=clean(query.value);
  cursor=0;
- matches=[...pens.filter(p=>clean('Enclos'+p.name).includes(q)||clean(p.id.replace('0','')).startsWith(q)),...animals.filter(a=>clean(a.tag).includes(q)||clean(a.breed).includes(q))];
+ matches=[...pens.filter(p=>clean(p.name).includes(q)||clean(p.code).startsWith(q)),...animals.filter(a=>clean(a.tag).includes(q)||clean(a.breed).includes(q))];
  if(!q)matches=[...pens.slice(-np),...pens.slice(0,2),...animals.slice(0,4)];
  $('#clear').hidden=false;$('kbd').hidden=true;
- results.innerHTML='<div style="padding:8px 10px" class="muted">'+(q?matches.length+' résultat'+(matches.length>1?'s':''):'Suggestions')+'</div>'+matches.map((m,i)=>'<button class="'+(i?'':'active')+'" data-result="'+i+'">'+(m.id?'<em class="'+m.status+'"></em>'+m.name+'<small>'+nBov(m.animals.length)+'</small>':icon('tag')+esc(m.tag)+'<small>'+esc(m.breed)+' · '+m.pen.id+'</small>')+'</button>').join('')+(matches.length?'':'<p class="blank">Essayez « A01 »'+(animals[0]?' ou « '+esc(animals[0].tag)+' »':'')+'.</p>');
+ results.innerHTML='<div style="padding:8px 10px" class="muted">'+(q?matches.length+' résultat'+(matches.length>1?'s':''):'Suggestions')+'</div>'+matches.map((m,i)=>'<button class="'+(i?'':'active')+'" data-result="'+i+'">'+(m.id?'<em class="'+m.status+'"></em>'+m.name+'<small>'+nBov(m.animals.length)+'</small>':icon('tag')+esc(m.tag)+'<small>'+esc(m.breed)+' · '+m.pen.code+'</small>')+'</button>').join('')+(matches.length?'':'<p class="blank">Essayez « BG1 »'+(animals[0]?' ou « '+esc(animals[0].tag)+' »':'')+'.</p>');
  results.hidden=false;results.scrollTop=0
 }
 function choose(i){
@@ -350,7 +351,7 @@ document.addEventListener('keydown',e=>{
 });
 function resize(){
  if(!selected){dx=dy=0}clearTip();layout();
- query.placeholder=innerWidth<=1220?'Boucle, box, parc…':'Rechercher une boucle, un box, un parc…'
+ query.placeholder=innerWidth<=1220?'Boucle, box, enclos…':'Rechercher une boucle, un box, un enclos…'
 }
 window.addEventListener('resize',resize);
 resize();document.fonts.ready.then(layout);
