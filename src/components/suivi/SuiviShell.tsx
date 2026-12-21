@@ -20,6 +20,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { suiviApi } from "@/lib/suivi/api";
 import { homeForRole, useSuiviAuth } from "@/lib/suivi/auth";
+import { garderHorsLigne } from "@/lib/suivi/hors-ligne";
 import { ROLE_LABEL, type SuiviRole } from "@/lib/suivi/types";
 import { cn } from "@/lib/utils";
 
@@ -206,6 +207,10 @@ export function SuiviShell({
     },
     mesBu,
   );
+  const pagesMenu = items.map((i) => i.to).join("|");
+  useEffect(() => {
+    if (moi) garderHorsLigne(pagesMenu.split("|"));
+  }, [moi, pagesMenu]);
   // Entrée active : celle dont le chemin correspond le plus précisément.
   const activeTo = items
     .filter((i) =>

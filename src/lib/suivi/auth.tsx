@@ -17,7 +17,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 
-import { suiviApi } from "./api";
+import { leverAttenteRenouvellement, suiviApi } from "./api";
 import type { Moi, SuiviRole } from "./types";
 
 interface SuiviAuthValue {
@@ -44,6 +44,28 @@ function defaultRole(roles: SuiviRole[]): SuiviRole | null {
   if (roles.includes("directeur")) return "directeur";
   if (roles.includes("ouvrier")) return "ouvrier";
   return null;
+}
+
+// Copie de la dernière session, pour ouvrir l'application sans réseau quand
+// le jeton d'accès a expiré (le renouvellement attend le retour du réseau).
+const SESSION_HORS_LIGNE = "melifera.suivi.session-hors-ligne";
+
+function garderSession(s: Session | null) {
+  try {
+    if (s) localStorage.setItem(SESSION_HORS_LIGNE, JSON.stringify(s));
+    else localStorage.removeItem(SESSION_HORS_LIGNE);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Session gardée, seulement si l'échec vient du réseau (pas d'une déconnexion). */
+function sessionHorsLigne(error: { name?: string } | null | undefined): Session | null {
+  const reseau =
+    (typeof navigator !== "undefined" && !navigator.onLine) ||
+    error?.name === "AuthRetryableFetchError";
+  if (!reseau) return null;
+  return readJson<Session>(SESSION_HORS_LIGNE);
 }
 
 function readJson<T>(key: string): T | null {
@@ -123,20 +145,60 @@ export function SuiviAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    void supabase.auth.getSession().then(async ({ data }) => {
+    let horsLigne = false;
+    // Démarrage sans réseau : la session de l'appareil tout de suite (le
+    // renouvellement du jeton, lui, attendrait le réseau de longues secondes).
+    const locale =
+      typeof navigator !== "undefined" && !navigator.onLine ? sessionHorsLigne(null) : null;
+    if (locale) {
+      horsLigne = true;
+      setSession(locale);
+      void loadMoi(locale);
+      setReady(true);
+    }
+    void supabase.auth.getSession().then(async ({ data, error }) => {
       if (!alive) return;
-      setSession(data.session);
-      await loadMoi(data.session);
+      let s = data.session;
+      if (s) {
+        garderSession(s);
+        horsLigne = false;
+      } else {
+        s = sessionHorsLigne(error);
+        if (s === null && locale && !navigator.onLine) return;
+        horsLigne = s !== null;
+      }
+      setSession(s);
+      await loadMoi(s);
       if (alive) setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      // Sans réseau, l'absence de session vient du renouvellement impossible :
+      // on garde la session de l'appareil jusqu'au retour du réseau.
+      if (!s && event !== "SIGNED_OUT" && (horsLigne || sessionHorsLigne(null))) return;
+      if (s) {
+        horsLigne = false;
+        garderSession(s);
+      } else if (event === "SIGNED_OUT") garderSession(null);
       setSession(s);
       if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED")
         void loadMoi(s);
     });
+    // Retour du réseau : la session est renouvelée (jeton frais pour la file d'envoi).
+    const onOnline = () => {
+      leverAttenteRenouvellement();
+      if (!horsLigne) return;
+      void supabase.auth.getSession().then(({ data }) => {
+        if (!alive || !data.session) return;
+        horsLigne = false;
+        garderSession(data.session);
+        setSession(data.session);
+      });
+    };
+    window.addEventListener("online", onOnline);
     return () => {
       alive = false;
       sub.subscription.unsubscribe();
+      window.removeEventListener("online", onOnline);
     };
   }, [loadMoi]);
 
@@ -163,6 +225,7 @@ export function SuiviAuthProvider({ children }: { children: ReactNode }) {
         return error.message === "Invalid login credentials"
           ? "Adresse ou mot de passe incorrect."
           : error.message;
+      garderSession(data.session);
       setSession(data.session);
       await loadMoi(data.session);
       return null;
@@ -172,6 +235,7 @@ export function SuiviAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
+    garderSession(null);
     setSession(null);
     setMoi(null);
     setRoleState(null);

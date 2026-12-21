@@ -20,6 +20,7 @@ import { useOnline } from "@/components/suivi/SuiviShell";
 import { fmtDay } from "@/lib/suivi/dates";
 import { CATEGORIE_COULEUR, CATEGORIE_PLURIEL, type Categorie } from "@/lib/suivi/elevage";
 import { usePeseeQueue } from "@/lib/suivi/queue-context";
+import type { PendingPesee } from "@/lib/suivi/pesee-queue";
 import { cn } from "@/lib/utils";
 
 export const champ =
@@ -57,10 +58,20 @@ export function SitePicker({
 }
 
 /** Saisies gardées sur l'appareil, en attente de réseau ou refusées. */
-export function SaisiesEnAttente({ siteId }: { siteId: string }) {
+export function SaisiesEnAttente({
+  siteId,
+  types,
+}: {
+  siteId?: string;
+  types?: NonNullable<PendingPesee["type"]>[];
+}) {
   const { pending, syncing, flush, discard } = usePeseeQueue();
   const online = useOnline();
-  const mine = pending.filter((p) => p.siteId === siteId);
+  const mine = pending.filter(
+    (p) =>
+      (siteId === undefined || p.siteId === siteId) &&
+      (types === undefined || types.includes(p.type ?? "pesee")),
+  );
   if (mine.length === 0) return null;
   const waiting = mine.filter((p) => !p.refus);
   return (
@@ -88,11 +99,16 @@ export function SaisiesEnAttente({ siteId }: { siteId: string }) {
         {mine.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card px-3 py-2">
             <span className="flex-1">
-              <b>{p.type === "ration" ? "Aliment" : "Pesée"}</b> · {p.boucle} ·{" "}
+              <b>
+                {p.type === "ration" ? "Aliment" : p.type === "production" ? "Récolte" : "Pesée"}
+              </b>{" "}
+              · {p.boucle} ·{" "}
               {p.type === "ration" && p.ration
                 ? `${p.ration.alimentNom} ${p.ration.quantite} kg`
-                : `${p.poids} kg`}{" "}
-              · {fmtDay(p.date)}
+                : p.type === "production" && p.production
+                  ? `${p.production.quantite} ${p.production.unite}`
+                  : `${p.poids} kg`}
+              {p.photo ? " · avec photo" : ""} · {fmtDay(p.date)}
               {p.refus ? (
                 <span className="block font-semibold text-wx-bad">Refusée : {p.refus}</span>
               ) : null}
