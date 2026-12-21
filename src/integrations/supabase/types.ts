@@ -815,6 +815,7 @@ export type Database = {
         Row: {
           chantier_id: string | null
           code: string
+          etable: string
           id: string
           libelle: string
           site_id: string
@@ -823,6 +824,7 @@ export type Database = {
         Insert: {
           chantier_id?: string | null
           code: string
+          etable?: string
           id?: string
           libelle: string
           site_id: string
@@ -830,6 +832,7 @@ export type Database = {
         Update: {
           chantier_id?: string | null
           code?: string
+          etable?: string
           id?: string
           libelle?: string
           site_id?: string
@@ -949,7 +952,9 @@ export type Database = {
           bovin_id: string
           date_pesee: string
           id: string
+          modifiee_le: string | null
           poids_kg: number
+          poids_saisi_kg: number | null
           recue_le: string
           saisie_le: string
           site_id: string
@@ -960,7 +965,9 @@ export type Database = {
           bovin_id: string
           date_pesee: string
           id: string
+          modifiee_le?: string | null
           poids_kg: number
+          poids_saisi_kg?: number | null
           recue_le?: string
           saisie_le?: string
           site_id: string
@@ -970,7 +977,9 @@ export type Database = {
           bovin_id?: string
           date_pesee?: string
           id?: string
+          modifiee_le?: string | null
           poids_kg?: number
+          poids_saisi_kg?: number | null
           recue_le?: string
           saisie_le?: string
           site_id?: string
@@ -1809,6 +1818,10 @@ export type Database = {
           kg: number
         }[]
       }
+      suivi_corriger_pesee: {
+        Args: { p_id: string; p_poids: number }
+        Returns: Json
+      }
       suivi_creer_chantier: {
         Args: {
           p_activite: string
@@ -1828,6 +1841,10 @@ export type Database = {
       suivi_dirige: { Args: { p_chantier: string }; Returns: boolean }
       suivi_elevage_journal: { Args: { p_jours?: number }; Returns: Json }
       suivi_elevage_saisie: { Args: { p_site?: string }; Returns: Json }
+      suivi_elevage_saisies_jour: {
+        Args: { p_jour: string; p_site: string }
+        Returns: Json
+      }
       suivi_elevage_synthese: { Args: { p_jours?: number }; Returns: Json }
       suivi_enregistrer_animal: {
         Args: {
@@ -1964,6 +1981,15 @@ export type Database = {
         }
         Returns: Json
       }
+      suivi_fixer_production_mois: {
+        Args: {
+          p_annee: number
+          p_mois: number[]
+          p_produit: string
+          p_site: string
+        }
+        Returns: Json
+      }
       suivi_gere_elevage: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_gere_viande: { Args: Record<PropertyKey, never>; Returns: boolean }
       suivi_importe_charges: {
@@ -2026,9 +2052,17 @@ export type Database = {
         Returns: Json
       }
       suivi_moi: { Args: Record<PropertyKey, never>; Returns: Json }
+      suivi_nom_enclos: {
+        Args: { p_code: string; p_etable: string; p_libelle: string }
+        Returns: string
+      }
       suivi_nom_responsable: {
         Args: { p_responsable: string; p_responsable_id: string }
         Returns: string
+      }
+      suivi_nommer_enclos: {
+        Args: { p_etable: string; p_id: string; p_nom: string }
+        Returns: Json
       }
       suivi_pesees_lot: {
         Args: { p_au: string; p_du: string; p_lot: string }
@@ -2071,6 +2105,10 @@ export type Database = {
       suivi_resultats: { Args: { p_activite: string }; Returns: Json }
       suivi_retirer_culture: { Args: { p_id: string }; Returns: Json }
       suivi_retirer_tache: { Args: { p_tache: string }; Returns: Json }
+      suivi_saisies_du_jour: {
+        Args: { p_jour: string; p_site: string }
+        Returns: Json
+      }
       suivi_saisir_production: {
         Args: {
           p_date: string
