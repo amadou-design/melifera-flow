@@ -20,8 +20,10 @@ export interface PendingPesee {
    * Saisie d'aliment (même file, même garantie d'envoi unique). Pour une
    * distribution, `boucle` porte le libellé affiché et `poids` la quantité en kg.
    */
-  type?: "pesee" | "ration";
+  type?: "pesee" | "ration" | "production";
   ration?: PendingRation;
+  /** Récolte / production du jour : `boucle` porte le libellé, `poids` la quantité. */
+  production?: PendingProduction;
   /** Photo facultative du bovin pesé (JPEG réduit, en data URL). */
   photo?: string;
 }
@@ -35,6 +37,14 @@ export interface PendingRation {
   quantite: number;
   moment: string;
   donnePar: string;
+}
+
+export interface PendingProduction {
+  produit: string;
+  produitNom: string;
+  unite: string;
+  quantite: number;
+  note: string;
 }
 
 export interface QueueStorage {

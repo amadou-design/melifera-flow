@@ -66,7 +66,20 @@ type RpcResponse = {
 };
 type RpcClient = { rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<RpcResponse> };
 
+/**
+ * Un renouvellement de session raté hors réseau bloque les essais suivants
+ * pendant une minute (supabase-js). Le réseau revenu, on lève ce délai pour
+ * que les saisies en attente partent tout de suite.
+ */
+export function leverAttenteRenouvellement(): void {
+  const a = supabase.auth as unknown as { lastRefreshFailure?: unknown };
+  if ("lastRefreshFailure" in a) a.lastRefreshFailure = null;
+}
+
 async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  // Sans réseau : échec immédiat, l'écran se rabat sur ses données gardées.
+  if (typeof navigator !== "undefined" && !navigator.onLine)
+    throw new SuiviError("Hors connexion", 0, "hors_connexion");
   const res = await (supabase as unknown as RpcClient).rpc(fn, args);
   if (res.error) throw new SuiviError(res.error.message, res.status, res.error.code);
   return res.data as T;
@@ -443,30 +456,41 @@ export const suiviApi = {
 export async function sendPesee(p: PendingPesee): Promise<SendOutcome> {
   const online = typeof navigator === "undefined" ? true : navigator.onLine;
   if (!online) return { kind: "retry", message: "Hors connexion" };
+  leverAttenteRenouvellement();
   let res: RpcResponse;
   try {
     const r = p.type === "ration" ? p.ration : undefined;
-    res = r
-      ? await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_ration", {
+    const prod = p.type === "production" ? p.production : undefined;
+    res = prod
+      ? await (supabase as unknown as RpcClient).rpc("suivi_saisir_production", {
           p_id: p.id,
+          p_produit: prod.produit,
           p_site: p.siteId,
-          p_boucle: r.boucle || null,
-          p_lot: r.boucle ? null : r.lotId,
-          p_aliment: r.aliment,
-          p_quantite: r.quantite,
           p_date: p.date,
-          p_moment: r.moment,
-          p_donne_par: r.donnePar,
-          p_saisie_le: p.saisieLe,
+          p_quantite: prod.quantite,
+          p_note: prod.note,
         })
-      : await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_pesee", {
-          p_id: p.id,
-          p_site: p.siteId,
-          p_boucle: p.boucle,
-          p_poids: p.poids,
-          p_date: p.date,
-          p_saisie_le: p.saisieLe,
-        });
+      : r
+        ? await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_ration", {
+            p_id: p.id,
+            p_site: p.siteId,
+            p_boucle: r.boucle || null,
+            p_lot: r.boucle ? null : r.lotId,
+            p_aliment: r.aliment,
+            p_quantite: r.quantite,
+            p_date: p.date,
+            p_moment: r.moment,
+            p_donne_par: r.donnePar,
+            p_saisie_le: p.saisieLe,
+          })
+        : await (supabase as unknown as RpcClient).rpc("suivi_enregistrer_pesee", {
+            p_id: p.id,
+            p_site: p.siteId,
+            p_boucle: p.boucle,
+            p_poids: p.poids,
+            p_date: p.date,
+            p_saisie_le: p.saisieLe,
+          });
   } catch (e) {
     return { kind: "retry", message: String(e) };
   }
@@ -475,7 +499,7 @@ export async function sendPesee(p: PendingPesee): Promise<SendOutcome> {
     (res.data as { statut?: string } | null)?.statut === "deja_recue"
       ? "deja_recue"
       : "enregistree";
-  if (p.type !== "ration" && p.photo) {
+  if ((p.type ?? "pesee") === "pesee" && p.photo) {
     // La pesée est reçue ; la photo suit. Coupure : on réessaie plus tard
     // (le renvoi de la pesée est sans effet). Refus : la pesée reste valable.
     let ph: RpcResponse;

@@ -2,13 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { champ } from "@/components/suivi/ElevageUi";
+import { champ, SaisiesEnAttente } from "@/components/suivi/ElevageUi";
 import { SaisieParMois } from "@/components/suivi/SaisieParMois";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { useSuiviAuth } from "@/lib/suivi/auth";
 import { suiviApi } from "@/lib/suivi/api";
 import { fmtDay } from "@/lib/suivi/dates";
+import { newId } from "@/lib/suivi/pesee-queue";
 import { fmtQte, type EcranSaisieProduction } from "@/lib/suivi/production";
+import { usePeseeQueue } from "@/lib/suivi/queue-context";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/suivi/production/saisie")({
@@ -33,8 +35,13 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Mode = "jour" | "mois";
 
+const cleEcran = (uid: string) => `melifera.suivi.production-saisie.${uid}`;
+
 function Saisie() {
-  const { moi } = useSuiviAuth();
+  const { moi, session } = useSuiviAuth();
+  const uid = session?.user.id ?? null;
+  const { submit, lastSync } = usePeseeQueue();
+  const [horsLigne, setHorsLigne] = useState(false);
   const parMois = moi?.production?.objectifs === true;
   // La saisie se fait par mois et par site (comme les objectifs) ; le jour le
   // jour reste pour ceux qui n'ont pas ce droit, et en second choix.
@@ -49,20 +56,44 @@ function Saisie() {
   const [envoi, setEnvoi] = useState(false);
 
   const charger = useCallback(async () => {
-    try {
-      const d = await suiviApi.productionSaisie();
+    const appliquer = (d: EcranSaisieProduction) => {
       setData(d);
       setProduit((p) => p || d.produits[0]?.id || "");
       setSite((s) => s || d.sites[0]?.id || "");
       setDate((x) => x || d.aujourdhui);
       setErr(null);
+    };
+    try {
+      const d = await suiviApi.productionSaisie();
+      appliquer(d);
+      setHorsLigne(false);
+      if (uid)
+        try {
+          localStorage.setItem(cleEcran(uid), JSON.stringify(d));
+        } catch {
+          /* ignore */
+        }
     } catch (e) {
-      setErr(message(e));
+      // Hors réseau : dernier écran connu sur cet appareil (produits, sites).
+      let garde: EcranSaisieProduction | null = null;
+      try {
+        garde = uid
+          ? (JSON.parse(
+              localStorage.getItem(cleEcran(uid)) ?? "null",
+            ) as EcranSaisieProduction | null)
+          : null;
+      } catch {
+        /* ignore */
+      }
+      if (garde) {
+        appliquer(garde);
+        setHorsLigne(true);
+      } else setErr(message(e));
     }
-  }, []);
+  }, [uid]);
   useEffect(() => {
     void charger();
-  }, [charger]);
+  }, [charger, lastSync]);
 
   if (err)
     return (
@@ -92,18 +123,33 @@ function Saisie() {
     }
     setEnvoi(true);
     try {
-      await suiviApi.saisirProduction({
-        id: crypto.randomUUID(),
-        produit: p.id,
-        site,
+      // Même file que l'élevage : gardée sur l'appareil, envoyée une seule
+      // fois, automatiquement au retour du réseau.
+      const issue = await submit({
+        id: newId(),
+        type: "production",
+        siteId: site,
+        siteNom: data.sites.find((x) => x.id === site)?.nom ?? "",
+        boucle: p.nom,
+        poids: q,
         date,
-        quantite: q,
-        note,
+        saisieLe: new Date().toISOString(),
+        tentatives: 0,
+        production: { produit: p.id, produitNom: p.nom, unite: p.unite, quantite: q, note },
       });
-      toast.success(`${fmtQte(q, p.unite)} de ${p.nom.toLowerCase()} enregistrés`);
+      if (typeof issue === "object") {
+        toast.error(issue.refus);
+        return;
+      }
+      if (issue === "enregistree") {
+        toast.success(`${fmtQte(q, p.unite)} de ${p.nom.toLowerCase()} enregistrés`);
+        await charger();
+      } else
+        toast.message("Pas de réseau : saisie gardée sur l'appareil", {
+          description: "Elle sera envoyée automatiquement au retour de la connexion.",
+        });
       setQuantite("");
       setNote("");
-      await charger();
     } catch (e2) {
       toast.error(message(e2));
     } finally {
@@ -145,6 +191,15 @@ function Saisie() {
         <SaisieParMois anneeCourante={Number(data.aujourdhui.slice(0, 4))} />
       ) : (
         <>
+          {horsLigne ? (
+            <p className="mt-4 rounded-xl border border-honey bg-honey-soft px-4 py-3 text-sm font-semibold text-honey-ink">
+              Hors connexion : vos saisies sont gardées sur l'appareil et partiront au retour du
+              réseau.
+            </p>
+          ) : null}
+          <div className="mt-4">
+            <SaisiesEnAttente types={["production"]} />
+          </div>
           {data.sites.length === 0 ? (
             <p className="mt-4 rounded-2xl border border-border bg-card p-5">
               Aucun site ne vous est attribué pour la saisie.
