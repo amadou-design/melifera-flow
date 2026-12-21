@@ -22,6 +22,8 @@ export interface PendingPesee {
    */
   type?: "pesee" | "ration";
   ration?: PendingRation;
+  /** Photo facultative du bovin pesé (JPEG réduit, en data URL). */
+  photo?: string;
 }
 
 export interface PendingRation {
@@ -75,10 +77,24 @@ export function localQueueStorage(userId: string): QueueStorage {
       try {
         localStorage.setItem(key, JSON.stringify(list));
       } catch {
-        /* stockage plein ou bloqué : la saisie reste en mémoire */
+        // Stockage plein (photos) : on garde les pesées, sans leurs photos.
+        try {
+          localStorage.setItem(key, JSON.stringify(sansPhotos(list)));
+        } catch {
+          /* stockage bloqué : la saisie reste en mémoire */
+        }
       }
     },
   };
+}
+
+/** Retire les photos : une pesée ne doit jamais être perdue pour une image. */
+export function sansPhotos(list: PendingPesee[]): PendingPesee[] {
+  return list.map((p) => {
+    if (!p.photo) return p;
+    const { photo: _photo, ...reste } = p;
+    return reste;
+  });
 }
 
 export function enqueue(storage: QueueStorage, p: PendingPesee): void {
