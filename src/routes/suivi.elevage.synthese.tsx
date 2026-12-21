@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { EffectifsDirect } from "@/components/suivi/EffectifsDirect";
 import Etable1 from "@/components/suivi/Etable1";
 import { CourbeConsoCategories, CourbeCroissanceCategories } from "@/components/suivi/ElevageUi";
+import { ProductionTabs } from "@/components/suivi/ProductionTabs";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import { fmtDateTime, fmtDay, fmtKg } from "@/lib/suivi/dates";
@@ -110,6 +111,7 @@ function Synthese() {
 
   return (
     <SuiviShell>
+      <ProductionTabs />
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1">
           <h1 className="text-2xl font-extrabold md:text-[28px]">

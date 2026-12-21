@@ -211,6 +211,13 @@
       "when": 1797855000000,
       "tag": "0029_suivi_vue_bu",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797858000000,
+      "tag": "0030_suivi_bu_objectifs",
+      "breakpoints": true
     }
   ]
 }

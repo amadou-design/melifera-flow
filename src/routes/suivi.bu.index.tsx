@@ -7,7 +7,18 @@ import { BadgeNiveau, SceneNiveau, texteNiveau } from "@/components/suivi/Produc
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import { useSuiviAuth } from "@/lib/suivi/auth";
-import { BU_ROLES, chantiersDeBu, texteCompte, type Bu } from "@/lib/suivi/bu";
+import {
+  BU_ROLES,
+  chantiersDeBu,
+  logoBu,
+  resumeObjectifs,
+  texteCompte,
+  texteObjectifs,
+  type Bu,
+  type ObjectifBu,
+  type ResumeObjectifs,
+} from "@/lib/suivi/bu";
+import type { Meteo } from "@/lib/suivi/meteo";
 import { isoDay } from "@/lib/suivi/dates";
 import {
   libelleTrimestre,
@@ -45,6 +56,7 @@ function VueBu() {
   const [bus, setBus] = useState<Bu[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [prod, setProd] = useState<MeteoTrimestre | null>(null);
+  const [objectifs, setObjectifs] = useState<Record<string, ObjectifBu[]>>({});
   const { chantiers } = useChantiers();
   const courant = trimestreCourant(isoDay());
 
@@ -52,7 +64,16 @@ function VueBu() {
     let alive = true;
     suiviApi
       .vueBu()
-      .then((b) => alive && setBus(b))
+      .then((b) => {
+        if (!alive) return;
+        setBus(b);
+        // Objectifs de chaque BU (hors Production, qui a sa propre météo).
+        for (const x of b.filter((x) => x.id !== "production"))
+          suiviApi
+            .buDetail(x.id)
+            .then((d) => alive && setObjectifs((o) => ({ ...o, [x.id]: d.objectifs })))
+            .catch(() => {});
+      })
       .catch((e: unknown) => alive && setErr(e instanceof Error ? e.message : String(e)));
     suiviApi
       .production(courant.annee)
@@ -91,6 +112,7 @@ function VueBu() {
                 key={bu.id}
                 bu={bu}
                 resume={chantiers ? chantiersDeBu(bu, chantiers) : null}
+                objectifs={objectifs[bu.id] ? resumeObjectifs(objectifs[bu.id]!) : null}
                 delay={i * 0.15}
               />
             ),
@@ -118,6 +140,20 @@ function Responsable({ bu }: { bu: Bu }) {
   );
 }
 
+function LogoBu({ id }: { id: string }) {
+  const l = logoBu(id);
+  return (
+    <img
+      src={l.src}
+      alt={l.alt}
+      width={l.w}
+      height={l.h}
+      className={cn("w-auto object-contain", id === "mflow" ? "h-12" : "h-6")}
+      data-testid={`logo-${id}`}
+    />
+  );
+}
+
 const CARTE =
   "group flex min-w-0 flex-col gap-3 rounded-3xl border border-border bg-card p-5 transition hover:border-forest hover:shadow-md md:p-6";
 
@@ -132,6 +168,9 @@ function CarteProduction({
 }) {
   return (
     <Link to="/suivi/production" className={CARTE} data-testid="bu-production">
+      <div className="flex h-12 items-center">
+        <LogoBu id={bu.id} />
+      </div>
       <div className="flex items-start gap-4">
         {meteo ? <SceneNiveau niveau={meteo.niveau} size={72} /> : <span className="size-[72px]" />}
         <div className="min-w-0 flex-1">
@@ -167,22 +206,43 @@ function CarteProduction({
 function CarteBu({
   bu,
   resume,
+  objectifs,
   delay,
 }: {
   bu: Bu;
   resume: ReturnType<typeof chantiersDeBu> | null;
+  objectifs: ResumeObjectifs | null;
   delay: number;
 }) {
-  const pire = resume?.pire ?? null;
-  const top = useMemo(() => resume?.chantiers.slice(0, 3) ?? [], [resume]);
+  // Météo de la BU : la plus urgente de ses objectifs et de ses chantiers.
+  const pire =
+    [objectifs?.pire, resume?.pire]
+      .filter((m): m is Meteo => !!m)
+      .sort((a, b) => a.rank - b.rank)[0] ?? null;
+  const lignes = useMemo(() => {
+    const o = [...(objectifs?.objectifs ?? [])]
+      .sort((a, b) => a.w.rank - b.w.rank)
+      .map(({ o, w }) => ({ id: o.id, nom: o.objectif, w }));
+    const c = (resume?.chantiers ?? []).map(({ c, w }) => ({ id: c.id, nom: c.nom, w }));
+    return [...o, ...c].slice(0, 3);
+  }, [objectifs, resume]);
+  const textes = [
+    objectifs && objectifs.objectifs.length ? texteObjectifs(objectifs) : null,
+    resume && (resume.chantiers.length || !objectifs?.objectifs.length)
+      ? texteCompte(resume)
+      : null,
+  ].filter(Boolean);
   return (
     <Link to="/suivi/bu/$id" params={{ id: bu.id }} className={CARTE} data-testid={`bu-${bu.id}`}>
+      <div className="flex h-12 items-center">
+        <LogoBu id={bu.id} />
+      </div>
       <div className="flex items-start gap-4">
         {pire ? (
           <MeteoScene meteo={pire} size={72} delay={delay} />
         ) : (
-          <span className="flex size-[72px] flex-none items-center justify-center rounded-full bg-muted text-2xl font-extrabold text-muted-foreground">
-            {bu.nom.slice(0, 1)}
+          <span className="flex size-[72px] flex-none items-center justify-center rounded-2xl bg-muted p-2">
+            <img src={logoBu(bu.id).src} alt="" className="max-h-full w-auto object-contain" />
           </span>
         )}
         <div className="min-w-0 flex-1">
@@ -195,12 +255,12 @@ function CarteBu({
         <ChevronRight className="mt-1 size-6 flex-none text-muted-foreground group-hover:text-forest" />
       </div>
       <p className="text-sm">{bu.description}</p>
-      {top.length ? (
+      {lignes.length ? (
         <ul className="flex flex-col gap-1 text-sm">
-          {top.map(({ c, w }) => (
-            <li key={c.id} className="flex items-center gap-2">
+          {lignes.map(({ id, nom, w }) => (
+            <li key={id} className="flex items-center gap-2">
               <span className={cn("size-2.5 flex-none rounded-full", DOT[w.k])} />
-              <span className="truncate font-semibold">{c.nom}</span>
+              <span className="truncate font-semibold">{nom}</span>
               <span className={cn("ml-auto text-xs font-bold whitespace-nowrap", METEO_TEXT[w.k])}>
                 {w.label}
               </span>
@@ -209,7 +269,7 @@ function CarteBu({
         </ul>
       ) : null}
       <p className="text-xs font-bold text-muted-foreground">
-        {resume ? texteCompte(resume) : "Chargement des chantiers…"}
+        {resume ? textes.join(" · ") : "Chargement…"}
       </p>
     </Link>
   );

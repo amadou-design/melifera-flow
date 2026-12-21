@@ -88,3 +88,47 @@ d("Vue d'ensemble des BU", () => {
     });
   });
 });
+
+d("Objectifs de l'Immobilier", () => {
+  test("le responsable lit et met à jour ses tâches ; le Président lit seulement", async () => {
+    await scenario(async (q) => {
+      await q`reset role`;
+      await q`update suivi_invitations set user_id = null where id = 'gora-faye'`;
+      await q`update suivi_invitations set user_id = ${P.gora} where id = 'bertrand-moliere'`;
+      await q`set local role authenticated`;
+      await as(q, P.gora);
+      const [{ m }] = await q`select suivi_mes_bu() m`;
+      expect(m.map((b: { id: string }) => b.id)).toEqual(["immobilier"]);
+      const [{ d: det }] = await q`select suivi_bu_detail('immobilier') d`;
+      expect(det.objectifs).toHaveLength(12);
+      expect(det.droits.modifier).toBe(true);
+      expect(det.droits.vue_ensemble).toBe(false);
+      const t = det.objectifs[1].taches[1];
+      expect(t.nom).toBe("Dépose des citernes et reprise de la plomberie");
+      await q`select suivi_bu_maj_tache(${t.id}, 'en_cours', '  Attente plombier ')`;
+      // Le responsable n'a pas accès à une autre BU.
+      let err: unknown = null;
+      try {
+        await q.savepoint((sp) => sp`select suivi_bu_detail('valorisation')`);
+      } catch (e) {
+        err = e;
+      }
+      expect(String((err as Error)?.message)).toMatch(/Réservé/);
+
+      await as(q, P.president);
+      const [{ d: vu }] = await q`select suivi_bu_detail('immobilier') d`;
+      const t2 = vu.objectifs[1].taches[1];
+      expect(t2.statut).toBe("en_cours");
+      expect(t2.blocage).toBe("Attente plombier");
+      expect(t2.maj_par).toBe("Gora T");
+      expect(vu.droits.modifier).toBe(false);
+      err = null;
+      try {
+        await q.savepoint((sp) => sp`select suivi_bu_maj_tache(${t.id}, 'terminee', null)`);
+      } catch (e) {
+        err = e;
+      }
+      expect(String((err as Error)?.message)).toMatch(/Seuls/);
+    });
+  });
+});

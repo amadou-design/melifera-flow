@@ -3,7 +3,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
-import type { Bu } from "./bu";
+import type { Bu, DetailBu } from "./bu";
 import type { LigneCharge, VueCharges } from "./charges";
 import type { ControleImport, LigneImport } from "./charges-import";
 import type {
@@ -162,6 +162,14 @@ export const suiviApi = {
     }),
   stocks: () => call<VueStocks>("suivi_stocks"),
   vueBu: () => call<Bu[]>("suivi_vue_bu"),
+  mesBu: () => call<{ id: string; nom: string }[]>("suivi_mes_bu"),
+  buDetail: (bu: string) => call<DetailBu>("suivi_bu_detail", { p_bu: bu }),
+  buMajTache: (tache: string, statut: string, blocage: string | null) =>
+    call<{ ok: boolean }>("suivi_bu_maj_tache", {
+      p_tache: tache,
+      p_statut: statut,
+      p_blocage: blocage,
+    }),
   charges: () => call<VueCharges>("suivi_charges_vue"),
   chargesLignes: (categorie: string, annee: number | null) =>
     call<LigneCharge[]>("suivi_charges_lignes", { p_categorie: categorie, p_annee: annee }),

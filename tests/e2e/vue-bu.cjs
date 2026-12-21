@@ -40,11 +40,12 @@ const shot = (page, name, fullPage = true) =>
   execFileSync("psql", [...PG, "-q", "-f", "supabase/seed/suivi_test_production_sites.sql"]);
   // Comptes de démonstration reliés aux responsables de BU.
   db(`update suivi_invitations set user_id = null where id in ('gora-faye','bertrand-moliere')`);
+  db(`update suivi_bu_taches set maj_le = null, maj_par = null`);
   db(
     `update suivi_invitations set user_id = (select id from auth.users where email='moussa.sarr@demo.melifera.test') where id='gora-faye'`,
   );
   db(
-    `update suivi_invitations set user_id = (select id from auth.users where email='ousmane.ba@demo.melifera.test') where id='bertrand-moliere'`,
+    `update suivi_invitations set user_id = (select id from auth.users where email='ibrahima.faye@demo.melifera.test') where id='bertrand-moliere'`,
   );
   const browser = await chromium.launch();
 
@@ -66,12 +67,44 @@ const shot = (page, name, fullPage = true) =>
     "MFlow : Amadou Cissé, compte pas encore activé",
     /Amadou Cissé\s*· compte pas encore activé/.test(t),
   );
+  check(
+    "Logos : MFlow sur sa carte, Melifera sur les 3 autres",
+    (await dg.locator("[data-testid=bu-mflow] img[alt=MFlow]").count()) === 1 &&
+      (await dg.locator("[data-testid=cartes-bu] img[alt=Melifera]").count()) === 3,
+  );
   await shot(dg, "01-ceo-vue-ensemble-ordinateur");
 
+  check(
+    "Menu : plus de Production, Élevage ni Résultats",
+    (await dg.locator("header nav").innerText()).match(/Production|Élevage|Résultats/) === null,
+    await dg.locator("header nav").innerText(),
+  );
+  check(
+    "Immobilier en retard (objectifs du fichier)",
+    /Immobilier[\s\S]*En retard[\s\S]*12 objectifs/.test(t),
+  );
   await dg.click("[data-testid=bu-production]");
   await dg.waitForURL(/\/suivi\/production$/);
   await dg.waitForSelector("text=Météo de la production");
   check("Production ouvre l'écran Production actuel", true);
+  const onglets = await dg.locator("[data-testid=onglets-production]").innerText();
+  check(
+    "Onglets Production / Élevage / Résultats dans la BU",
+    /Production[\s\S]*Élevage[\s\S]*Résultats/.test(onglets),
+  );
+  await dg.locator("[data-testid=onglets-production]").getByText("Élevage").click();
+  await dg.waitForURL(/\/suivi\/elevage\/synthese$/);
+  await dg.waitForTimeout(600);
+  await shot(dg, "01b-ceo-production-onglets", false);
+  await dg.locator("[data-testid=onglets-production]").getByText("Résultats").click();
+  await dg.waitForURL(/\/suivi\/resultats$/);
+  check("Onglet Résultats", true);
+
+  await dg.goto(`${APP}/suivi/bu/immobilier`);
+  await dg.waitForSelector("[data-testid=objectif]");
+  await dg.waitForTimeout(1200);
+  check("Immobilier : 12 objectifs", (await dg.locator("[data-testid=objectif]").count()) === 12);
+  await shot(dg, "08-ceo-immobilier-objectifs");
 
   await dg.goto(`${APP}/suivi/bu`);
   await dg.click("[data-testid=bu-valorisation]");
@@ -110,7 +143,52 @@ const shot = (page, name, fullPage = true) =>
   );
   await shot(pres, "06-president-bu-immobilier");
 
-  // 3. Un directeur (Moussa, responsable de la Valorisation) n'y a pas accès.
+  // 3. Bertrand (responsable de l'Immobilier) : ses objectifs, filtres, mise à jour.
+  const be = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  await login(be, "ibrahima.faye@demo.melifera.test");
+  await be.getByRole("link", { name: "Objectifs Immobilier" }).first().click();
+  await be.waitForURL(/\/suivi\/bu\/immobilier$/);
+  await be.waitForSelector("[data-testid=objectif]");
+  check("Bertrand : entrée de menu « Objectifs Immobilier »", true);
+  await be.getByRole("button", { name: "Omawa" }).click();
+  check("Filtre Omawa : 5 objectifs", (await be.locator("[data-testid=objectif]").count()) === 5);
+  await be.getByRole("button", { name: "Tout afficher" }).click();
+  await be.getByRole("button", { name: /Blocages ouverts/ }).click();
+  const nb = await be.locator("[data-testid=objectif]").count();
+  check("Filtre blocages ouverts", nb === 4, `${nb}`);
+  await be.getByRole("button", { name: "Tout afficher" }).click();
+  await be.getByRole("button", { name: "Tout déplier" }).click();
+  await be.waitForTimeout(1000);
+  await shot(be, "09-bertrand-objectifs-deplies");
+  await be.getByRole("button", { name: "Tout replier" }).click();
+  await be
+    .locator("[data-testid=objectif] button[aria-expanded]", { hasText: "Mise en conformité" })
+    .click();
+  await be
+    .getByRole("button", { name: "Mettre à jour : Dépose des citernes et reprise de la plomberie" })
+    .click();
+  await be.getByRole("radio", { name: "En cours" }).click();
+  await be.getByLabel("Point de blocage").fill("Attente du plombier");
+  await be.getByRole("button", { name: "Enregistrer" }).click();
+  await be.waitForSelector("text=Attente du plombier");
+  check(
+    "Bertrand met à jour une tâche",
+    db(
+      "select statut || '|' || blocage from suivi_bu_taches where nom like 'Dépose des citernes%'",
+    ) === "en_cours|Attente du plombier",
+  );
+  await be.waitForTimeout(500);
+  await shot(be, "10-bertrand-tache-mise-a-jour", false);
+  const ctxB = await browser.newContext({ ...devices["iPhone 13"] });
+  const bt = await ctxB.newPage();
+  await login(bt, "ibrahima.faye@demo.melifera.test");
+  await bt.goto(`${APP}/suivi/bu/immobilier`);
+  await bt.waitForSelector("[data-testid=objectif]");
+  await bt.waitForTimeout(1200);
+  await shot(bt, "11-bertrand-telephone-haut", false);
+  await shot(bt, "12-bertrand-telephone-complet");
+
+  // 4. Un directeur (Moussa, responsable de la Valorisation) n'y a pas accès.
   const dir = await browser.newPage({ viewport: { width: 1360, height: 900 } });
   await login(dir, "moussa.sarr@demo.melifera.test");
   check(
