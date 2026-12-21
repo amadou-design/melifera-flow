@@ -272,6 +272,66 @@ function Fiche() {
           </ul>
         </section>
       </div>
+
+      <PhotosPesees bovin={id} />
     </SuiviShell>
+  );
+}
+
+type PhotoPesee = { pesee_id: string; date: string; poids: number; image: string };
+
+/** Photos prises à la pesée (facultatives) : n'apparaît que s'il y en a. */
+function PhotosPesees({ bovin }: { bovin: string }) {
+  const [photos, setPhotos] = useState<PhotoPesee[]>([]);
+  const [grande, setGrande] = useState<PhotoPesee | null>(null);
+  useEffect(() => {
+    let alive = true;
+    suiviApi
+      .photosBovin(bovin)
+      .then((p) => alive && setPhotos(Array.isArray(p) ? p : []))
+      .catch(() => alive && setPhotos([]));
+    return () => {
+      alive = false;
+    };
+  }, [bovin]);
+  if (!photos.length) return null;
+  return (
+    <section
+      className="mt-5 rounded-2xl border border-border bg-card p-4"
+      data-testid="photos-pesees"
+    >
+      <h2 className="font-extrabold">Photos des pesées</h2>
+      <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {photos.map((p) => (
+          <li key={p.pesee_id}>
+            <button type="button" onClick={() => setGrande(p)} className="block w-full text-left">
+              <img
+                src={p.image}
+                alt={`Pesée du ${fmtDay(p.date)}`}
+                loading="lazy"
+                className="aspect-[4/3] w-full rounded-xl border border-border object-cover"
+              />
+              <span className="mt-1 block text-sm">
+                {fmtDay(p.date)} · <b className="tabular-nums">{fmtKg(Number(p.poids))}</b>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {grande ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Pesée du ${fmtDay(grande.date)}`}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/80 p-4"
+          onClick={() => setGrande(null)}
+        >
+          <img src={grande.image} alt="" className="max-h-[80dvh] max-w-full rounded-xl" />
+          <p className="font-bold text-white">
+            {fmtDay(grande.date)} · {fmtKg(Number(grande.poids))} · touchez pour fermer
+          </p>
+        </div>
+      ) : null}
+    </section>
   );
 }

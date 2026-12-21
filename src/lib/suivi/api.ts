@@ -110,6 +110,11 @@ export const suiviApi = {
   ficheAnimal: (id: string, jours: number) =>
     call<FicheAnimal>("suivi_fiche_animal", { p_bovin: id, p_jours: jours }),
   registre: () => call<Registre>("suivi_registre", { p_site: null }),
+  photosBovin: (id: string) =>
+    call<{ pesee_id: string; date: string; poids: number; image: string }[]>("suivi_photos_bovin", {
+      p_bovin: id,
+      p_limite: 12,
+    }),
   elevageSaisiesJour: (siteId: string, jour: string) =>
     call<SaisiesJour>("suivi_elevage_saisies_jour", { p_site: siteId, p_jour: jour }),
   corrigerPesee: (id: string, poids: number) =>
@@ -470,6 +475,23 @@ export async function sendPesee(p: PendingPesee): Promise<SendOutcome> {
     (res.data as { statut?: string } | null)?.statut === "deja_recue"
       ? "deja_recue"
       : "enregistree";
+  if (p.type !== "ration" && p.photo) {
+    // La pesée est reçue ; la photo suit. Coupure : on réessaie plus tard
+    // (le renvoi de la pesée est sans effet). Refus : la pesée reste valable.
+    let ph: RpcResponse;
+    try {
+      ph = await (supabase as unknown as RpcClient).rpc("suivi_joindre_photo_pesee", {
+        p_pesee: p.id,
+        p_image: p.photo,
+      });
+    } catch (e) {
+      return { kind: "retry", message: String(e) };
+    }
+    if (ph.error) {
+      const o = classifyError({ ...ph.error, status: ph.status }, online);
+      if (o.kind === "retry") return o;
+    }
+  }
   return { kind: "ok", statut };
 }
 

@@ -7,6 +7,7 @@ import {
   classifyError,
   enqueue,
   flushQueue,
+  sansPhotos,
   type PendingPesee,
   type QueueStorage,
   type SendOutcome,
@@ -153,6 +154,15 @@ describe("File d'attente hors connexion", () => {
     date: today,
     saisieLe: new Date().toISOString(),
     tentatives: 0,
+  });
+
+  test("stockage plein : les pesées sont gardées sans leurs photos", () => {
+    const avec = { ...p("a"), photo: "data:image/jpeg;base64,AAA" };
+    const [x, y] = sansPhotos([avec, p("b")]);
+    expect(x).not.toHaveProperty("photo");
+    expect(x!.poids).toBe(200);
+    expect(y!.id).toBe("b");
+    expect(avec.photo).toBeDefined();
   });
 
   test("hors réseau : la pesée reste en attente ; au retour elle part une seule fois", async () => {

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, CloudOff } from "lucide-react";
+import { Camera, Check, CloudOff, ImagePlus, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 
 import { champ, SitePicker } from "@/components/suivi/ElevageUi";
@@ -15,6 +15,7 @@ import {
   useElevageSaisie,
 } from "@/lib/suivi/elevage";
 import { newId } from "@/lib/suivi/pesee-queue";
+import { reduirePhoto } from "@/lib/suivi/photo";
 import { validatePesee, type PeseeDraft, type PeseeErrors } from "@/lib/suivi/pesee-rules";
 import { usePeseeQueue } from "@/lib/suivi/queue-context";
 import { useHydrated } from "@/lib/suivi/use-hydrated";
@@ -45,6 +46,7 @@ type Done = {
   poids: number;
   gain: string | null;
   issue: "enregistree" | "en_attente";
+  photo: string | null;
 };
 
 function PeserUnAnimal() {
@@ -61,6 +63,9 @@ function PeserUnAnimal() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const boucleRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoErreur, setPhotoErreur] = useState<string | null>(null);
 
   if (error)
     return (
@@ -85,9 +90,24 @@ function PeserUnAnimal() {
     setConfirmed(null);
   };
 
+  const choisirPhoto = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setPhotoErreur(null);
+    setPhotoBusy(true);
+    try {
+      setPhoto(await reduirePhoto(file));
+    } catch {
+      setPhotoErreur("Photo illisible : reprenez la photo ou choisissez-en une autre.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || photoBusy) return;
     setServerError(null);
     const v = validatePesee(draft, bovins, site.nom);
     setErrors(v.errors);
@@ -108,6 +128,7 @@ function PeserUnAnimal() {
       date: draft.date,
       saisieLe: new Date().toISOString(),
       tentatives: 0,
+      ...(photo ? { photo } : {}),
     });
     setBusy(false);
     if (typeof issue === "object") {
@@ -120,7 +141,7 @@ function PeserUnAnimal() {
       const jours = Math.round((Date.parse(draft.date) - Date.parse(b.derniere_date)) / 86_400_000);
       gain = `${diff >= 0 ? "+" : ""}${diff.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} kg en ${jours} j depuis le ${fmtDay(b.derniere_date)} (${diff >= 0 ? "+" : ""}${Math.round((diff / jours) * 1000)} g par jour)`;
     }
-    setDone({ label: b ? nomAnimal(b) : v.boucle, poids: v.poids, gain, issue });
+    setDone({ label: b ? nomAnimal(b) : v.boucle, poids: v.poids, gain, issue, photo });
   };
 
   if (done) {
@@ -147,6 +168,14 @@ function PeserUnAnimal() {
             {done.label} · {fmtKg(done.poids)}
           </p>
           {done.gain ? <p className="font-semibold text-forest">{done.gain}</p> : null}
+          {done.photo ? (
+            <img
+              src={done.photo}
+              alt={`Photo de ${done.label}`}
+              data-testid="photo-confirmee"
+              className="max-h-56 rounded-xl border border-border object-cover"
+            />
+          ) : null}
           <p className="text-muted-foreground">
             {ok
               ? "Enregistrée avec votre nom et l'heure de saisie."
@@ -158,6 +187,8 @@ function PeserUnAnimal() {
               onClick={() => {
                 setDone(null);
                 setDraft({ boucle: "", date: draft.date, poids: "" });
+                setPhoto(null);
+                setPhotoErreur(null);
                 setTimeout(() => boucleRef.current?.focus(), 0);
               }}
               className="min-h-[52px] flex-1 rounded-xl bg-forest px-4 font-bold text-white"
@@ -278,6 +309,60 @@ function PeserUnAnimal() {
           ) : null}
         </div>
 
+        <div className="mb-5" data-testid="bloc-photo">
+          <p className="mb-1.5 font-bold">
+            Photo de l'animal{" "}
+            <span className="font-normal text-muted-foreground">(facultatif)</span>
+          </p>
+          {photo ? (
+            <div className="flex items-start gap-3">
+              <img
+                src={photo}
+                alt="Photo de l'animal pesé"
+                data-testid="apercu-photo"
+                className="h-36 w-48 rounded-xl border border-border object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setPhoto(null)}
+                className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-input bg-card px-3 font-bold"
+              >
+                <X className="size-4" /> Retirer
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2.5">
+              <label className="flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-input bg-card px-4 font-bold">
+                <Camera className="size-5" /> Prendre une photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  data-testid="photo-appareil"
+                  onChange={(e) => void choisirPhoto(e.currentTarget)}
+                />
+              </label>
+              <label className="flex min-h-[52px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-input bg-card px-4 font-bold">
+                <ImagePlus className="size-5" /> Choisir dans la photothèque
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  data-testid="photo-bibliotheque"
+                  onChange={(e) => void choisirPhoto(e.currentTarget)}
+                />
+              </label>
+            </div>
+          )}
+          {photoBusy ? (
+            <p className="mt-1.5 text-sm text-muted-foreground">Préparation de la photo…</p>
+          ) : null}
+          {photoErreur ? (
+            <p className="mt-1.5 text-sm font-semibold text-wx-bad">{photoErreur}</p>
+          ) : null}
+        </div>
+
         {warning ? (
           <div
             className="mb-5 rounded-xl border border-honey bg-honey-soft px-4 py-3 text-sm font-semibold text-honey-ink"
@@ -305,7 +390,7 @@ function PeserUnAnimal() {
         <div className="flex flex-wrap gap-2.5">
           <button
             type="submit"
-            disabled={busy || !hydrated}
+            disabled={busy || photoBusy || !hydrated}
             className="min-h-[56px] flex-1 rounded-xl bg-forest px-5 text-base font-bold text-white hover:bg-forest-dark disabled:opacity-60"
           >
             {busy ? "Enregistrement…" : "Enregistrer la pesée"}
