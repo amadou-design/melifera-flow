@@ -465,3 +465,15 @@ export function retenirOuvrier(nom: string): void {
     /* ignore */
   }
 }
+
+/** Bovins présents en ce moment (suivi_elevage_effectifs). */
+export type EffectifsElevage = {
+  a: string;
+  categories: Partial<Record<Categorie, number>>;
+  sites: {
+    id: string;
+    nom: string;
+    total: number;
+    categories: Partial<Record<Categorie, number>>;
+  }[];
+};

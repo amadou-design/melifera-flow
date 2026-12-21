@@ -197,6 +197,13 @@
       "when": 1797851143593,
       "tag": "0027_suivi_enclos_ouvriers_gestion",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797851407857,
+      "tag": "0028_suivi_elevage_effectifs",
+      "breakpoints": true
     }
   ]
 }

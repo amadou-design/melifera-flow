@@ -9,6 +9,7 @@ import type {
   AnimalForm,
   ElevageJournal,
   ElevageSaisie,
+  EffectifsElevage,
   ElevageSynthese,
   FicheAnimal,
   Registre,
@@ -102,6 +103,7 @@ export const suiviApi = {
     call<ElevageSaisie>("suivi_elevage_saisie", { p_site: siteId }),
   elevageJournal: (jours: number) =>
     call<ElevageJournal>("suivi_elevage_journal", { p_jours: jours }),
+  elevageEffectifs: () => call<EffectifsElevage>("suivi_elevage_effectifs", {}),
   elevageSynthese: (jours: number) =>
     call<ElevageSynthese>("suivi_elevage_synthese", { p_jours: jours }),
   ficheAnimal: (id: string, jours: number) =>

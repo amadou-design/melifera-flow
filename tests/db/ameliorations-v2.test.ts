@@ -379,3 +379,23 @@ d("Kao gère les enclos et les personnes qui servent", () => {
     });
   });
 });
+
+d("Bovins disponibles en direct", () => {
+  test("le Président et Kao voient les présents par catégorie ; l'ouvrier non", async () => {
+    await scenario(async (q, c) => {
+      await rejects(q, (sp) => sp`select suivi_elevage_effectifs()`, /Réservé/);
+      await as(q, P.maodo);
+      const avant = (await q`select suivi_elevage_effectifs() e`)[0].e;
+      await q`reset role`;
+      await q`insert into suivi_bovins (site_id, lot_id, boucle, categorie, poids_entree_kg, date_entree)
+        values (${c.ferme}, ${c.lot}, 'V2-L', 'vache_laitiere', 450, current_date)`;
+      await q`set local role authenticated`;
+      await as(q, P.president);
+      const apres = (await q`select suivi_elevage_effectifs() e`)[0].e;
+      expect(apres.categories.boeuf).toBeGreaterThanOrEqual(1);
+      expect(apres.categories.vache_laitiere ?? 0).toBe((avant.categories.vache_laitiere ?? 0) + 1);
+      const ferme = apres.sites.find((s: { id: string }) => s.id === c.ferme);
+      expect(ferme.categories.vache_laitiere).toBeGreaterThanOrEqual(1);
+    });
+  });
+});
