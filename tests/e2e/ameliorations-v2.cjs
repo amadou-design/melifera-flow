@@ -117,8 +117,32 @@ const shot = (page, name, fullPage = true) =>
       `select string_agg(etable || ' / ' || libelle, ', ' order by code) from suivi_lots where code in ('TEST-E1','TEST-E2')`,
     ) === "Étable du baobab / Grand parc embouche, Étable du baobab / Parc des veaux",
   );
+  // Ajouter puis supprimer un enclos vide ; refus pour un enclos occupé.
+  await kao.getByLabel("Code de l'enclos").fill("TMP1");
+  await kao.getByPlaceholder("Nom (ex. Box des veaux)").fill("Enclos provisoire");
+  await kao.click("form >> button:has-text('Ajouter')");
+  await kao.waitForSelector("text=Enclos provisoire");
+  await kao.getByRole("button", { name: "Supprimer Enclos provisoire" }).click();
+  await kao.waitForSelector("text=Enclos supprimé");
+  check("Kao ajoute puis supprime un enclos vide", db(`select count(*) from suivi_lots where code='TMP1'`) === "0");
+  await kao.getByRole("button", { name: /^Supprimer Étable du baobab · Grand parc embouche/ }).click();
+  await kao.waitForSelector("text=Changez-les d'enclos");
+  check("un enclos avec des animaux ne se supprime pas", db(`select count(*) from suivi_lots where code='TEST-E1' and supprime_le is null`) === "1");
+  // Personnes qui servent : ajouter, renommer, supprimer.
+  await kao.getByLabel("Nom de l'ouvrier").fill("Mousa Diop");
+  await kao.click("form:has(input[aria-label=\"Nom de l'ouvrier\"]) >> button[type=submit]");
+  await kao.getByRole("button", { name: "Renommer Mousa Diop" }).click();
+  await kao.getByLabel("Nouveau nom de Mousa Diop").fill("Moussa Diop");
+  await kao.click("button:has-text('OK')");
+  await kao.waitForSelector("text=Nom modifié");
   await kao.locator("text=Étables et enclos").scrollIntoViewIfNeeded();
   await shot(kao, "01-kao-registre-etables-enclos");
+  await kao.getByRole("button", { name: "Supprimer Moussa Diop" }).click();
+  await kao.waitForSelector("text=Moussa Diop supprimé");
+  check(
+    "Kao renomme puis supprime une personne qui sert",
+    db(`select count(*) from suivi_ouvriers where nom in ('Mousa Diop','Moussa Diop')`) === "0",
+  );
 
   // 2. Tablette (ouvrier) : noms réels, pesée corrigée le jour même, ses saisies.
   const tabCtx = await browser.newContext({ ...devices["iPad (gen 7)"] });

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, Pencil, Plus, Search } from "lucide-react";
+import { Ban, ChevronRight, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -623,40 +623,13 @@ function RegistrePage() {
           <p className="text-xs text-muted-foreground">
             Les noms proposés sur la tablette au moment de la saisie. Aucun compte n'est créé.
           </p>
-          <ul className="mt-2 flex flex-wrap gap-1.5 text-sm">
-            {ouvriers.map((o) => (
-              <li key={o.nom}>
-                <button
-                  type="button"
-                  disabled={!gestion || busy}
-                  onClick={() =>
-                    void run(
-                      () => suiviApi.enregistrerOuvrier(siteId, o.nom, !o.actif),
-                      o.actif ? `${o.nom} retiré de la liste` : `${o.nom} remis dans la liste`,
-                    )
-                  }
-                  title={
-                    gestion
-                      ? o.actif
-                        ? "Retirer de la liste"
-                        : "Remettre dans la liste"
-                      : undefined
-                  }
-                  className={cn(
-                    "min-h-[36px] rounded-full border px-3 font-semibold",
-                    o.actif
-                      ? "border-forest bg-forest-soft"
-                      : "border-border text-muted-foreground line-through",
-                  )}
-                >
-                  {o.nom}
-                </button>
-              </li>
-            ))}
-            {ouvriers.length === 0 ? (
-              <li className="text-muted-foreground">Aucun nom pour l'instant.</li>
-            ) : null}
-          </ul>
+          <ListeOuvriers
+            ouvriers={ouvriers}
+            siteId={siteId}
+            gestion={gestion}
+            busy={busy}
+            run={run}
+          />
           {gestion ? (
             <form
               className="mt-3 flex gap-2"
@@ -808,16 +781,41 @@ function NomsEnclos({
                   <span className="flex items-center gap-1 text-muted-foreground">
                     {l.tetes} animaux
                     {gestion ? (
-                      <button
-                        type="button"
-                        aria-label={`Renommer ${nomLot(l)}`}
-                        onClick={() =>
-                          setEdition({ id: l.id, etable: l.etable ?? "", nom: l.libelle ?? "" })
-                        }
-                        className="flex size-10 items-center justify-center rounded-lg hover:bg-muted"
-                      >
-                        <Pencil className="size-4" />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`Renommer ${nomLot(l)}`}
+                          onClick={() =>
+                            setEdition({ id: l.id, etable: l.etable ?? "", nom: l.libelle ?? "" })
+                          }
+                          className="flex size-10 items-center justify-center rounded-lg hover:bg-muted"
+                        >
+                          <Pencil className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`Supprimer ${nomLot(l)}`}
+                          title={
+                            l.tetes > 0
+                              ? "Changez d'abord ses animaux d'enclos"
+                              : "Supprimer cet enclos"
+                          }
+                          onClick={() => {
+                            if (l.tetes > 0) {
+                              toast.error(
+                                `${nomLot(l)} contient encore ${l.tetes} animal(aux). Changez-les d'enclos avant de le supprimer.`,
+                              );
+                              return;
+                            }
+                            if (!window.confirm(`Supprimer l'enclos ${nomLot(l)} ?`)) return;
+                            void run(() => suiviApi.supprimerEnclos(l.id), "Enclos supprimé");
+                          }}
+                          className="flex size-10 items-center justify-center rounded-lg text-wx-bad hover:bg-muted disabled:opacity-50"
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      </>
                     ) : null}
                   </span>
                 </li>
@@ -827,5 +825,128 @@ function NomsEnclos({
         </div>
       ))}
     </div>
+  );
+}
+
+/** Personnes qui servent l'aliment (« Donné par ») : renommer, retirer ou supprimer. */
+function ListeOuvriers({
+  ouvriers,
+  siteId,
+  gestion,
+  busy,
+  run,
+}: {
+  ouvriers: { nom: string; actif: boolean }[];
+  siteId: string;
+  gestion: boolean;
+  busy: boolean;
+  run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
+}) {
+  const [edition, setEdition] = useState<{ ancien: string; nom: string } | null>(null);
+  if (ouvriers.length === 0)
+    return <p className="mt-2 text-sm text-muted-foreground">Aucun nom pour l'instant.</p>;
+  const bouton =
+    "flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-50";
+  return (
+    <ul className="mt-2 divide-y divide-border text-sm">
+      {ouvriers.map((o) =>
+        edition?.ancien === o.nom ? (
+          <li key={o.nom} className="py-1.5">
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(
+                  () => suiviApi.renommerOuvrier(siteId, o.nom, edition.nom),
+                  "Nom modifié",
+                ).then((ok) => ok && setEdition(null));
+              }}
+            >
+              <input
+                autoFocus
+                aria-label={`Nouveau nom de ${o.nom}`}
+                value={edition.nom}
+                onChange={(e) => setEdition({ ancien: o.nom, nom: e.target.value })}
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-input px-3"
+              />
+              <button
+                type="submit"
+                disabled={busy || !edition.nom.trim()}
+                className="min-h-[44px] rounded-xl bg-forest px-3 font-bold text-white disabled:opacity-50"
+              >
+                OK
+              </button>
+              <button
+                type="button"
+                onClick={() => setEdition(null)}
+                className="min-h-[44px] rounded-xl border border-border px-3 font-bold"
+              >
+                Fermer
+              </button>
+            </form>
+          </li>
+        ) : (
+          <li key={o.nom} className="flex items-center gap-1 py-1">
+            <span
+              className={cn(
+                "min-w-0 flex-1 font-semibold",
+                !o.actif && "text-muted-foreground line-through",
+              )}
+            >
+              {o.nom}
+              {!o.actif ? (
+                <span className="ml-1.5 text-xs font-normal no-underline">(pas proposé)</span>
+              ) : null}
+            </span>
+            {gestion ? (
+              <>
+                <button
+                  type="button"
+                  aria-label={`Renommer ${o.nom}`}
+                  onClick={() => setEdition({ ancien: o.nom, nom: o.nom })}
+                  className={bouton}
+                >
+                  <Pencil className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={
+                    o.actif ? `Ne plus proposer ${o.nom}` : `Proposer de nouveau ${o.nom}`
+                  }
+                  title={o.actif ? "Ne plus proposer sur la tablette" : "Proposer de nouveau"}
+                  onClick={() =>
+                    void run(
+                      () => suiviApi.enregistrerOuvrier(siteId, o.nom, !o.actif),
+                      o.actif ? `${o.nom} n'est plus proposé` : `${o.nom} est de nouveau proposé`,
+                    )
+                  }
+                  className={bouton}
+                >
+                  {o.actif ? <Ban className="size-4" /> : <RotateCcw className="size-4" />}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Supprimer ${o.nom}`}
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        `Supprimer ${o.nom} de la liste ? Les anciennes saisies gardent son nom.`,
+                      )
+                    )
+                      return;
+                    void run(() => suiviApi.supprimerOuvrier(siteId, o.nom), `${o.nom} supprimé`);
+                  }}
+                  className={cn(bouton, "text-wx-bad")}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </>
+            ) : null}
+          </li>
+        ),
+      )}
+    </ul>
   );
 }

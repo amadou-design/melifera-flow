@@ -114,6 +114,16 @@ export const suiviApi = {
       p_id: id,
       p_poids: poids,
     }),
+  supprimerEnclos: (id: string) =>
+    call<{ ok: boolean; statut: string }>("suivi_supprimer_enclos", { p_id: id }),
+  renommerOuvrier: (siteId: string, ancien: string, nouveau: string) =>
+    call<{ ok: boolean }>("suivi_renommer_ouvrier", {
+      p_site: siteId,
+      p_ancien: ancien,
+      p_nouveau: nouveau,
+    }),
+  supprimerOuvrier: (siteId: string, nom: string) =>
+    call<{ ok: boolean }>("suivi_supprimer_ouvrier", { p_site: siteId, p_nom: nom }),
   nommerEnclos: (id: string, etable: string, nom: string) =>
     call<{ ok: boolean }>("suivi_nommer_enclos", { p_id: id, p_etable: etable, p_nom: nom }),
   annulerRation: (id: string) => call<{ ok: boolean }>("suivi_annuler_ration", { p_id: id }),
