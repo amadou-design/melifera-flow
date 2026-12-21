@@ -6,7 +6,14 @@ import { champ, SitePicker } from "@/components/suivi/ElevageUi";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { useSuiviAuth } from "@/lib/suivi/auth";
 import { fmtDay, fmtKg, isoDay } from "@/lib/suivi/dates";
-import { CATEGORIE_LABEL, estPese, nomAnimal, SAISIE_ROLES, useElevageSaisie } from "@/lib/suivi/elevage";
+import {
+  CATEGORIE_LABEL,
+  enclosAnimal,
+  estPese,
+  nomAnimal,
+  SAISIE_ROLES,
+  useElevageSaisie,
+} from "@/lib/suivi/elevage";
 import { newId } from "@/lib/suivi/pesee-queue";
 import { validatePesee, type PeseeDraft, type PeseeErrors } from "@/lib/suivi/pesee-rules";
 import { usePeseeQueue } from "@/lib/suivi/queue-context";
@@ -208,7 +215,7 @@ function PeserUnAnimal() {
           <datalist id="boucles-pesee">
             {bovins.map((b) => (
               <option key={b.id} value={b.boucle}>
-                {[b.nom, CATEGORIE_LABEL[b.categorie], b.lot ? `Enclos ${b.lot}` : ""]
+                {[b.nom, CATEGORIE_LABEL[b.categorie], b.lot ? enclosAnimal(b.lot) : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </option>

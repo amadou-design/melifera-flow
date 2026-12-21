@@ -12,11 +12,14 @@ import {
   CATEGORIE_LABEL,
   CATEGORIE_PLURIEL,
   CATEGORIES,
+  etables,
   LECTURE_ROLES,
+  nomLot,
   STATUT_LABEL,
   type AnimalForm,
   type AnimalRegistre,
   type Categorie,
+  type LotElevage,
   type Registre,
 } from "@/lib/suivi/elevage";
 import { cn } from "@/lib/utils";
@@ -283,7 +286,7 @@ function RegistrePage() {
                 <option value="">Sans enclos</option>
                 {lots.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.code} · {l.libelle}
+                    {nomLot(l)}
                   </option>
                 ))}
               </select>
@@ -574,18 +577,11 @@ function RegistrePage() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <section className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="font-extrabold">Enclos</h2>
-          <ul className="mt-2 space-y-1 text-sm">
-            {lots.map((l) => (
-              <li key={l.id} className="flex justify-between">
-                <span>
-                  <b>{l.code}</b> · {l.libelle}
-                </span>
-                <span className="text-muted-foreground">{l.tetes} animaux</span>
-              </li>
-            ))}
-            {lots.length === 0 ? <li className="text-muted-foreground">Aucun enclos.</li> : null}
-          </ul>
+          <h2 className="font-extrabold">Étables et enclos</h2>
+          <p className="text-xs text-muted-foreground">
+            Donnez les vrais noms, ceux que les ouvriers utilisent : la tablette les affiche.
+          </p>
+          <NomsEnclos lots={lots} gestion={gestion} busy={busy} run={run} />
           {gestion ? (
             <form
               className="mt-3 flex flex-wrap gap-2"
@@ -605,8 +601,8 @@ function RegistrePage() {
                 className="min-h-[44px] w-24 rounded-xl border border-input px-3 uppercase"
               />
               <input
-                aria-label="Description de l'enclos"
-                placeholder="Ex. Embouche lot 14"
+                aria-label="Nom de l'enclos"
+                placeholder="Nom (ex. Box des veaux)"
                 value={enclos.libelle}
                 onChange={(e) => setEnclos((x) => ({ ...x, libelle: e.target.value }))}
                 className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-input px-3"
@@ -728,5 +724,108 @@ function RegistrePage() {
         </section>
       </div>
     </SuiviShell>
+  );
+}
+
+/** Enclos regroupés par étable, renommables par le responsable de l'élevage. */
+function NomsEnclos({
+  lots,
+  gestion,
+  busy,
+  run,
+}: {
+  lots: LotElevage[];
+  gestion: boolean;
+  busy: boolean;
+  run: (fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
+}) {
+  const [edition, setEdition] = useState<{ id: string; etable: string; nom: string } | null>(null);
+  const connues = [...new Set(lots.map((l) => l.etable?.trim() ?? "").filter(Boolean))];
+  if (lots.length === 0) return <p className="mt-2 text-sm text-muted-foreground">Aucun enclos.</p>;
+  return (
+    <div className="mt-2 space-y-3 text-sm">
+      {etables(lots).map(([etable, liste]) => (
+        <div key={etable || "-"}>
+          <p className="font-extrabold text-forest">{etable || "Étable non précisée"}</p>
+          <ul className="mt-1 space-y-1">
+            {liste.map((l) =>
+              edition?.id === l.id ? (
+                <li key={l.id}>
+                  <form
+                    className="grid gap-2 rounded-xl border border-forest p-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void run(
+                        () => suiviApi.nommerEnclos(l.id, edition.etable, edition.nom),
+                        "Nom enregistré",
+                      ).then((ok) => ok && setEdition(null));
+                    }}
+                  >
+                    <input
+                      aria-label="Étable"
+                      list="etables-connues"
+                      placeholder="Étable (ex. Étable Nord)"
+                      value={edition.etable}
+                      onChange={(e) => setEdition({ ...edition, etable: e.target.value })}
+                      className="min-h-[44px] rounded-xl border border-input px-3"
+                    />
+                    <input
+                      aria-label="Nom de l'enclos"
+                      placeholder="Nom de l'enclos"
+                      value={edition.nom}
+                      onChange={(e) => setEdition({ ...edition, nom: e.target.value })}
+                      className="min-h-[44px] rounded-xl border border-input px-3"
+                    />
+                    <datalist id="etables-connues">
+                      {connues.map((e) => (
+                        <option key={e} value={e} />
+                      ))}
+                    </datalist>
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        disabled={busy || !edition.nom.trim()}
+                        className="min-h-[44px] flex-1 rounded-xl bg-forest px-3 font-bold text-white disabled:opacity-50"
+                      >
+                        Enregistrer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEdition(null)}
+                        className="min-h-[44px] rounded-xl border border-border px-3 font-bold"
+                      >
+                        Fermer
+                      </button>
+                    </div>
+                  </form>
+                </li>
+              ) : (
+                <li key={l.id} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0">
+                    <b>{l.libelle?.trim() || `Enclos ${l.code}`}</b>
+                    <span className="text-xs text-muted-foreground"> · code {l.code}</span>
+                  </span>
+                  <span className="flex items-center gap-1 text-muted-foreground">
+                    {l.tetes} animaux
+                    {gestion ? (
+                      <button
+                        type="button"
+                        aria-label={`Renommer ${nomLot(l)}`}
+                        onClick={() =>
+                          setEdition({ id: l.id, etable: l.etable ?? "", nom: l.libelle ?? "" })
+                        }
+                        className="flex size-10 items-center justify-center rounded-lg hover:bg-muted"
+                      >
+                        <Pencil className="size-4" />
+                      </button>
+                    ) : null}
+                  </span>
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }

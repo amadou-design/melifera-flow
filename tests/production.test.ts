@@ -239,3 +239,59 @@ describe("part de chaque site : production et surface", () => {
     expect(s.sites[0]!.part).toBeCloseTo(75, 5);
   });
 });
+
+describe("Détail d'un produit : courbe réel / objectif et parts des sites", () => {
+  const base = (objectifs: Objectif[], realise: Realise[]): VueProduction => ({
+    annee: 2026,
+    aujourdhui: "2026-03-15",
+    droits: { objectifs_annuels: true, objectifs: true, saisie: true, sites: true },
+    produits: [{ id: "mais", nom: "Maïs", unite: "t", source: "saisie" }],
+    sites: [
+      { id: "A", code: "A", nom: "Podor", activite: "agriculture" },
+      { id: "B", code: "B", nom: "Ngazobil", activite: "agriculture" },
+    ],
+    objectifs,
+    realise,
+  });
+
+  test("courbe : objectif mensuel des sites, réalisé jusqu'au mois en cours, cumuls", async () => {
+    const { courbeProduit } = await import("@/lib/suivi/production");
+    const v = base(
+      [an("mais", "A", 120), an("mais", "B", 240), mois("mais", "A", 1, 30)],
+      [real("mais", "A", 1, 25), real("mais", "B", 1, 20), real("mais", "A", 3, 5)],
+    );
+    const c = courbeProduit(v, "mais");
+    expect(c).toHaveLength(12);
+    // A : janvier fixé 30, reste 90 / 11 mois ; B : 20 par mois.
+    expect(c[0]!.objectif).toBeCloseTo(50);
+    expect(c[1]!.objectif).toBeCloseTo(90 / 11 + 20);
+    expect(c[0]!.realise).toBe(45);
+    expect(c[1]!.realise).toBe(0);
+    expect(c[2]!.realise).toBe(5);
+    expect(c[3]!.realise).toBeNull(); // avril pas commencé
+    expect(c[2]!.realiseCumul).toBe(50);
+    expect(c[11]!.objectifCumul).toBeCloseTo(360);
+    const seulA = courbeProduit(v, "mais", "A");
+    expect(seulA[0]!.objectif).toBe(30);
+    expect(seulA[0]!.realise).toBe(25);
+    expect(courbeProduit(base([], []), "mais")[0]!.objectif).toBeNull();
+  });
+
+  test("parts : réalisé à date, sinon objectifs ; rang fixe pour la couleur", async () => {
+    const { partsCirculaires } = await import("@/lib/suivi/production");
+    const v = base([an("mais", "A", 100), an("mais", "B", 300)], [real("mais", "B", 1, 30)]);
+    const r = partsCirculaires(v, "mais");
+    expect(r.base).toBe("realise");
+    expect(r.parts).toHaveLength(1);
+    expect(r.parts[0]!.site.nom).toBe("Ngazobil");
+    expect(r.parts[0]!.rang).toBe(1);
+    expect(r.parts[0]!.part).toBe(100);
+    const o = partsCirculaires(base([an("mais", "A", 100), an("mais", "B", 300)], []), "mais");
+    expect(o.base).toBe("objectif");
+    expect(o.parts.map((p) => [p.site.nom, p.part])).toEqual([
+      ["Ngazobil", 75],
+      ["Podor", 25],
+    ]);
+    expect(partsCirculaires(base([], []), "mais").base).toBe("aucune");
+  });
+});

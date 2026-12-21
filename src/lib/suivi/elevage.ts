@@ -62,7 +62,38 @@ export interface LotElevage {
   id: string;
   code: string;
   libelle: string;
+  /** Étable où se trouve l'enclos (vrai nom, connu des ouvriers). */
+  etable?: string;
+  /** Nom affiché : « Étable · Enclos » (calculé par la base). */
+  nom?: string;
   tetes: number;
+}
+
+/**
+ * Enclos d'un animal : la base renvoie le nom réel (« Étable · Enclos ») ; une
+ * ancienne version renvoie seulement le code (« A1 »).
+ */
+export const enclosAnimal = (lot: string) => (/^[\w-]{1,8}$/.test(lot) ? `Enclos ${lot}` : lot);
+
+/** Enclos regroupés par étable (étables par ordre alphabétique, sans étable en dernier). */
+export function etables<L extends Pick<LotElevage, "etable" | "libelle" | "code">>(
+  lots: L[],
+): [string, L[]][] {
+  const m = new Map<string, L[]>();
+  for (const l of lots) {
+    const e = l.etable?.trim() ?? "";
+    m.set(e, [...(m.get(e) ?? []), l]);
+  }
+  return [...m.entries()].sort(([a], [b]) =>
+    a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "fr"),
+  );
+}
+
+/** Nom d'un enclos tel que les ouvriers le connaissent (étable · nom), sinon son code. */
+export function nomLot(l: Pick<LotElevage, "code" | "libelle" | "etable" | "nom">): string {
+  if (l.nom) return l.nom;
+  const nom = l.libelle?.trim() || `Enclos ${l.code}`;
+  return l.etable?.trim() ? `${l.etable.trim()} · ${nom}` : nom;
 }
 
 export interface AnimalSaisie {
@@ -87,6 +118,19 @@ export interface SaisieDuJour {
   recue_le: string;
   annulee: boolean;
   annulable: boolean;
+  /** Saisie faite par la personne connectée. */
+  moi?: boolean;
+  /** Pesée du jour que la personne peut encore corriger (jusqu'à minuit). */
+  modifiable?: boolean;
+  corrigee?: boolean;
+  poids?: number;
+  kg?: number;
+}
+
+export interface SaisiesJour {
+  jour: string;
+  aujourdhui: string;
+  saisies: SaisieDuJour[];
 }
 
 export interface ElevageSaisie {
@@ -316,10 +360,10 @@ export function validateRation(
   if (d.cible === "lot") {
     const lot = data.lots.find((l) => l.id === d.lotId);
     if (!lot) errors.lotId = "Choisissez l'enclos.";
-    else if (lot.tetes === 0) errors.lotId = `L'enclos ${lot.code} n'a aucun animal.`;
+    else if (lot.tetes === 0) errors.lotId = `${nomLot(lot)} n'a aucun animal.`;
     else {
       tetes = lot.tetes;
-      label = `Enclos ${lot.code}`;
+      label = nomLot(lot);
     }
   } else {
     const b = data.bovins.find((x) => x.boucle === boucle);

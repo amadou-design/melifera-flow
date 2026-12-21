@@ -8,6 +8,8 @@ import { useSuiviAuth } from "@/lib/suivi/auth";
 import { fmtDay, isoDay } from "@/lib/suivi/dates";
 import {
   dernierOuvrier,
+  enclosAnimal,
+  etables,
   MOMENTS,
   momentDuJour,
   nomAnimal,
@@ -277,20 +279,28 @@ function DonnerAliment() {
                 registre.
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {data.lots.map((l) => (
-                  <Choix
-                    key={l.id}
-                    on={draft.lotId === l.id}
-                    onClick={() => set("lotId", l.id)}
-                    testId={`enclos-${l.code}`}
-                  >
-                    {l.code}
-                    <span className="block text-xs font-semibold opacity-80">
-                      {l.libelle !== `Enclos ${l.code}` ? `${l.libelle} · ` : ""}
-                      {l.tetes} animaux
-                    </span>
-                  </Choix>
+              <div className="space-y-3">
+                {etables(data.lots).map(([etable, lots]) => (
+                  <div key={etable || "-"}>
+                    {etable ? (
+                      <p className="mb-1.5 text-sm font-extrabold text-forest">{etable}</p>
+                    ) : null}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {lots.map((l) => (
+                        <Choix
+                          key={l.id}
+                          on={draft.lotId === l.id}
+                          onClick={() => set("lotId", l.id)}
+                          testId={`enclos-${l.code}`}
+                        >
+                          {l.libelle?.trim() || `Enclos ${l.code}`}
+                          <span className="block text-xs font-semibold opacity-80">
+                            {l.tetes} animaux
+                          </span>
+                        </Choix>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             )
@@ -310,13 +320,13 @@ function DonnerAliment() {
               <datalist id="boucles-elevage">
                 {data.bovins.map((b) => (
                   <option key={b.id} value={b.boucle}>
-                    {[b.nom, b.lot ? `Enclos ${b.lot}` : ""].filter(Boolean).join(" · ")}
+                    {[b.nom, b.lot ? enclosAnimal(b.lot) : ""].filter(Boolean).join(" · ")}
                   </option>
                 ))}
               </datalist>
               <p className="mt-1.5 text-sm text-muted-foreground">
                 {known
-                  ? `${nomAnimal(known)}${known.lot ? ` · enclos ${known.lot}` : ""}`
+                  ? `${nomAnimal(known)}${known.lot ? ` · ${enclosAnimal(known.lot)}` : ""}`
                   : "Choisissez l'animal dans la liste."}
               </p>
             </>

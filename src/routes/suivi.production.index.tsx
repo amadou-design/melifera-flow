@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { PencilLine, Plus } from "lucide-react";
+import { ChartLine as LineChartIcon, PencilLine, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -9,6 +9,7 @@ import {
   SceneNiveau,
   texteNiveau,
 } from "@/components/suivi/ProductionUi";
+import { DetailProduit } from "@/components/suivi/ProductionDetail";
 import { PartsSites, SurfacesSites } from "@/components/suivi/SitesProduction";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
@@ -24,6 +25,7 @@ import {
   resumeAnnuel,
   texteEcart,
   trimestreCourant,
+  type Produit,
   type VueProduction,
 } from "@/lib/suivi/production";
 import { cn } from "@/lib/utils";
@@ -67,6 +69,7 @@ function Production() {
   const trimestre = search.t ?? (annee === courant.annee ? courant.trimestre : 1);
   const [data, setData] = useState<VueProduction | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Produit | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -169,7 +172,18 @@ function Production() {
               .map((p, i) => (
                 <article
                   key={p.produit.id}
-                  className="rounded-2xl border border-border bg-card p-4"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${p.produit.nom} : voir la courbe et la part de chaque site`}
+                  data-testid={`carte-${p.produit.id}`}
+                  onClick={() => setDetail(p.produit)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDetail(p.produit);
+                    }
+                  }}
+                  className="cursor-pointer rounded-2xl border border-border bg-card p-4 transition hover:border-forest hover:shadow-md focus-visible:outline-2 focus-visible:outline-forest"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -243,6 +257,9 @@ function Production() {
                       Compté depuis le registre élevage (bœufs vendus ou abattus).
                     </p>
                   ) : null}
+                  <p className="mt-3 flex items-center gap-1 text-sm font-bold text-forest">
+                    <LineChartIcon className="size-4" /> Courbe et part des sites
+                  </p>
                 </article>
               ))}
           </div>
@@ -340,6 +357,7 @@ function Production() {
             )}
           </section>
 
+          <DetailProduit data={data} produit={detail} onClose={() => setDetail(null)} />
           <PartsSites data={data} />
           <SurfacesSites data={data} />
         </>

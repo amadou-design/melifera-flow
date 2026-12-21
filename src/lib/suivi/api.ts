@@ -12,6 +12,7 @@ import type {
   ElevageSynthese,
   FicheAnimal,
   Registre,
+  SaisiesJour,
 } from "./elevage";
 import type { EcranSaisieProduction, VueProduction } from "./production";
 import type { StockAliment, StockViande, TypeViande, VueStocks } from "./stocks";
@@ -106,6 +107,15 @@ export const suiviApi = {
   ficheAnimal: (id: string, jours: number) =>
     call<FicheAnimal>("suivi_fiche_animal", { p_bovin: id, p_jours: jours }),
   registre: () => call<Registre>("suivi_registre", { p_site: null }),
+  elevageSaisiesJour: (siteId: string, jour: string) =>
+    call<SaisiesJour>("suivi_elevage_saisies_jour", { p_site: siteId, p_jour: jour }),
+  corrigerPesee: (id: string, poids: number) =>
+    call<{ ok: boolean; statut: string; poids: number }>("suivi_corriger_pesee", {
+      p_id: id,
+      p_poids: poids,
+    }),
+  nommerEnclos: (id: string, etable: string, nom: string) =>
+    call<{ ok: boolean }>("suivi_nommer_enclos", { p_id: id, p_etable: etable, p_nom: nom }),
   annulerRation: (id: string) => call<{ ok: boolean }>("suivi_annuler_ration", { p_id: id }),
   enregistrerAnimal: (f: AnimalForm) =>
     call<string>("suivi_enregistrer_animal", {
@@ -278,6 +288,18 @@ export const suiviApi = {
       p_activite: activite,
     }),
   productionSaisie: () => call<EcranSaisieProduction>("suivi_production_saisie"),
+  fixerProductionMois: (o: {
+    produit: string;
+    annee: number;
+    site: string;
+    mois: (number | null)[];
+  }) =>
+    call<{ ok: boolean; modifies: number }>("suivi_fixer_production_mois", {
+      p_produit: o.produit,
+      p_annee: o.annee,
+      p_site: o.site,
+      p_mois: o.mois,
+    }),
   saisirProduction: (a: {
     id: string;
     produit: string;

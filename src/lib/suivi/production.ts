@@ -595,3 +595,90 @@ export function trimestreCourant(aujourdhui: string): { annee: number; trimestre
 
 /** Rôles qui ouvrent l'écran Production (le responsable embouche est directeur). */
 export const PRODUCTION_ROLES = ["dg", "president", "directeur", "chef_site"] as const;
+
+// ---------------------------------------------------------------------
+// Détail d'un produit (clic sur sa carte météo)
+// ---------------------------------------------------------------------
+export interface PointCourbe {
+  mois: number;
+  /** Objectif du mois (somme des sites), null si aucun objectif fixé. */
+  objectif: number | null;
+  /** Réalisé du mois ; null pour un mois pas encore commencé. */
+  realise: number | null;
+  objectifCumul: number | null;
+  realiseCumul: number | null;
+}
+
+/**
+ * Courbe d'un produit sur l'année : réalisé de chaque mois face à l'objectif
+ * mensuel (somme des plans des sites, ou d'un seul site), et les cumuls.
+ */
+export function courbeProduit(
+  v: VueProduction,
+  produit: string,
+  site: string | null = null,
+): PointCourbe[] {
+  const plans = plansProduit(v, produit).filter((p) => site === null || p.site_id === site);
+  let oc = 0;
+  let rc = 0;
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = i + 1;
+    const objectif = plans.length ? plans.reduce((s, p) => s + p.mois[i]!.quantite, 0) : null;
+    const commence = partEcoulee(v.annee, m, v.aujourdhui) > 0;
+    const realise = commence ? realiseSur(v, produit, [m], site).quantite : null;
+    if (objectif !== null) oc += objectif;
+    if (realise !== null) rc += realise;
+    return {
+      mois: m,
+      objectif,
+      realise,
+      objectifCumul: objectif === null ? null : oc,
+      realiseCumul: realise === null ? null : rc,
+    };
+  });
+}
+
+export interface PartCirculaire {
+  site: SiteProd;
+  quantite: number;
+  /** En % du total (0 à 100). */
+  part: number;
+  /** Position fixe du site dans la liste des sites (pour sa couleur). */
+  rang: number;
+}
+
+/**
+ * Part de chaque site dans un produit sur l'année : le réalisé à date, ou les
+ * objectifs tant que rien n'est réalisé.
+ */
+export function partsCirculaires(
+  v: VueProduction,
+  produit: string,
+): { base: "realise" | "objectif" | "aucune"; total: number; parts: PartCirculaire[] } {
+  const tousMois = Array.from({ length: 12 }, (_, i) => i + 1);
+  const realises = v.sites.map((s, rang) => ({
+    site: s,
+    rang,
+    quantite: realiseSur(v, produit, tousMois, s.id).quantite,
+  }));
+  let base: "realise" | "objectif" = "realise";
+  let lignes = realises;
+  if (!realises.some((r) => r.quantite > 0)) {
+    base = "objectif";
+    lignes = v.sites.map((s, rang) => ({
+      site: s,
+      rang,
+      quantite: planSite(v, produit, s.id)?.annuel ?? 0,
+    }));
+  }
+  lignes = lignes.filter((l) => l.quantite > 0);
+  const total = lignes.reduce((s, l) => s + l.quantite, 0);
+  if (total <= 0) return { base: "aucune", total: 0, parts: [] };
+  return {
+    base,
+    total,
+    parts: lignes
+      .map((l) => ({ ...l, part: (l.quantite / total) * 100 }))
+      .sort((a, b) => b.quantite - a.quantite),
+  };
+}
