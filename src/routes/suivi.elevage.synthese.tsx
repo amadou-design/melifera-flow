@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, BookOpen, ChevronRight, TrendingDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { EffectifsDirect } from "@/components/suivi/EffectifsDirect";
+import Etable1 from "@/components/suivi/Etable1";
 import { CourbeConsoCategories, CourbeCroissanceCategories } from "@/components/suivi/ElevageUi";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
@@ -138,6 +140,8 @@ function Synthese() {
           ))}
         </div>
       </div>
+
+      <EffectifsDirect />
 
       {err ? <p className="mt-4 text-wx-bad">Impossible de charger le suivi : {err}</p> : null}
       {!data && !err ? <p className="mt-4 text-muted-foreground">Chargement…</p> : null}
@@ -435,6 +439,12 @@ function Synthese() {
           ) : null}
         </>
       ) : null}
+
+      <section className="mt-8" aria-label="Plan de l'étable 1">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <Etable1 height="min(860px, calc(100dvh - 80px))" />
+        </div>
+      </section>
     </SuiviShell>
   );
 }
