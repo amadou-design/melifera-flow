@@ -143,6 +143,12 @@ function Synthese() {
 
       <EffectifsDirect />
 
+      <section className="mt-4" aria-label="Plan de l'étable 1">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <Etable1 height="min(860px, calc(100dvh - 80px))" />
+        </div>
+      </section>
+
       {err ? <p className="mt-4 text-wx-bad">Impossible de charger le suivi : {err}</p> : null}
       {!data && !err ? <p className="mt-4 text-muted-foreground">Chargement…</p> : null}
 
@@ -439,12 +445,6 @@ function Synthese() {
           ) : null}
         </>
       ) : null}
-
-      <section className="mt-8" aria-label="Plan de l'étable 1">
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          <Etable1 height="min(860px, calc(100dvh - 80px))" />
-        </div>
-      </section>
     </SuiviShell>
   );
 }
