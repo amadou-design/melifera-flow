@@ -3,13 +3,14 @@ import { AlertTriangle, BookOpen, ChevronRight, TrendingDown } from "lucide-reac
 import { useEffect, useMemo, useState } from "react";
 
 import { EffectifsDirect } from "@/components/suivi/EffectifsDirect";
-import Etable1 from "@/components/suivi/Etable1";
+import Etable1, { type BovinEtable } from "@/components/suivi/Etable1";
 import { CourbeConsoCategories, CourbeCroissanceCategories } from "@/components/suivi/ElevageUi";
 import { ProductionTabs } from "@/components/suivi/ProductionTabs";
 import { RequireSuivi, SuiviShell } from "@/components/suivi/SuiviShell";
 import { suiviApi } from "@/lib/suivi/api";
 import { fmtDateTime, fmtDay, fmtKg } from "@/lib/suivi/dates";
 import {
+  bovinsEtableRegistre,
   CATEGORIE_COULEUR,
   CATEGORIE_LABEL,
   CATEGORIE_PLURIEL,
@@ -147,7 +148,7 @@ function Synthese() {
 
       <section className="mt-4" aria-label="Plan de l'étable 1">
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          <Etable1 height="min(860px, calc(100dvh - 80px))" />
+          <EtableRegistre />
         </div>
       </section>
 
@@ -449,6 +450,28 @@ function Synthese() {
       ) : null}
     </SuiviShell>
   );
+}
+
+/** Maquette Étable 1 reliée au registre, relu toutes les 30 s. */
+function EtableRegistre() {
+  const [bovins, setBovins] = useState<BovinEtable[] | null>(null);
+  useEffect(() => {
+    let vivant = true;
+    const charger = () =>
+      suiviApi
+        .registre()
+        .then((r) => vivant && setBovins(bovinsEtableRegistre(r)))
+        .catch(() => {});
+    void charger();
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") void charger();
+    }, 30_000);
+    return () => {
+      vivant = false;
+      window.clearInterval(t);
+    };
+  }, []);
+  return <Etable1 bovins={bovins} fiche height="min(860px, calc(100dvh - 80px))" />;
 }
 
 const PERIODES_CONSO = [30, 90, 365] as const;

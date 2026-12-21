@@ -245,3 +245,6 @@ body.expand header{display:none}body.expand{--head:0px}
 .kit{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;background:var(--pine);color:#fff;text-decoration:none;padding:13px 14px;margin-top:19px;font-size:14px;font-weight:700}
 @media(max-width:375px){.controls{gap:4px}.tools .icon{width:30px}.tools s{margin:0 1px}#percent{min-width:44px}}
 @media(max-width:335px){.tools .icon{width:27px}.tools{padding:3px}.listBtn{width:40px}}
+
+#attente{position:absolute;inset:0;display:grid;place-items:center;z-index:5;color:#526c5f;font-weight:700;padding:24px;text-align:center}
+#attente[hidden]{display:none}
