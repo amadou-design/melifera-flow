@@ -38,7 +38,7 @@ async function login(page, email, password = "Pilote-2026!") {
   await page.fill("#email", email);
   await page.fill("#password", password);
   await page.click("button[type=submit]");
-  await page.waitForURL(/\/suivi\/(site|chantiers|direction|president|elevage|production)/, {
+  await page.waitForURL(/\/suivi\/(site|chantiers|direction|president|elevage|production|bu)/, {
     timeout: 15000,
   });
 }

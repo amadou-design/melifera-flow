@@ -32,7 +32,7 @@ async function login(page, email, password = "Pilote-2026!") {
   await page.fill("#email", email);
   await page.fill("#password", password);
   await page.click("button[type=submit]");
-  await page.waitForURL(/\/suivi\/(site|chantiers|direction|president|elevage|production)/, {
+  await page.waitForURL(/\/suivi\/(site|chantiers|direction|president|elevage|production|bu)/, {
     timeout: 15000,
   });
 }
@@ -98,7 +98,7 @@ const shot = (page, name, fullPage = true) =>
   // 2. DG : Production sur ordinateur, année à date.
   const dg = await browser.newPage({ viewport: { width: 1360, height: 900 } });
   await login(dg, "dg@demo.melifera.test");
-  check("La DG arrive sur Production", dg.url().includes("/suivi/production"), dg.url());
+  check("La DG arrive sur la vue d'ensemble des BU", dg.url().includes("/suivi/bu"), dg.url());
   await dg.goto(`${APP}/suivi/production?annee=${AN}&t=0`);
   await dg.waitForSelector("text=Part de chaque site");
   await dg.waitForTimeout(800);
@@ -116,10 +116,11 @@ const shot = (page, name, fullPage = true) =>
   const pres = await ctxPres.newPage();
   await login(pres, "president@demo.melifera.test");
   check(
-    "La Présidence arrive sur Production",
-    pres.url().includes("/suivi/production"),
+    "La Présidence arrive sur la vue d'ensemble des BU",
+    pres.url().includes("/suivi/bu"),
     pres.url(),
   );
+  await pres.goto(`${APP}/suivi/production`);
   await pres.waitForSelector("text=Part de chaque site");
   await pres.waitForTimeout(800);
   check(

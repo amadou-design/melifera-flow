@@ -194,15 +194,10 @@ export function useSuiviAuth(): SuiviAuthValue {
 
 export function homeForRole(
   role: SuiviRole | null,
-):
-  | "/suivi/site"
-  | "/suivi/chantiers"
-  | "/suivi/production"
-  | "/suivi/elevage"
-  | "/suivi/connexion" {
+): "/suivi/site" | "/suivi/chantiers" | "/suivi/bu" | "/suivi/elevage" | "/suivi/connexion" {
   if (role === "chef_site") return "/suivi/site";
   if (role === "directeur") return "/suivi/chantiers";
-  if (role === "dg" || role === "president") return "/suivi/production";
+  if (role === "dg" || role === "president") return "/suivi/bu";
   if (role === "ouvrier") return "/suivi/elevage";
   return "/suivi/connexion";
 }

@@ -204,6 +204,13 @@
       "when": 1797851407857,
       "tag": "0028_suivi_elevage_effectifs",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797855000000,
+      "tag": "0029_suivi_vue_bu",
+      "breakpoints": true
     }
   ]
 }
