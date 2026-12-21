@@ -1,6 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChartLine as LineChartIcon, PencilLine, Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  ChartLine as LineChartIcon,
+  ChevronLeft,
+  ChevronRight,
+  PencilLine,
+  Plus,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   BadgeNiveau,
@@ -168,9 +174,14 @@ function Production() {
             </div>
           </section>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {meteo.produits
-              .filter((p) => p.objectif !== null || p.realise > 0)
+          <DefileCartes nombre={meteo.produits.length}>
+            {[...meteo.produits]
+              // Les produits suivis d'abord, puis les autres (sorgho, citron…).
+              .sort(
+                (a, b) =>
+                  Number(b.objectif !== null || b.realise > 0) -
+                  Number(a.objectif !== null || a.realise > 0),
+              )
               .map((p, i) => (
                 <article
                   key={p.produit.id}
@@ -185,7 +196,7 @@ function Production() {
                       setDetail(p.produit);
                     }
                   }}
-                  className="cursor-pointer rounded-2xl border border-border bg-card p-4 transition hover:border-forest hover:shadow-md focus-visible:outline-2 focus-visible:outline-forest"
+                  className="w-[min(85vw,300px)] shrink-0 cursor-pointer snap-start rounded-2xl border border-border bg-card p-4 transition hover:border-forest hover:shadow-md focus-visible:outline-2 focus-visible:outline-forest"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -264,7 +275,7 @@ function Production() {
                   </p>
                 </article>
               ))}
-          </div>
+          </DefileCartes>
 
           {/* Objectifs de l'année */}
           <section className="mt-8">
@@ -365,5 +376,62 @@ function Production() {
         </>
       )}
     </SuiviShell>
+  );
+}
+
+/** Cartes des produits sur une ligne qu'on fait défiler de côté (doigt, molette ou flèches). */
+function DefileCartes({ nombre, children }: { nombre: number; children: ReactNode }) {
+  const rail = useRef<HTMLDivElement>(null);
+  const [bords, setBords] = useState({ debut: true, fin: true });
+  const mesurer = useCallback(() => {
+    const el = rail.current;
+    if (!el) return;
+    setBords({
+      debut: el.scrollLeft <= 2,
+      fin: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
+    });
+  }, []);
+  useEffect(() => {
+    mesurer();
+    window.addEventListener("resize", mesurer);
+    return () => window.removeEventListener("resize", mesurer);
+  }, [mesurer, nombre]);
+  const aller = (sens: 1 | -1) => {
+    const el = rail.current;
+    if (el) el.scrollBy({ left: sens * Math.max(el.clientWidth * 0.8, 300), behavior: "smooth" });
+  };
+  const fleche =
+    "absolute top-1/2 z-10 hidden size-10 -translate-y-1/2 place-items-center rounded-full border border-border bg-card shadow-md hover:border-forest md:grid";
+  return (
+    <div className="relative mt-4">
+      {!bords.debut ? (
+        <button
+          type="button"
+          aria-label="Produits précédents"
+          onClick={() => aller(-1)}
+          className={cn(fleche, "-left-3")}
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+      ) : null}
+      <div
+        ref={rail}
+        onScroll={mesurer}
+        data-testid="rail-produits"
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-3"
+      >
+        {children}
+      </div>
+      {!bords.fin ? (
+        <button
+          type="button"
+          aria-label="Produits suivants"
+          onClick={() => aller(1)}
+          className={cn(fleche, "-right-3")}
+        >
+          <ChevronRight className="size-5" />
+        </button>
+      ) : null}
+    </div>
   );
 }
