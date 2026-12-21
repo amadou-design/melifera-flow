@@ -477,3 +477,43 @@ export type EffectifsElevage = {
     categories: Partial<Record<Categorie, number>>;
   }[];
 };
+
+/** Site de l'Étable 1 (la maquette ne montre que les bovins de la ferme). */
+export const SITE_ETABLE_1 = "FERME";
+
+/** Bovins présents de la ferme, au format de la maquette Étable 1. */
+export function bovinsEtableRegistre(r: Registre) {
+  const ferme = r.sites.find((s) => s.code === SITE_ETABLE_1);
+  if (!ferme) return [];
+  const lots = new Map(r.lots.map((l) => [l.id, l]));
+  return r.animaux
+    .filter((a) => a.site_id === ferme.id && a.statut === "present")
+    .map((a) => ({
+      id: a.id,
+      boucle: a.boucle,
+      categorie: a.categorie,
+      race: a.race,
+      lot_id: a.lot_id,
+      lot: a.lot,
+      lot_code: a.lot_id ? (lots.get(a.lot_id)?.code ?? null) : null,
+      poids: a.dernier_poids,
+      date_poids: a.derniere_date,
+      poids_entree: a.poids_entree,
+      date_entree: a.date_entree,
+    }));
+}
+
+/** Bovins présents du site de saisie, au format de la maquette Étable 1. */
+export function bovinsEtableSaisie(d: Pick<ElevageSaisie, "bovins" | "lots">) {
+  const lots = new Map(d.lots.map((l) => [l.id, l]));
+  return d.bovins.map((b) => ({
+    id: b.id,
+    boucle: b.boucle,
+    categorie: b.categorie,
+    lot_id: b.lot_id,
+    lot: b.lot,
+    lot_code: b.lot_id ? (lots.get(b.lot_id)?.code ?? null) : null,
+    poids: b.dernier_poids,
+    date_poids: b.derniere_date,
+  }));
+}

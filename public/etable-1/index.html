@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#064f3c">
 <title>Étable 1 · Melifera</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <link rel="preload" as="font" type="font/ttf" href="DMSans_700Bold.ttf" crossorigin>
 </head>
 <body>
@@ -22,7 +22,7 @@
 <div id="workspace">
 <div class="top">
 <div class="title">
-<div class="hrow"><h1>Étable 1</h1><button id="demo" aria-label="À propos des données de démonstration"><i data-i="lab"></i>Démo</button></div>
+<div class="hrow"><h1>Étable 1</h1><button id="demo" aria-label="À propos de la maquette et du registre"><i data-i="lab"></i>Registre</button></div>
 <div id="summary"></div>
 </div>
 <div class="views"><button id="roof" class="card" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="m2 11 10-7 10 7v4L12 8 2 15Zm3 2v7m14-7v7"/></svg><span>Voir le toit</span></button><div class="modes card">
@@ -30,7 +30,7 @@
 <button data-mode="2d" aria-pressed="false"><i data-i="plan"></i><span>Plan </span>2D</button></div>
 </div>
 </div>
-<div id="stage" aria-label="Maquette interactive de l’étable 1">
+<div id="stage" aria-label="Maquette interactive de l’étable 1"><div id="attente">Chargement du registre…</div>
 <div id="model">
 <img id="barn" draggable="false" alt="">
 <canvas id="cattle" aria-hidden="true"></canvas>
@@ -60,12 +60,12 @@
 <dialog id="info" class="card"><div class="spread"><h2>À propos de la maquette</h2><button class="icon" id="closeInfo" aria-label="Fermer"><i data-i="x"></i></button></div>
 <p>Les parcs 1 et 2 se trouvent à gauche en entrant dans l’allée centrale. À droite, une barrière sépare les deux enclos du parc 3. Le 3A se trouve côté entrée et le 3B au fond. Les parcs 2 et 3 sont ouverts jusqu’à l’allée centrale, sans box au fond.</p>
 <p>Les 14 box sont numérotés depuis l’entrée. Les repères sont provisoires et l’emplacement des équipements est approximatif.</p>
-<p>Les déplacements sont simulés. Les bovins, leurs emplacements, les pesées et les alertes sont fictifs. Le registre Melifera n’est pas connecté.</p>
+<p>Les bovins sont ceux du registre Melifera, présents à la ferme : leur nombre, leur type, leur boucle et leur dernier poids. Un bovin ajouté au registre apparaît ici, un bovin sorti (vente, abattage) disparaît. La maquette se met à jour toute seule.</p><p>Leur emplacement dans l’étable est indicatif : un enclos du registre nommé comme un box ou un parc (A01, B03, Parc 2, P3A…) y place ses bovins ; sinon les veaux vont dans les box, les bœufs d’engraissement dans les parcs 1 et 2, les vaches laitières dans les parcs 3A et 3B. Les déplacements sont simulés.</p>
 <p>Choisissez un box ou un parc pour voir ses bovins ou recherchez un numéro de boucle. Pour explorer le plan, déplacez-le avec la souris ou le doigt et zoomez avec la molette ou deux doigts.</p>
 </dialog>
-<script src="geometry.js?v=5"></script>
-<script src="placements.js?v=5"></script>
-<script src="motion.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="animation.js?v=5"></script>
+<script src="geometry.js?v=6"></script>
+<script src="placements.js?v=6"></script>
+<script src="motion.js?v=6"></script>
+<script>window.FICHE=new URLSearchParams(location.search).has('fiche')</script>
+<script src="registre.js?v=6"></script>
 </body></html>

@@ -8,7 +8,14 @@ import { MesSaisies } from "@/components/suivi/MesSaisies";
 import { RequireSuivi, SuiviShell, useOnline } from "@/components/suivi/SuiviShell";
 import { useSuiviAuth } from "@/lib/suivi/auth";
 import { isoDay } from "@/lib/suivi/dates";
-import { CATEGORIES, CATEGORIE_PLURIEL, SAISIE_ROLES, useElevageSaisie } from "@/lib/suivi/elevage";
+import {
+  bovinsEtableSaisie,
+  CATEGORIES,
+  CATEGORIE_PLURIEL,
+  SAISIE_ROLES,
+  SITE_ETABLE_1,
+  useElevageSaisie,
+} from "@/lib/suivi/elevage";
 import { usePeseeQueue } from "@/lib/suivi/queue-context";
 
 export const Route = createFileRoute("/suivi/elevage/")({
@@ -59,6 +66,7 @@ function SaisieElevage() {
     );
 
   const site = data.site;
+  const bovinsEtable = bovinsEtableSaisie(data);
   const parCat = CATEGORIES.map((c) => ({
     c,
     n: data.bovins.filter((b) => b.categorie === c).length,
@@ -141,11 +149,13 @@ function SaisieElevage() {
         recharger={reload}
       />
 
-      <section className="mt-8" aria-label="Plan de l'étable 1">
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          <Etable1 height="min(860px, calc(100dvh - 80px))" />
-        </div>
-      </section>
+      {site.code === SITE_ETABLE_1 ? (
+        <section className="mt-8" aria-label="Plan de l'étable 1">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <Etable1 bovins={bovinsEtable} height="min(860px, calc(100dvh - 80px))" />
+          </div>
+        </section>
+      ) : null}
     </SuiviShell>
   );
 }

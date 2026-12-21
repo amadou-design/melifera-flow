@@ -38,7 +38,14 @@ function makeHerd(zones,starts) {
      const u=initialX+radius*cos(angle),v=initialY+radius*sin(angle);
      if(fits(cow,u,v,cow.a,group.list)){cow.x=u;cow.y=v;placed=true;break}
     }
-    if(!placed)throw Error("Insufficient space for "+z.id+" / "+id)
+    // Registre : si le point de départ est trop serré, on cherche une place
+    // libre au hasard dans l'enclos ; sans place, le bovin reste compté mais
+    // n'est pas dessiné.
+    for(let step=0;!placed&&step<4000;step++){
+     const u=left+.9+rand()*(right-left-1.8),v=(paddock?7.2:2.6)+rand()*((paddock?far-.9:6.1)-(paddock?7.2:2.6)),w=rand()*2*PI;
+     if(fits(cow,u,v,w,group.list)){cow.x=u;cow.y=v;cow.a=w;placed=true}
+    }
+    if(!placed)continue
    }
    update(cow);
    group.list.push(cow);all.push(cow)
