@@ -3,7 +3,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 import { classifyError, type PendingPesee, type SendOutcome } from "./pesee-queue";
-import type { Bu, DetailBu } from "./bu";
+import type { Bu, DetailBu, ObjectifForm, TacheForm as TacheBuForm } from "./bu";
 import type { LigneCharge, VueCharges } from "./charges";
 import type { ControleImport, LigneImport } from "./charges-import";
 import type {
@@ -164,6 +164,31 @@ export const suiviApi = {
   vueBu: () => call<Bu[]>("suivi_vue_bu"),
   mesBu: () => call<{ id: string; nom: string }[]>("suivi_mes_bu"),
   buDetail: (bu: string) => call<DetailBu>("suivi_bu_detail", { p_bu: bu }),
+  buEnregistrerObjectif: (bu: string, id: string | null, f: ObjectifForm) =>
+    call<string>("suivi_bu_enregistrer_objectif", {
+      p_bu: bu,
+      p_id: id,
+      p_bloc: f.bloc,
+      p_lieu: f.lieu,
+      p_objectif: f.objectif,
+      p_porteur: f.porteur,
+      p_echeance: f.echeance || null,
+      p_kpi: f.kpi,
+    }),
+  buSupprimerObjectif: (id: string) =>
+    call<{ ok: boolean }>("suivi_bu_supprimer_objectif", { p_id: id }),
+  buEnregistrerTache: (objectif: string | null, id: string | null, f: TacheBuForm) =>
+    call<string>("suivi_bu_enregistrer_tache", {
+      p_objectif: objectif,
+      p_id: id,
+      p_nom: f.nom,
+      p_porteur: f.porteur,
+      p_priorite: f.priorite,
+      p_echeance: f.echeance || null,
+      p_statut: f.statut,
+      p_blocage: f.blocage || null,
+    }),
+  buSupprimerTache: (id: string) => call<{ ok: boolean }>("suivi_bu_supprimer_tache", { p_id: id }),
   buMajTache: (tache: string, statut: string, blocage: string | null) =>
     call<{ ok: boolean }>("suivi_bu_maj_tache", {
       p_tache: tache,

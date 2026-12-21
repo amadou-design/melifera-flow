@@ -132,3 +132,52 @@ d("Objectifs de l'Immobilier", () => {
     });
   });
 });
+
+d("Bertrand gère ses objectifs et délais", () => {
+  test("ajoute, modifie et retire objectifs et tâches ; le Président ne peut pas", async () => {
+    await scenario(async (q) => {
+      await q`reset role`;
+      await q`update suivi_invitations set user_id = null where id = 'gora-faye'`;
+      await q`update suivi_invitations set user_id = ${P.gora} where id = 'bertrand-moliere'`;
+      await q`set local role authenticated`;
+      await as(q, P.gora);
+      const [{ id }] = await q`select suivi_bu_enregistrer_objectif('immobilier', null, 'melifera',
+        'Sandiara 2', 'Clôturer le site', 'Bertrand', '2027-03-31', '') id`;
+      const [{ t }] = await q`select suivi_bu_enregistrer_tache(${id}, null, 'Poser les piquets',
+        'Bertrand', 'Priorité 1', '2027-02-15', null, null) t`;
+      await q`select suivi_bu_enregistrer_tache(null, ${t}, 'Poser les piquets', 'Ousmane',
+        'Priorité 2', '2027-02-20', 'en_cours', null)`;
+      await q`select suivi_bu_enregistrer_objectif(null, ${id}, 'MELIFERA', 'Sandiara 2',
+        'Clôturer tout le site', 'Bertrand', '2027-04-30', '1 km')`;
+      const [{ d: det }] = await q`select suivi_bu_detail('immobilier') d`;
+      const o = det.objectifs.find((x: { id: string }) => x.id === id);
+      expect(o.objectif).toBe("Clôturer tout le site");
+      expect(o.bloc).toBe("MELIFERA");
+      expect(o.echeance).toBe("2027-04-30");
+      expect(o.kpi).toBe("1 km");
+      expect(o.taches[0]).toMatchObject({
+        porteur: "Ousmane",
+        priorite: "Priorité 2",
+        echeance: "2027-02-20",
+        statut: "en_cours",
+      });
+      expect(det.objectifs).toHaveLength(13);
+
+      await as(q, P.president);
+      let err: unknown = null;
+      try {
+        await q.savepoint((sp) => sp`select suivi_bu_supprimer_objectif(${id})`);
+      } catch (e) {
+        err = e;
+      }
+      expect(String((err as Error)?.message)).toMatch(/Seuls/);
+
+      await as(q, P.gora);
+      await q`select suivi_bu_supprimer_tache(${t})`;
+      await q`select suivi_bu_supprimer_objectif(${id})`;
+      const [{ n }] =
+        await q`select jsonb_array_length(suivi_bu_detail('immobilier')->'objectifs') n`;
+      expect(n).toBe(12);
+    });
+  });
+});

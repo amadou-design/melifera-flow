@@ -1,11 +1,26 @@
 // Suivi des objectifs d'une BU (fichier « SUIVI OBJ » de Bertrand pour
 // l'Immobilier) : météo de chaque objectif, filtres par bloc, lieu et météo,
 // tâches critiques dépliables, mise à jour du statut et des blocages.
-import { AlertTriangle, CalendarClock, ChevronDown, Pencil, Search, Target, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  ChevronDown,
+  Pencil,
+  Plus,
+  Search,
+  Target,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DonutMeteo } from "@/components/suivi/DonutMeteo";
 import { METEO_CHIP, METEO_TEXT, MeteoBadge, MeteoScene } from "@/components/suivi/Meteo";
+import {
+  BoutonRetirer,
+  FormObjectif,
+  FormTache,
+  TACHE_VIDE,
+} from "@/components/suivi/ObjectifsBuForms";
 import { suiviApi } from "@/lib/suivi/api";
 import {
   comptesTaches,
@@ -14,9 +29,13 @@ import {
   resumeObjectifs,
   STATUT_LABEL,
   texteObjectifs,
+  prochainsDelais,
+  type Delai,
   type ObjectifBu,
+  type ObjectifForm,
   type StatutTache,
   type TacheBu,
+  type TacheForm,
 } from "@/lib/suivi/bu";
 import { fmtDay } from "@/lib/suivi/dates";
 import type { MeteoCle } from "@/lib/suivi/meteo";
@@ -41,14 +60,45 @@ const METEO_FILTRE: Record<MeteoCle, string> = {
 const nomBloc = (b: string) => (b ? b.charAt(0) + b.slice(1).toLowerCase() : "Objectifs");
 
 export function ObjectifsBu({
+  buId,
   objectifs,
   modifier,
   onChange,
 }: {
+  buId: string;
   objectifs: ObjectifBu[];
   modifier: boolean;
   onChange: () => Promise<void>;
 }) {
+  const [nouveau, setNouveau] = useState(false);
+  const tousLieux = useMemo(() => [...new Set(objectifs.map((o) => o.lieu))], [objectifs]);
+  const tousBlocs = useMemo(() => {
+    const b = [...new Set(objectifs.map((o) => o.bloc).filter(Boolean))];
+    return b.length ? b : [""];
+  }, [objectifs]);
+  const delais = useMemo(() => prochainsDelais(objectifs), [objectifs]);
+  const ouvrir = (id: string) => {
+    setOuverts((s) => new Set(s).add(id));
+    setBloc(null);
+    setLieu(null);
+    setMeteoF(null);
+    setStatutF(null);
+    setTexte("");
+    setTimeout(
+      () =>
+        document
+          .getElementById(`objectif-${id}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      60,
+    );
+  };
+  const creer = async (f: ObjectifForm, taches: TacheForm[]) => {
+    const id = await suiviApi.buEnregistrerObjectif(buId, null, f);
+    for (const t of taches) await suiviApi.buEnregistrerTache(id, null, t);
+    await onChange();
+    setNouveau(false);
+    ouvrir(id);
+  };
   const [bloc, setBloc] = useState<string | null>(null);
   const [lieu, setLieu] = useState<string | null>(null);
   const [meteoF, setMeteoF] = useState<MeteoCle | null>(null);
@@ -173,6 +223,40 @@ export function ObjectifsBu({
         </div>
       </div>
 
+      {/* Délais et ajout */}
+      <div className="mt-4 grid gap-4 md:grid-cols-[1fr_auto] md:items-start">
+        <PanneauDelais delais={delais} onOpen={ouvrir} />
+        {modifier && !nouveau ? (
+          <button
+            type="button"
+            onClick={() => setNouveau(true)}
+            className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-forest px-5 text-[15px] font-extrabold text-white shadow-md hover:bg-forest-dark"
+          >
+            <Plus className="size-5" /> Nouvel objectif
+          </button>
+        ) : null}
+      </div>
+      {nouveau ? (
+        <div className="mt-4">
+          <FormObjectif
+            titre="Nouvel objectif"
+            initial={{
+              bloc: bloc ?? tousBlocs[0] ?? "",
+              lieu: lieu ?? "",
+              objectif: "",
+              porteur: "",
+              echeance: "",
+              kpi: "",
+            }}
+            blocs={tousBlocs.filter(Boolean)}
+            lieux={tousLieux}
+            avecTaches
+            onSave={creer}
+            onCancel={() => setNouveau(false)}
+          />
+        </div>
+      ) : null}
+
       {/* Filtres */}
       <div className="sticky top-[56px] z-20 -mx-4 mt-4 bg-ground/95 px-4 py-2 backdrop-blur">
         <div className="flex flex-wrap items-center gap-2">
@@ -251,6 +335,8 @@ export function ObjectifsBu({
             modifier={modifier}
             onChange={onChange}
             surligne={statutF}
+            blocs={tousBlocs.filter(Boolean)}
+            lieux={tousLieux}
           />
         ))}
       </div>
@@ -317,6 +403,8 @@ function CarteObjectif({
   modifier,
   onChange,
   surligne,
+  blocs,
+  lieux,
 }: {
   o: ObjectifBu;
   delay: number;
@@ -325,7 +413,12 @@ function CarteObjectif({
   modifier: boolean;
   onChange: () => Promise<void>;
   surligne: StatutTache | "blocage" | null;
+  blocs: string[];
+  lieux: string[];
 }) {
+  const [edition, setEdition] = useState(false);
+  const [ajout, setAjout] = useState(false);
+  const [busy, setBusy] = useState(false);
   const w = meteoObjectif(o);
   const bloque = o.taches.filter((t) => t.blocage && t.statut !== "terminee").length;
   const echeances =
@@ -339,6 +432,7 @@ function CarteObjectif({
         ouvert ? "border-forest shadow-md" : "border-border hover:border-forest/60",
       )}
       data-testid="objectif"
+      id={`objectif-${o.id}`}
     >
       <span className={cn("block h-1.5", DOT[w.k])} />
       <button
@@ -390,6 +484,29 @@ function CarteObjectif({
           )}
         />
       </button>
+      {ouvert && edition ? (
+        <div className="border-t border-border p-3">
+          <FormObjectif
+            titre="Modifier l'objectif"
+            initial={{
+              bloc: o.bloc,
+              lieu: o.lieu,
+              objectif: o.objectif,
+              porteur: o.porteur,
+              echeance: o.echeance ?? "",
+              kpi: o.kpi ?? "",
+            }}
+            blocs={blocs}
+            lieux={lieux}
+            onSave={async (f) => {
+              await suiviApi.buEnregistrerObjectif("", o.id, f);
+              await onChange();
+              setEdition(false);
+            }}
+            onCancel={() => setEdition(false)}
+          />
+        </div>
+      ) : null}
       {ouvert ? (
         <ul className="flex flex-col divide-y divide-border border-t border-border px-4">
           {o.taches.map((t) => (
@@ -405,6 +522,58 @@ function CarteObjectif({
               }
             />
           ))}
+          {o.taches.length === 0 ? (
+            <li className="py-3 text-sm text-muted-foreground">
+              Aucune tâche critique pour l'instant.
+            </li>
+          ) : null}
+          {modifier ? (
+            <li className="py-3">
+              {ajout ? (
+                <FormTache
+                  libelle="Nouvelle tâche critique"
+                  initial={{ ...TACHE_VIDE, porteur: o.porteur }}
+                  onSave={async (f) => {
+                    await suiviApi.buEnregistrerTache(o.id, null, f);
+                    await onChange();
+                    setAjout(false);
+                  }}
+                  onCancel={() => setAjout(false)}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAjout(true)}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-forest-soft px-3 text-sm font-bold text-forest hover:bg-forest hover:text-white"
+                  >
+                    <Plus className="size-4" /> Ajouter une tâche
+                  </button>
+                  {!edition ? (
+                    <button
+                      type="button"
+                      onClick={() => setEdition(true)}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3 text-sm font-bold text-forest hover:bg-forest-soft"
+                    >
+                      <Pencil className="size-4" /> Modifier l'objectif
+                    </button>
+                  ) : null}
+                  <span className="flex-1" />
+                  <BoutonRetirer
+                    label="Retirer l'objectif"
+                    busy={busy}
+                    onConfirm={() => {
+                      setBusy(true);
+                      void suiviApi
+                        .buSupprimerObjectif(o.id)
+                        .then(onChange)
+                        .finally(() => setBusy(false));
+                    }}
+                  />
+                </div>
+              )}
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </article>
@@ -430,24 +599,8 @@ function LigneTache({
   surligne: boolean;
 }) {
   const [edit, setEdit] = useState(false);
-  const [statut, setStatut] = useState<StatutTache>(t.statut);
-  const [blocage, setBlocage] = useState(t.blocage ?? "");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const enregistrer = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await suiviApi.buMajTache(t.id, statut, blocage.trim() || null);
-      await onChange();
-      setEdit(false);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const jour = new Date().toISOString().slice(0, 10);
+  const enRetard = !!t.echeance && t.statut !== "terminee" && t.echeance < jour;
 
   return (
     <li className={cn("-mx-4 px-4 py-3", surligne && "bg-honey-soft/60")} data-testid="tache-bu">
@@ -468,6 +621,16 @@ function LigneTache({
         >
           {t.nom}
         </span>
+        {t.echeance ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold",
+              enRetard ? "bg-wx-bad-bg text-wx-bad" : "bg-muted text-muted-foreground",
+            )}
+          >
+            <CalendarClock className="size-3" /> {dateLongue(t.echeance)}
+          </span>
+        ) : null}
         {t.priorite ? (
           <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-extrabold text-muted-foreground">
             {t.priorite.replace(/^Priorité\s*/i, "P")}
@@ -499,57 +662,88 @@ function LigneTache({
         </p>
       ) : null}
       {edit ? (
-        <div className="mt-2 flex flex-col gap-2 rounded-xl bg-muted/50 p-3">
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Statut">
-            {(["non_demarree", "en_cours", "terminee"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={statut === s}
-                onClick={() => setStatut(s)}
-                className={cn(
-                  "min-h-[44px] rounded-full border px-4 text-sm font-bold",
-                  statut === s ? "border-forest bg-forest text-white" : "border-input bg-card",
-                )}
-              >
-                {STATUT_LABEL[s]}
-              </button>
-            ))}
-          </div>
-          <label className="text-sm font-bold">
-            Point de blocage (laisser vide s'il n'y en a pas)
-            <input
-              value={blocage}
-              onChange={(e) => setBlocage(e.target.value)}
-              className="mt-1 block min-h-[44px] w-full rounded-xl border border-input bg-card px-3 font-normal"
-              aria-label="Point de blocage"
-            />
-          </label>
-          {err ? <p className="text-sm text-wx-bad">{err}</p> : null}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void enregistrer()}
-              className="min-h-[44px] rounded-xl bg-forest px-4 font-bold text-white disabled:opacity-60"
-            >
-              {busy ? "Enregistrement…" : "Enregistrer"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEdit(false);
-                setStatut(t.statut);
-                setBlocage(t.blocage ?? "");
-              }}
-              className="min-h-[44px] rounded-xl border border-input bg-card px-4 font-bold"
-            >
-              Annuler
-            </button>
-          </div>
-        </div>
+        <FormTache
+          libelle="Mettre à jour la tâche"
+          initial={{
+            nom: t.nom,
+            porteur: t.porteur,
+            priorite: t.priorite,
+            echeance: t.echeance ?? "",
+            statut: t.statut,
+            blocage: t.blocage ?? "",
+          }}
+          onSave={async (f) => {
+            await suiviApi.buEnregistrerTache(null, t.id, f);
+            await onChange();
+            setEdit(false);
+          }}
+          onCancel={() => setEdit(false)}
+          onDelete={async () => {
+            await suiviApi.buSupprimerTache(t.id);
+            await onChange();
+          }}
+        />
       ) : null}
     </li>
+  );
+}
+
+/** Prochains délais : retards d'abord, puis les 4 suivants ; un clic ouvre l'objectif. */
+function PanneauDelais({ delais, onOpen }: { delais: Delai[]; onOpen: (id: string) => void }) {
+  const retards = delais.filter((d) => d.enRetard);
+  const avenir = delais.filter((d) => !d.enRetard).slice(0, 4);
+  const lignes = [...retards.slice(-3).reverse(), ...avenir];
+  return (
+    <div className="rounded-3xl border border-border bg-card p-4" data-testid="prochains-delais">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="flex items-center gap-1.5 font-extrabold">
+          <CalendarClock className="size-5 text-forest" /> Délais
+        </p>
+        <p className="text-xs font-bold text-muted-foreground">
+          {retards.length ? (
+            <span className="text-wx-bad">
+              {retards.length} dépassé{retards.length > 1 ? "s" : ""}
+            </span>
+          ) : (
+            "Aucun délai dépassé"
+          )}
+          {" · "}
+          {delais.length - retards.length} à venir
+        </p>
+      </div>
+      {lignes.length ? (
+        <ul className="mt-2 flex flex-col gap-1">
+          {lignes.map((d, i) => (
+            <li key={`${d.objectifId}-${d.type}-${i}`}>
+              <button
+                type="button"
+                onClick={() => onOpen(d.objectifId)}
+                className="flex min-h-[40px] w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-forest-soft"
+              >
+                <span
+                  className={cn(
+                    "w-[92px] flex-none rounded-lg px-2 py-1 text-center text-xs font-extrabold",
+                    d.enRetard ? "bg-wx-bad-bg text-wx-bad" : "bg-forest-soft text-forest",
+                  )}
+                >
+                  {dateLongue(d.date)}
+                </span>
+                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">
+                  {d.type === "objectif" ? (
+                    <Target className="size-4 flex-none text-forest" aria-label="Objectif" />
+                  ) : null}
+                  <span className="truncate">{d.libelle}</span>
+                </span>
+                <span className="hidden text-xs font-bold text-muted-foreground sm:block">
+                  {d.lieu}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">Aucun délai fixé.</p>
+      )}
+    </div>
   );
 }
