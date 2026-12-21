@@ -302,3 +302,80 @@ d("Production saisie par mois et par site", () => {
     });
   });
 });
+
+d("Kao gère les enclos et les personnes qui servent", () => {
+  test("supprimer un enclos : refusé s'il a des animaux ; retiré s'il a un historique ; effacé sinon", async () => {
+    await scenario(async (q, c) => {
+      await as(q, P.ouvrier);
+      await rejects(q, (sp) => sp`select suivi_supprimer_enclos(${c.lot})`, /Réservé/);
+      await as(q, P.maodo);
+      await rejects(q, (sp) => sp`select suivi_supprimer_enclos(${c.lot})`, /contient encore 1/);
+      // L'animal change d'enclos ; l'enclos garde une distribution passée.
+      await q`select suivi_enregistrer_ration(${crypto.randomUUID()}, ${c.ferme}, null, ${c.lot}, 'maralfalfa', 10, current_date, 'matin', '', now())`;
+      const vide = await q`select suivi_enregistrer_enclos(null, ${c.ferme}, 'V10', 'Neuf') id`;
+      await q`reset role`;
+      await q`update suivi_bovins set lot_id = ${vide[0]!.id} where id = ${c.bovin}`;
+      await q`set local role authenticated`;
+      await as(q, P.maodo);
+      const [{ r }] = await q`select suivi_supprimer_enclos(${c.lot}) r`;
+      expect(r.statut).toBe("retire");
+      const [{ reg }] = await q`select suivi_registre(${c.ferme}) reg`;
+      expect(reg.lots.some((l: { id: string }) => l.id === c.lot)).toBe(false);
+      await as(q, P.ouvrier);
+      const [{ j }] = await q`select suivi_elevage_saisie(${c.ferme}) j`;
+      expect(j.lots.some((l: { id: string }) => l.id === c.lot)).toBe(false);
+      // L'historique reste lisible, et le code V9 est de nouveau libre.
+      expect(j.aujourdhui.some((s: { cible: string }) => s.cible === "Enclos V9")).toBe(true);
+      await as(q, P.maodo);
+      await q`select suivi_enregistrer_enclos(null, ${c.ferme}, 'V9', 'Remplaçant')`;
+      await rejects(
+        q,
+        (sp) => sp`update suivi_bovins set lot_id = ${c.lot} where id = ${c.bovin}`,
+        /supprimé|permission/,
+      );
+      // Un enclos jamais utilisé est effacé.
+      const [{ id: neuf }] =
+        await q`select suivi_enregistrer_enclos(null, ${c.ferme}, 'V11', 'Jamais utilisé') id`;
+      const [{ r: r2 }] = await q`select suivi_supprimer_enclos(${neuf}) r2`.then((x) => [
+        { r: x[0]!.r2 },
+      ]);
+      expect(r2.statut).toBe("supprime");
+      await rejects(q, (sp) => sp`select suivi_supprimer_enclos(${c.lot})`, /introuvable/);
+    });
+  });
+
+  test("renommer et supprimer une personne qui sert ; l'historique garde l'ancien nom", async () => {
+    await scenario(async (q, c) => {
+      await as(q, P.maodo);
+      await q`select suivi_enregistrer_ouvrier(${c.ferme}, 'Mousa', true)`;
+      await q`select suivi_enregistrer_ouvrier(${c.ferme}, 'Ibou', true)`;
+      await as(q, P.ouvrier);
+      await q`select suivi_enregistrer_ration(${crypto.randomUUID()}, ${c.ferme}, null, ${c.lot}, 'maralfalfa', 10, current_date, 'matin', 'Mousa', now())`;
+      await rejects(
+        q,
+        (sp) => sp`select suivi_renommer_ouvrier(${c.ferme}, 'Mousa', 'Moussa')`,
+        /Réservé/,
+      );
+      await rejects(q, (sp) => sp`select suivi_supprimer_ouvrier(${c.ferme}, 'Ibou')`, /Réservé/);
+      await as(q, P.maodo);
+      await rejects(
+        q,
+        (sp) => sp`select suivi_renommer_ouvrier(${c.ferme}, 'Mousa', 'Ibou')`,
+        /déjà/,
+      );
+      await q`select suivi_renommer_ouvrier(${c.ferme}, 'Mousa', 'Moussa')`;
+      await q`select suivi_supprimer_ouvrier(${c.ferme}, 'Ibou')`;
+      await rejects(
+        q,
+        (sp) => sp`select suivi_supprimer_ouvrier(${c.ferme}, 'Ibou')`,
+        /introuvable/,
+      );
+      await as(q, P.ouvrier);
+      const [{ j }] = await q`select suivi_elevage_saisie(${c.ferme}) j`;
+      expect(j.ouvriers.filter((n: string) => ["Moussa", "Mousa", "Ibou"].includes(n))).toEqual([
+        "Moussa",
+      ]);
+      expect(j.aujourdhui.some((s: { par: string }) => s.par === "Mousa")).toBe(true);
+    });
+  });
+});
