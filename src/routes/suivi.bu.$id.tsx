@@ -117,8 +117,13 @@ function PageBu() {
         </div>
       </section>
 
-      {data.objectifs.length ? (
-        <ObjectifsBu objectifs={data.objectifs} modifier={droits.modifier} onChange={charger} />
+      {data.objectifs.length || droits.modifier ? (
+        <ObjectifsBu
+          buId={bu.id}
+          objectifs={data.objectifs}
+          modifier={droits.modifier}
+          onChange={charger}
+        />
       ) : null}
 
       {ecrans.length ? (

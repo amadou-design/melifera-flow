@@ -218,6 +218,13 @@
       "when": 1797858000000,
       "tag": "0030_suivi_bu_objectifs",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797867500000,
+      "tag": "0031_suivi_bu_objectifs_edition",
+      "breakpoints": true
     }
   ]
 }

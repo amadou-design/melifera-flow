@@ -41,6 +41,7 @@ const shot = (page, name, fullPage = true) =>
   // Comptes de démonstration reliés aux responsables de BU.
   db(`update suivi_invitations set user_id = null where id in ('gora-faye','bertrand-moliere')`);
   db(`update suivi_bu_taches set maj_le = null, maj_par = null`);
+  db(`delete from suivi_bu_objectifs where objectif like 'Clôture%'`);
   db(
     `update suivi_invitations set user_id = (select id from auth.users where email='moussa.sarr@demo.melifera.test') where id='gora-faye'`,
   );
@@ -179,6 +180,60 @@ const shot = (page, name, fullPage = true) =>
   );
   await be.waitForTimeout(500);
   await shot(be, "10-bertrand-tache-mise-a-jour", false);
+  // Bertrand ajoute un objectif à Sandiara 2 avec deux tâches et leurs délais.
+  await be.getByRole("button", { name: "Nouvel objectif" }).click();
+  const form = be.locator("[data-testid=form-objectif]");
+  await form.getByRole("radio", { name: "Melifera" }).click();
+  await form.getByLabel("Site ou activité").fill("Sandiara 2");
+  await form.getByLabel("Porteur").first().fill("Bertrand");
+  await form.getByLabel("Objectif", { exact: true }).fill("Clôture du site de Sandiara 2");
+  await form.getByLabel("Échéance de l'objectif").fill("2027-03-31");
+  await form.getByLabel("Tâche 1", { exact: true }).fill("Commander le grillage");
+  await form.getByLabel("Délai de la tâche 1").fill("2027-01-15");
+  await form.getByRole("button", { name: "Ajouter une tâche" }).click();
+  await form.getByLabel("Tâche 2", { exact: true }).fill("Poser la clôture");
+  await form.getByLabel("Délai de la tâche 2").fill("2027-03-15");
+  await shot(be, "13-bertrand-nouvel-objectif", false);
+  await form.getByRole("button", { name: "Enregistrer l'objectif" }).click();
+  await be.waitForSelector("text=Clôture du site de Sandiara 2");
+  check(
+    "Bertrand crée un objectif et ses tâches avec délais",
+    db(
+      "select o.lieu || '|' || o.echeance || '|' || count(t.*) || '|' || min(t.echeance) from suivi_bu_objectifs o join suivi_bu_taches t on t.objectif_id = o.id where o.objectif = 'Clôture du site de Sandiara 2' group by o.lieu, o.echeance",
+    ) === "Sandiara 2|2027-03-31|2|2027-01-15",
+  );
+  // Il repousse le délai d'une tâche.
+  await be.getByRole("button", { name: "Mettre à jour : Commander le grillage" }).click();
+  const ft = be.locator("[data-testid=form-tache]");
+  await ft.getByLabel("Délai").fill("2027-01-31");
+  await ft.getByLabel("Priorité").selectOption("Priorité 2");
+  await ft.getByRole("button", { name: "Enregistrer" }).click();
+  await be.waitForTimeout(800);
+  check(
+    "Délai et priorité modifiés",
+    db(
+      "select echeance || '|' || priorite from suivi_bu_taches where nom = 'Commander le grillage'",
+    ) === "2027-01-31|Priorité 2",
+  );
+  check(
+    "Panneau Délais",
+    /Délais[\s\S]*dépassé/.test(await be.locator("[data-testid=prochains-delais]").innerText()),
+  );
+  await be.waitForTimeout(600);
+  await be
+    .locator("[id^=objectif-]", { hasText: "Clôture du site de Sandiara 2" })
+    .scrollIntoViewIfNeeded();
+  await shot(be, "14-bertrand-objectif-cree", false);
+  // Il retire la seconde tâche.
+  await be.getByRole("button", { name: "Mettre à jour : Poser la clôture" }).click();
+  await be.getByRole("button", { name: "Retirer la tâche" }).click();
+  await be.getByRole("button", { name: "Oui, retirer" }).click();
+  await be.waitForTimeout(800);
+  check(
+    "Tâche retirée",
+    db("select count(*) from suivi_bu_taches where nom = 'Poser la clôture'") === "0",
+  );
+
   const ctxB = await browser.newContext({ ...devices["iPhone 13"] });
   const bt = await ctxB.newPage();
   await login(bt, "ibrahima.faye@demo.melifera.test");

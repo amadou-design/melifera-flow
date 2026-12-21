@@ -203,6 +203,15 @@ function CarteProduction({
   );
 }
 
+const A_RENSEIGNER: Meteo = {
+  k: "gris",
+  label: "À renseigner",
+  scene: "brume",
+  rank: 3,
+  phrase: "Aucun objectif ni chantier suivi.",
+  blocage: null,
+};
+
 function CarteBu({
   bu,
   resume,
@@ -219,6 +228,8 @@ function CarteBu({
     [objectifs?.pire, resume?.pire]
       .filter((m): m is Meteo => !!m)
       .sort((a, b) => a.rank - b.rank)[0] ?? null;
+  // Sans objectif ni chantier : météo grise « À renseigner » (jamais le logo).
+  const meteoCarte: Meteo = pire ?? A_RENSEIGNER;
   const lignes = useMemo(() => {
     const o = [...(objectifs?.objectifs ?? [])]
       .sort((a, b) => a.w.rank - b.w.rank)
@@ -238,19 +249,13 @@ function CarteBu({
         <LogoBu id={bu.id} />
       </div>
       <div className="flex items-start gap-4">
-        {pire ? (
-          <MeteoScene meteo={pire} size={72} delay={delay} />
-        ) : (
-          <span className="flex size-[72px] flex-none items-center justify-center rounded-2xl bg-muted p-2">
-            <img src={logoBu(bu.id).src} alt="" className="max-h-full w-auto object-contain" />
-          </span>
-        )}
+        <MeteoScene meteo={meteoCarte} size={72} delay={delay} />
         <div className="min-w-0 flex-1">
           <h2 className="text-[22px] leading-tight font-extrabold">{bu.nom}</h2>
           <Responsable bu={bu} />
-          {pire ? (
-            <p className={cn("mt-1 text-lg font-extrabold", METEO_TEXT[pire.k])}>{pire.label}</p>
-          ) : null}
+          <p className={cn("mt-1 text-lg font-extrabold", METEO_TEXT[meteoCarte.k])}>
+            {meteoCarte.label}
+          </p>
         </div>
         <ChevronRight className="mt-1 size-6 flex-none text-muted-foreground group-hover:text-forest" />
       </div>

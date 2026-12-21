@@ -98,6 +98,8 @@ export interface TacheBu {
   nom: string;
   porteur: string;
   priorite: string;
+  /** Délai de la tâche (absent dans le fichier d'origine). */
+  echeance?: string | null;
   statut: StatutTache;
   blocage: string | null;
   maj_le: string | null;
@@ -153,6 +155,10 @@ export function meteoObjectif(
     : null;
   const ech = o.echeance ? fmtDay(o.echeance) : null;
   const bloquee = o.taches.find((t) => t.statut !== "terminee" && t.blocage);
+  const jourIso = now.toISOString().slice(0, 10);
+  const tacheEnRetard = o.taches
+    .filter((t) => t.statut !== "terminee" && t.echeance && t.echeance < jourIso)
+    .sort((a, b) => (a.echeance ?? "").localeCompare(b.echeance ?? ""))[0];
   if (total === 0)
     return {
       ...base,
@@ -179,6 +185,15 @@ export function meteoObjectif(
       scene: "orage",
       rank: 0,
       phrase: `Échéance du ${ech} dépassée de ${-jours} j · ${total - faites} tâche${total - faites > 1 ? "s" : ""} restante${total - faites > 1 ? "s" : ""}.`,
+    };
+  if (tacheEnRetard)
+    return {
+      ...base,
+      k: "orange",
+      label: "Tâche en retard",
+      scene: "pluie",
+      rank: 1,
+      phrase: `${tacheEnRetard.nom} : délai du ${fmtDay(tacheEnRetard.echeance)} dépassé.`,
     };
   if (bloquee)
     return {
@@ -263,3 +278,59 @@ export function comptesTaches(objectifs: ObjectifBu[]): ComptesTaches {
     }
   return c;
 }
+
+export interface Delai {
+  date: string;
+  type: "objectif" | "tache";
+  objectifId: string;
+  libelle: string;
+  lieu: string;
+  enRetard: boolean;
+}
+
+/** Délais restants (objectifs non atteints, tâches non terminées), les plus proches d'abord. */
+export function prochainsDelais(objectifs: ObjectifBu[], now: Date = new Date()): Delai[] {
+  const jour = now.toISOString().slice(0, 10);
+  const out: Delai[] = [];
+  for (const o of objectifs) {
+    const reste = o.taches.some((t) => t.statut !== "terminee") || o.taches.length === 0;
+    if (o.echeance && reste)
+      out.push({
+        date: o.echeance,
+        type: "objectif",
+        objectifId: o.id,
+        libelle: o.objectif,
+        lieu: o.lieu,
+        enRetard: o.echeance < jour,
+      });
+    for (const t of o.taches)
+      if (t.echeance && t.statut !== "terminee")
+        out.push({
+          date: t.echeance,
+          type: "tache",
+          objectifId: o.id,
+          libelle: t.nom,
+          lieu: o.lieu,
+          enRetard: t.echeance < jour,
+        });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export interface ObjectifForm {
+  bloc: string;
+  lieu: string;
+  objectif: string;
+  porteur: string;
+  echeance: string;
+  kpi: string;
+}
+export interface TacheForm {
+  nom: string;
+  porteur: string;
+  priorite: string;
+  echeance: string;
+  statut: StatutTache;
+  blocage: string;
+}
+export const PRIORITES = ["Priorité 1", "Priorité 2", "Priorité 3"];

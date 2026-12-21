@@ -4,6 +4,7 @@ import {
   chantiersDeBu,
   comptesTaches,
   meteoObjectif,
+  prochainsDelais,
   resumeObjectifs,
   texteCompte,
   texteObjectifs,
@@ -114,5 +115,54 @@ describe("Météo d'un objectif", () => {
       non_demarree: 0,
       blocages: 1,
     });
+  });
+});
+
+describe("Délais des tâches", () => {
+  const now = new Date("2026-12-21T10:00:00Z");
+  const base = (taches: ObjectifBu["taches"], echeance = "2027-06-01"): ObjectifBu => ({
+    id: "o1",
+    bloc: "MELIFERA",
+    lieu: "Kayar",
+    objectif: "Irrigation",
+    porteur: "Bertrand",
+    echeance,
+    taches,
+  });
+  const tache = (nom: string, echeance: string | null, statut: "terminee" | "en_cours") => ({
+    id: nom,
+    nom,
+    porteur: "",
+    priorite: "",
+    echeance,
+    statut,
+    blocage: null,
+    maj_le: null,
+    maj_par: null,
+  });
+  test("une tâche dont le délai est dépassé met l'objectif en orange", () => {
+    const w = meteoObjectif(base([tache("Pompe", "2026-12-01", "en_cours")]), now);
+    expect(w.label).toBe("Tâche en retard");
+    expect(w.k).toBe("orange");
+    expect(meteoObjectif(base([tache("Pompe", "2026-12-01", "terminee")]), now).label).toBe(
+      "Atteint",
+    );
+  });
+  test("prochains délais triés, retards marqués, tâches terminées ignorées", () => {
+    const d = prochainsDelais(
+      [
+        base([
+          tache("A", "2027-01-10", "en_cours"),
+          tache("B", "2026-12-01", "en_cours"),
+          tache("C", "2026-11-01", "terminee"),
+        ]),
+      ],
+      now,
+    );
+    expect(d.map((x) => [x.libelle, x.enRetard])).toEqual([
+      ["B", true],
+      ["A", false],
+      ["Irrigation", false],
+    ]);
   });
 });
